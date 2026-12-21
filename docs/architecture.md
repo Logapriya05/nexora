@@ -1,4 +1,4 @@
-# Architecture (Day 2)
+# Architecture (Day 3)
 
 ## Components
 
@@ -15,13 +15,16 @@ Spring Boot modular monolith (:8080)
   pricing   -> domain (Listing, PriceObservation) -> service (PricingService, FreshnessPolicy, PriceChange,
                PriceHistorySummary) -> api (PricingController)
   source    -> domain (Source, Store, SourceProduct) -> api (SourceController)
-  common    -> PageResponse, Problem Details exception handler, Clock, DemoUser
+  lists     -> domain (ShoppingList, ShoppingListItem) -> service (ShoppingListService) -> api (ShoppingListController)
+  optimization -> engine [pure: EffectiveCostCalculator, Coupon, ShoppingOptimizer] -> service (OptimizationService:
+               loads offers + store rules, runs the engine, stores the run, metrics, logs) -> api (OptimizationController)
+               domain (StoreCostRule, StoreCoupon, OptimizationRun, OptimizationResult)
+  common    -> PageResponse, Problem Details exception handler, RequestIdFilter, Clock, DemoUser
       |
       v
 PostgreSQL 16 (schema by Flyway)
 ```
 
-Planned modules: `lists` and `optimization` (Day 3).
 
 ## Data model
 
@@ -34,7 +37,9 @@ sources ── stores ── listings ── price_observations ── ingestion
                         listings ── match_decisions (append-only audit: score, rule version, reasons, reviewer)
 
 users ── shopping_lists ── shopping_list_items ── canonical_products
-     └── optimization_runs ── optimization_results ── (stores, listings)
+     └── optimization_runs (result_json: full explained response) ── optimization_results ── (stores, listings)
+stores ── store_cost_rules (delivery fee, free-delivery threshold, order fee, minimum order)
+      └── store_coupons (FLAT / PERCENT, max discount, min subtotal, validity window)
 ```
 
 Key rules enforced by the database:
@@ -84,3 +89,23 @@ Bounded window (default 90 days, max 366), `count` query first (max 1,000 points
 range query on the `(listing_id, observed_at)` unique index. `PriceHistorySummary` computes lowest, highest,
 first→latest `PriceChange` (BigDecimal, percent HALF_UP to 2 decimals) and the number of drops. Freshness comes
 from `FreshnessPolicy` with the injected `Clock`.
+
+## Request flow: `POST /api/v1/shopping-lists/{id}/optimization-runs`
+
+```text
+OptimizationController (validates maxStores 1-5) -> OptimizationService.optimize   [one DB transaction]
+  1. ShoppingListService.requireOwned(listId)       list + items + products, scoped to the user (404 otherwise)
+  2. ListingRepository.findMatchedByProductIdIn      one query: MATCHED listings with store and source
+     drop OUT_OF_STOCK / non-INR; FreshnessPolicy tags FRESH / AGING / STALE
+  3. store_cost_rules + store_coupons for the stores that appear (two queries)
+  4. ShoppingOptimizer.optimize (pure, clock passed in)
+       BASELINE      cheapest offer per item -> group by store -> EffectiveCostCalculator per order
+       SINGLE_STORE  each store carrying every item, priced as one order; reasons for the rest
+       MULTI_STORE   DFS over all assignments (<= maxStores stores, <= maxCombinations leaves), exact minimum
+       recommend cheapest feasible (ties: fewer stores, then simpler plan); summary + warnings
+  5. save optimization_runs + optimization_results (recommended lines), then result_json with the run id
+  6. Timer nexora.optimization.duration{status}; log line with runId, listId, status, combinations, durationMs
+<- 201 Created, Location: /api/v1/optimization-runs/{runId}
+```
+
+`GET /api/v1/optimization-runs/{id}` deserializes `result_json`, so a run is reproducible even after prices change.

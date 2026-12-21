@@ -36,10 +36,26 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # metrics: /actuator/metrics/nexora.optimization.duration, nexora.ingestion.duration, http.server.requests ...
+        include: health,info,metrics
   endpoint:
     health:
       show-details: never
+
+logging:
+  # Plain text by default (readable in a terminal). Set NEXORA_LOG_FORMAT=logstash (or ecs, gelf) for JSON logs;
+  # key/value pairs (runId, listId, jobId, requestId) become fields.
+  structured:
+    format:
+      console: ${NEXORA_LOG_FORMAT:}
+  pattern:
+    correlation: "[%X{requestId:-}] "
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
 
 nexora:
   ingestion:
@@ -52,3 +68,9 @@ nexora:
   pricing:
     fresh-for: 24h
     stale-after: 7d
+  lists:
+    max-lists-per-user: 20
+    max-items-per-list: 25
+  optimization:
+    default-max-stores: 3
+    max-combinations: ${NEXORA_OPTIMIZATION_MAX_COMBINATIONS:50000}

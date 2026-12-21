@@ -87,3 +87,54 @@ conservative variant matching + reviewer conflict, price-change decimals, bounde
 ### Next task
 Day 3, step 1: shopping lists and items, effective cost (subtotal + shipping/fees − eligible discounts) and a
 transparent single-store baseline optimizer.
+
+## Day 3 — 2026-12-21
+
+**Starting state:** `main` at the Day 2 merge (PR #2). Branch `claude/project-thread-4qsz67`.
+Same cloud container setup (OpenJDK 21, Maven 3.9, Node 22, local PostgreSQL 16; no Docker).
+
+### Completed
+- Flyway `V3__lists_optimization.sql`: `store_cost_rules`, `store_coupons`, optimization run columns
+  (`recommended_plan`, `duration_ms`, `result_json`), `shopping_lists.updated_at`. Seed `V102`: rules and coupons for the
+  three demo stores (one expired coupon to show ineligibility).
+- Lists: create/rename/delete lists, add/update/remove items (canonical products only, qty 1–99, 25 items, 20 lists,
+  409 on duplicates), lowest in-stock price per item. Every query is scoped to the owner (demo user, D6).
+- Optimization (pure `engine` package): `EffectiveCostCalculator`, `Coupon` eligibility, `ShoppingOptimizer` with
+  BASELINE / SINGLE_STORE / bounded exhaustive MULTI_STORE plans, recommendation, summary, warnings (stale, aging,
+  synthetic, unknown store rules), store candidates with reasons, assumptions. Runs stored with the full response (D14–D16).
+- Error contract: request-body validation now returns `errors: ["field: message"]` (also when path params are validated).
+- OpenAPI (`/v3/api-docs`, `/swagger-ui.html`), request id filter + `X-Request-Id`, structured logging switch
+  (`NEXORA_LOG_FORMAT`), metrics `nexora.optimization.duration`, `nexora.ingestion.duration`, `nexora.ingestion.rows` (D17).
+- Redis deliberately not added (D18).
+- Frontend: Shopping lists tab (create/delete lists, product search and add, quantity edit, remove, plan comparison with
+  max-stores and exclude-stale controls, three plan cards, per-order cost breakdown with coupon/fees/notes, store
+  candidates, assumptions). Loading, empty and error states on every request; API validation messages shown.
+- Docs: README (optimizer, API table, logs), architecture flow, API examples, known limitations, DECISIONS D14–D18,
+  [docs/day3-handoff.md](docs/day3-handoff.md).
+
+### Commands run and results
+| Command | Result |
+|---|---|
+| `NEXORA_IT_DB=true mvn clean verify` on a freshly created DB | BUILD SUCCESS. 382 tests, 0 failures, 0 skipped |
+| `mvn verify` (no DB flag) | BUILD SUCCESS. 382 tests: 368 passed, 14 PostgreSQL tests skipped as designed |
+| Day 2 jar (`main`) on an empty DB, then the Day 3 jar on the same DB | Day 3 applied V3 `[out of order]` and V102; started, health UP |
+| Day 3 jar on an empty DB | V1, V2, V3, V100, V101, V102 applied; started in ~7 s |
+| `curl` smoke test (port 8081) | import CSV (15 rows: 11 ok, 4 failed) → listings → price history → create list → 4 items → optimization run 201 → GET run identical → 400/404 errors → OpenAPI 21 paths → metrics |
+| `NEXORA_LOG_FORMAT=logstash` | JSON log line with `requestId`, `runId`, `listId`, `status`, `combinations`, `durationMs` |
+| `npm run build`, `npm run lint` (frontend) | OK, 0 warnings |
+| Playwright smoke test (Vite → backend on 8081) | create list, empty state, search + add, compare, delete; existing list comparison rendered; no console errors |
+
+New tests: effective cost and coupons (9), optimizer scenarios (6), optimizer vs independent brute force (300 seeded random
+cases), lists/optimization PostgreSQL integration (3: seeded totals 28,389 / 28,180 / 27,831, store limit, CRUD + errors).
+
+### Day-3 acceptance smoke test
+**Passed** in the cloud container: import CSV → normalize/match → view listings and price history → create list →
+calculate comparison → explanation displayed (API and UI).
+
+### Not yet verified
+- Running on the owner's Windows laptop (ports 5433/8081). The Day 2 database there will receive V3 out of order and V102,
+  which was reproduced and verified here.
+
+### Next task
+Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in every build, then measure API latency
+(EXPLAIN ANALYZE + a small benchmark) before deciding on Redis.

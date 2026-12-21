@@ -5,8 +5,9 @@ and (from Day 3) explains the cheapest way to buy a shopping list. The engineeri
 backend correctness: safe ingestion, product identity that never merges different variants,
 decimal-safe money, and explainable results.
 
-> **Status: Day 2 of a 3-day MVP sprint.** Catalog, CSV ingestion, conservative matching with a review
-> API, price history with freshness and listing search work. Shopping lists and the optimizer (Day 3) are not built yet.
+> **Status: 3-day MVP sprint complete (Day 3).** Catalog, CSV ingestion, conservative matching with a review API,
+> price history with freshness, shopping lists and an explainable optimizer (greedy baseline, single-store and bounded
+> exhaustive multi-store plans) work end to end. Redis, authentication and the other Phase 2 items are not built.
 > See [docs/known-limitations.md](docs/known-limitations.md).
 
 All brands, stores and prices in the seed data are **synthetic** and labelled as such.
@@ -93,12 +94,44 @@ npm run lint
 | GET | `/api/v1/admin/ingestion-jobs`, `/{id}`, `/{id}/errors` | Job history, status and row errors |
 | GET | `/api/v1/admin/match-reviews?status=NEEDS_REVIEW` | Review queue with suggested product, score and reasons |
 | POST | `/api/v1/admin/match-reviews/{listingId}/decision` | `{"action":"APPROVE","productId":1}` or `{"action":"REJECT"}` |
+| GET, POST | `/api/v1/shopping-lists` | The demo user's lists; create `{"name":"Monthly order"}` |
+| GET, PATCH, DELETE | `/api/v1/shopping-lists/{id}` | List with items (and lowest in-stock price); rename; delete |
+| POST | `/api/v1/shopping-lists/{id}/items` | Add `{"productId":1,"quantity":2}` (canonical product, qty 1–99; 409 if already listed) |
+| PATCH, DELETE | `/api/v1/shopping-lists/{id}/items/{itemId}` | Change quantity `{"quantity":3}`; remove |
+| POST | `/api/v1/shopping-lists/{id}/optimization-runs` | Compute and store a run; optional `{"maxStores":1-5,"excludeStale":true}` |
+| GET | `/api/v1/optimization-runs/{runId}` | Replay a stored run exactly as computed |
+| GET | `/v3/api-docs`, `/swagger-ui.html` | OpenAPI 3 document and Swagger UI |
+| GET | `/actuator/metrics/{name}` | e.g. `nexora.optimization.duration`, `nexora.ingestion.duration`, `nexora.ingestion.rows`, `http.server.requests` |
 
 CSV columns and rules: [docs/csv-format.md](docs/csv-format.md). Admin endpoints have no authentication yet (Phase 2).
 
 Errors use RFC 7807 Problem Details. Examples: [docs/api-examples.md](docs/api-examples.md).
 
+## How the optimizer decides
+
+`effective cost = item subtotal + item shipping (per unit) + store delivery fee (unless the free-delivery threshold is met)
++ mandatory order fee - best eligible coupon`. A store order below its minimum order value is not allowed. Three plans are
+computed and the cheapest feasible one is recommended (ties: fewer stores, then the simpler plan):
+
+1. **Baseline (greedy):** cheapest offer per item, chosen independently, then priced as real store orders.
+2. **Single store:** every store that carries the whole list, priced as one order.
+3. **Multi-store:** exhaustive search over every item-to-offer assignment using at most `maxStores` stores, skipped
+   (and labelled SKIPPED) above `NEXORA_OPTIMIZATION_MAX_COMBINATIONS` (default 50,000). Tests compare it with an
+   independent brute force on 300 random small cases.
+
+With the seed data and the list X2 128 GB + Buds Pro + Basmati 5 kg + Sunflower oil, greedy costs INR 28,389.00, the best
+single store INR 28,180.00, and the multi-store plan INR 27,831.00, because putting the phone and earbuds together at
+DemoMart unlocks its INR 500 coupon. Every run returns its summary, warnings (stale/aging/synthetic prices), per-order cost
+breakdown, why each store lost, and the assumptions and excluded costs.
+
+## Logs
+
+Plain text by default, with the request id (`X-Request-Id`, echoed in the response) on every line. For JSON logs with
+fields such as `runId`, `listId`, `jobId`, `durationMs`, set `NEXORA_LOG_FORMAT=logstash` (or `ecs`).
+
 ## Screenshots
+
+![Shopping list comparison with explained multi-store plan](docs/screenshots/day3-optimization.png)
 
 ![Listings and price history](docs/screenshots/day2-listings-history.png)
 ![CSV import re-run: every row a duplicate, rejected rows explained](docs/screenshots/day2-import-rerun.png)

@@ -1,0 +1,148 @@
+package com.nexora.optimization;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * Lists and optimization end to end against PostgreSQL with the demo seed (V100 listings, V102 store rules).
+ * Runs only when NEXORA_IT_DB=true. Lists created here are deleted afterwards (runs cascade).
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@EnabledIfEnvironmentVariable(named = "NEXORA_IT_DB", matches = "true")
+class ShoppingListOptimizationIntegrationTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    ObjectMapper json;
+
+    private final List<Long> createdLists = new ArrayList<>();
+
+    @AfterEach
+    void cleanUp() {
+        createdLists.forEach(id -> jdbc.update("delete from shopping_lists where id = ?", id));
+    }
+
+    @Test
+    void seededListRecommendsTheMultiStorePlanThatGreedyMisses() throws Exception {
+        long listId = createList("Monthly order");
+        for (long productId : new long[] {1, 4, 6, 8}) {
+            addItem(listId, productId, 1).andExpect(status().isCreated());
+        }
+
+        JsonNode run = json.readTree(mvc.perform(post("/api/v1/shopping-lists/{id}/optimization-runs", listId))
+                .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"))
+                .andReturn().getResponse().getContentAsString());
+
+        // Greedy: X2 at DemoMart misses the DEMO500 coupon (needs 25,000), Buds at ValueBazaar pays 79 + 79 delivery.
+        assertThat(run.get("baseline").get("total").decimalValue()).isEqualByComparingTo("28389.00");
+        // QuickCart is the only store with all four items: 29,116 + 49 shipping + 15 fee - 1,000 (QC5, capped).
+        assertThat(run.get("singleStore").get("total").decimalValue()).isEqualByComparingTo("28180.00");
+        // DemoMart X2 + Buds (27,498, DEMO500 applies) and QuickCart rice + oil (818, free delivery, fee 15).
+        assertThat(run.get("multiStore").get("total").decimalValue()).isEqualByComparingTo("27831.00");
+        assertThat(run.get("recommendedPlan").asText()).isEqualTo("MULTI_STORE");
+        assertThat(run.get("status").asText()).isEqualTo("COMPLETED");
+        assertThat(run.get("summary").toString()).contains("saves INR 349.00").contains("saves INR 558.00");
+        assertThat(run.get("warnings").toString()).contains("synthetic");
+        assertThat(run.get("stats").get("outOfStockExcluded").asInt()).isEqualTo(1);
+
+        long runId = run.get("runId").asLong();
+        JsonNode replay = json.readTree(mvc.perform(get("/api/v1/optimization-runs/{id}", runId))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(replay).isEqualTo(run);
+        assertThat(jdbc.queryForObject("select count(*) from optimization_results where run_id = ?", Long.class, runId))
+                .isEqualTo(4L);
+    }
+
+    @Test
+    void storeLimitOfOneFallsBackToTheSingleStorePlan() throws Exception {
+        long listId = createList("One delivery");
+        for (long productId : new long[] {1, 4, 6, 8}) {
+            addItem(listId, productId, 1);
+        }
+        mvc.perform(post("/api/v1/shopping-lists/{id}/optimization-runs", listId)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"maxStores\":1}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.recommendedPlan").value("SINGLE_STORE"))
+                .andExpect(jsonPath("$.recommendedTotal").value(28180.00))
+                .andExpect(jsonPath("$.baseline.status").value("INFEASIBLE"));
+    }
+
+    @Test
+    void itemCrudAndErrorContract() throws Exception {
+        long listId = createList("CRUD");
+        JsonNode list = json.readTree(addItem(listId, 6, 2).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString());
+        long itemId = list.get("items").get(0).get("id").asLong();
+        assertThat(list.get("items").get(0).get("lowestPrice").decimalValue()).isEqualByComparingTo("629.00");
+
+        addItem(listId, 6, 1).andExpect(status().isConflict());
+        addItem(listId, 999_999, 1).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/shopping-lists/{id}/items", listId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0]").value("productId: must not be null"))
+                .andExpect(jsonPath("$.errors[1]").value("quantity: must be greater than or equal to 1"));
+
+        mvc.perform(patch("/api/v1/shopping-lists/{l}/items/{i}", listId, itemId)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].quantity").value(5));
+        mvc.perform(delete("/api/v1/shopping-lists/{l}/items/{i}", listId, itemId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
+
+        mvc.perform(post("/api/v1/shopping-lists/{id}/optimization-runs", listId))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/shopping-lists").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"  \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0]").value("name: must not be blank"));
+        mvc.perform(get("/api/v1/shopping-lists/{id}", 999_999)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/optimization-runs/{id}", 999_999)).andExpect(status().isNotFound());
+
+        mvc.perform(delete("/api/v1/shopping-lists/{id}", listId)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/shopping-lists/{id}", listId)).andExpect(status().isNotFound());
+    }
+
+    private long createList(String name) throws Exception {
+        String body = mvc.perform(post("/api/v1/shopping-lists").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("name", name))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = json.readTree(body).get("id").asLong();
+        createdLists.add(id);
+        return id;
+    }
+
+    private ResultActions addItem(long listId, long productId, int quantity) throws Exception {
+        return mvc.perform(post("/api/v1/shopping-lists/{id}/items", listId).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productId\":" + productId + ",\"quantity\":" + quantity + "}"));
+    }
+}

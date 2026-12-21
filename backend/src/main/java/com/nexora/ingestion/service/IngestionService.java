@@ -21,6 +21,9 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -50,10 +53,12 @@ public class IngestionService {
     private final ListingImportWriter writer;
     private final SourceRecordAdapter csvAdapter;
     private final ListingRecordNormalizer normalizer;
+    private final MeterRegistry meters;
 
     public IngestionService(SourceRepository sources, IngestionJobRepository jobs, IngestionErrorRepository errors,
                             IngestionJobRecorder recorder, ListingImportWriter writer,
-                            IngestionProperties properties, Clock clock) {
+                            IngestionProperties properties, Clock clock, MeterRegistry meters) {
+        this.meters = meters;
         this.sources = sources;
         this.jobs = jobs;
         this.errors = errors;
@@ -68,14 +73,18 @@ public class IngestionService {
         if (!source.isActive()) {
             throw new ConflictException("Source " + sourceId + " is " + source.getStatus() + "; imports are disabled");
         }
+        long started = System.nanoTime();
         long jobId = recorder.start(sourceId, fileName, sha256(content));
 
         List<SourceRecord> records;
         try {
             records = csvAdapter.read(new ByteArrayInputStream(content));
         } catch (SourceFormatException | IOException e) {
-            log.warn("Ingestion job {} failed: {}", jobId, e.getMessage());
-            return recorder.fail(jobId, e.getMessage());
+            log.atWarn().addKeyValue("jobId", jobId).addKeyValue("sourceId", sourceId)
+                    .log("Ingestion job failed: {}", e.getMessage());
+            IngestionJob failed = recorder.fail(jobId, e.getMessage());
+            recordMetrics(failed, new JobCounters(), started);
+            return failed;
         }
 
         JobCounters counters = new JobCounters();
@@ -92,10 +101,24 @@ public class IngestionService {
             }
         }
         IngestionJob job = recorder.finish(jobId, counters, rowErrors);
-        log.info("Ingestion job {} source={} status={} seen={} ok={} failed={} duplicate={} newListings={} newObservations={}",
-                jobId, sourceId, job.getStatus(), counters.seen(), counters.succeeded(), counters.failed(),
-                counters.duplicate(), counters.listingsCreated(), counters.observationsCreated());
+        recordMetrics(job, counters, started);
+        log.atInfo().addKeyValue("jobId", jobId).addKeyValue("sourceId", sourceId)
+                .addKeyValue("status", job.getStatus()).addKeyValue("seen", counters.seen())
+                .addKeyValue("succeeded", counters.succeeded()).addKeyValue("failed", counters.failed())
+                .addKeyValue("duplicate", counters.duplicate()).addKeyValue("newListings", counters.listingsCreated())
+                .addKeyValue("newObservations", counters.observationsCreated())
+                .log("Ingestion job {} finished with status {}", jobId, job.getStatus());
         return job;
+    }
+
+    /** nexora.ingestion.duration (per job, by status) and nexora.ingestion.rows (by outcome). */
+    private void recordMetrics(IngestionJob job, JobCounters counters, long startedNanos) {
+        Timer.builder("nexora.ingestion.duration").description("Wall time of one import job")
+                .tag("status", String.valueOf(job.getStatus()))
+                .register(meters).record(System.nanoTime() - startedNanos, TimeUnit.NANOSECONDS);
+        meters.counter("nexora.ingestion.rows", "outcome", "succeeded").increment(counters.succeeded());
+        meters.counter("nexora.ingestion.rows", "outcome", "failed").increment(counters.failed());
+        meters.counter("nexora.ingestion.rows", "outcome", "duplicate").increment(counters.duplicate());
     }
 
     /** Returns the row's errors; empty means it was committed (or was an exact duplicate). */
