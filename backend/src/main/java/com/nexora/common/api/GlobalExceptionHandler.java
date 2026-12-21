@@ -10,6 +10,11 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.NonNull;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AccountStatusException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -49,6 +54,27 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
         problem.setTitle("Invalid request");
         problem.setType(URI.create("https://nexora.local/problems/validation"));
+        return problem;
+    }
+
+    /** One message for wrong password, unknown email and disabled account, so login does not reveal which emails exist. */
+    @ExceptionHandler(AuthenticationException.class)
+    ProblemDetail handleUnauthenticated(AuthenticationException ex) {
+        boolean failedLogin = ex instanceof BadCredentialsException || ex instanceof AccountStatusException;
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+                failedLogin ? "Email or password is incorrect" : "Log in to use this endpoint");
+        problem.setTitle("Unauthorized");
+        problem.setType(URI.create("https://nexora.local/problems/unauthorized"));
+        return problem;
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail handleForbidden(AccessDeniedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex instanceof CsrfException
+                ? "The CSRF token is missing or out of date; send the XSRF-TOKEN cookie value as X-XSRF-TOKEN"
+                : "Your account does not have the role this endpoint needs");
+        problem.setTitle("Forbidden");
+        problem.setType(URI.create("https://nexora.local/problems/forbidden"));
         return problem;
     }
 

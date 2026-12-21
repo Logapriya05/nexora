@@ -5,7 +5,7 @@ import com.nexora.catalog.domain.CanonicalProductRepository;
 import com.nexora.catalog.domain.ProductStatus;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.ResourceNotFoundException;
-import com.nexora.common.config.DemoUser;
+import com.nexora.identity.service.CurrentUser;
 import com.nexora.lists.api.ListDtos.ItemDto;
 import com.nexora.lists.api.ListDtos.ListDetailDto;
 import com.nexora.lists.api.ListDtos.ListSummaryDto;
@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Shopping lists of the current user (the demo user until authentication exists, DECISIONS.md D6).
+ * Shopping lists of the logged-in user.
  * Every read and write is scoped to the owner.
  */
 @Service
@@ -36,23 +36,23 @@ public class ShoppingListService {
     private final ShoppingListRepository lists;
     private final CanonicalProductRepository products;
     private final ListingRepository listings;
-    private final DemoUser demoUser;
+    private final CurrentUser currentUser;
     private final ListProperties properties;
     private final Clock clock;
 
     public ShoppingListService(ShoppingListRepository lists, CanonicalProductRepository products,
-                               ListingRepository listings, DemoUser demoUser, ListProperties properties, Clock clock) {
+                               ListingRepository listings, CurrentUser currentUser, ListProperties properties, Clock clock) {
         this.lists = lists;
         this.products = products;
         this.listings = listings;
-        this.demoUser = demoUser;
+        this.currentUser = currentUser;
         this.properties = properties;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<ListSummaryDto> listLists() {
-        return lists.findByUserIdOrderByUpdatedAtDescIdDesc(demoUser.requireId()).stream()
+        return lists.findByUserIdOrderByUpdatedAtDescIdDesc(currentUser.requireId()).stream()
                 .map(l -> new ListSummaryDto(l.getId(), l.getName(), l.getItems().size(), l.getCreatedAt(),
                         l.getUpdatedAt()))
                 .toList();
@@ -65,7 +65,7 @@ public class ShoppingListService {
 
     @Transactional
     public ListDetailDto create(String name) {
-        long userId = demoUser.requireId();
+        long userId = currentUser.requireId();
         if (lists.countByUserId(userId) >= properties.maxListsPerUser()) {
             throw new ConflictException("A user can have at most " + properties.maxListsPerUser() + " lists");
         }
@@ -131,7 +131,7 @@ public class ShoppingListService {
     /** For the optimizer: the owned list with items and products loaded. */
     @Transactional(readOnly = true)
     public ShoppingList requireOwned(long listId) {
-        return lists.findByIdAndUserId(listId, demoUser.requireId())
+        return lists.findByIdAndUserId(listId, currentUser.requireId())
                 .orElseThrow(() -> new ResourceNotFoundException("Shopping list", listId));
     }
 

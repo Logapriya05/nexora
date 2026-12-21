@@ -3,7 +3,7 @@ package com.nexora.matching.api;
 import com.nexora.catalog.domain.CanonicalProduct;
 import com.nexora.catalog.domain.CanonicalProductRepository;
 import com.nexora.common.api.PageResponse;
-import com.nexora.common.config.DemoUser;
+import com.nexora.identity.service.CurrentUser;
 import com.nexora.matching.domain.MatchDecision;
 import com.nexora.matching.domain.MatchDecisionRepository;
 import com.nexora.matching.service.MatchingService;
@@ -37,7 +37,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Review queue for listings the matcher was not sure about. Unauthenticated until Phase 2. */
+/** Review queue for listings the matcher was not sure about. Needs REVIEWER or ADMIN (SecurityConfig). */
 @RestController
 @RequestMapping("/api/v1/admin/match-reviews")
 public class MatchReviewController {
@@ -60,15 +60,15 @@ public class MatchReviewController {
     private final MatchDecisionRepository decisions;
     private final CanonicalProductRepository products;
     private final MatchingService matching;
-    private final DemoUser demoUser;
+    private final CurrentUser currentUser;
 
     public MatchReviewController(ListingRepository listings, MatchDecisionRepository decisions,
-                                 CanonicalProductRepository products, MatchingService matching, DemoUser demoUser) {
+                                 CanonicalProductRepository products, MatchingService matching, CurrentUser currentUser) {
         this.listings = listings;
         this.decisions = decisions;
         this.products = products;
         this.matching = matching;
-        this.demoUser = demoUser;
+        this.currentUser = currentUser;
     }
 
     @GetMapping
@@ -104,7 +104,7 @@ public class MatchReviewController {
 
     @PostMapping("/{listingId}/decision")
     public DecisionDto decide(@PathVariable @Min(1) Long listingId, @Valid @RequestBody DecisionRequest request) {
-        MatchDecision d = matching.review(listingId, request.action(), request.productId(), demoUser.requireId(),
+        MatchDecision d = matching.review(listingId, request.action(), request.productId(), currentUser.requireId(),
                 request.note());
         return toDto(d);
     }

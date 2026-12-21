@@ -178,10 +178,26 @@ export class ApiError extends Error {
   }
 }
 
+/** Called when the server says the session is gone (expired, logged out elsewhere, account disabled). */
+let onSessionLost: () => void = () => {}
+export function setSessionLostHandler(handler: () => void) {
+  onSessionLost = handler
+}
+
+/** The backend refuses state-changing requests unless its XSRF-TOKEN cookie is repeated in this header. */
+function csrfHeader(method: string | undefined): Record<string, string> {
+  const token = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1]
+  return method && method !== 'GET' && token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {}
+}
+
 async function getJson<T>(path: string, signal?: AbortSignal, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(path, { ...init, signal, headers: { Accept: 'application/json', ...init?.headers } })
+    response = await fetch(path, {
+      ...init,
+      signal,
+      headers: { Accept: 'application/json', ...csrfHeader(init?.method), ...init?.headers },
+    })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new ApiError(0, 'Cannot reach the NEXORA API. Is the backend running (see NEXORA_API_URL)?')
@@ -196,6 +212,7 @@ async function getJson<T>(path: string, signal?: AbortSignal, init?: RequestInit
     } catch {
       // Body was not JSON; keep the generic message.
     }
+    if (response.status === 401 && path !== LOGIN_PATH) onSessionLost()
     throw new ApiError(response.status, message)
   }
   if (response.status === 204) return undefined as T
@@ -208,6 +225,38 @@ function sendJson<T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: u
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+}
+
+// ------------------------------------------------------------ authentication
+
+export type Role = 'USER' | 'REVIEWER' | 'ADMIN'
+
+export interface User {
+  id: number
+  email: string
+  displayName: string
+  roles: Role[]
+}
+
+const LOGIN_PATH = '/api/v1/auth/login'
+
+/** null for a guest. Also makes the backend set the CSRF cookie. */
+export async function fetchSession(signal?: AbortSignal): Promise<User | null> {
+  return (await getJson<{ user: User | null }>('/api/v1/auth/session', signal)).user
+}
+
+export function login(email: string, password: string) {
+  return sendJson<User>('POST', LOGIN_PATH, { email, password })
+}
+
+export function register(email: string, displayName: string, password: string) {
+  return sendJson<User>('POST', '/api/v1/auth/register', { email, displayName, password })
+}
+
+/** Logging out deletes the CSRF cookie, so ask for a new one in case the next step is another login. */
+export async function logout(): Promise<void> {
+  await sendJson<void>('POST', '/api/v1/auth/logout')
+  await fetchSession()
 }
 
 export const PAGE_SIZE = 10

@@ -26,6 +26,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.test.context.TestSecurityContextHolder;
+import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
@@ -33,6 +36,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * source and deletes everything it created afterwards, so the seed-based catalog tests are unaffected.
  */
 @PostgresIntegrationTest
+@WithUserDetails("admin@nexora.local")
 class IngestionApiIT {
 
     private static final String CSV = """
@@ -213,11 +217,13 @@ class IngestionApiIT {
     @Test
     void concurrentImportsOfTheSameFileNeverDuplicate() throws Exception {
         int parallel = 3;
+        SecurityContext admin = TestSecurityContextHolder.getContext();
         CountDownLatch go = new CountDownLatch(1);
         try (ExecutorService pool = Executors.newFixedThreadPool(parallel)) {
             List<Future<JsonNode>> jobs = new ArrayList<>();
             for (int i = 0; i < parallel; i++) {
                 jobs.add(pool.submit(() -> {
+                    TestSecurityContextHolder.setContext(admin); // thread-local, so set it in each worker
                     go.await();
                     return importCsv();
                 }));

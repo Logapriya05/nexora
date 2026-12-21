@@ -1,0 +1,53 @@
+package com.nexora.identity.api;
+
+import com.nexora.identity.service.AccountPrincipal;
+import com.nexora.identity.service.AccountService;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.util.Optional;
+import org.springframework.lang.NonNull;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * Re-reads the account on every logged-in request, so removing a role or disabling an account works on sessions that
+ * are already open. Costs one primary-key query. Not a @Component: it must run only inside the security chain.
+ */
+class AccountRefreshFilter extends OncePerRequestFilter {
+
+    private final AccountService accounts;
+
+    AccountRefreshFilter(AccountService accounts) {
+        this.accounts = accounts;
+    }
+
+    @Override
+    protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
+                                    @NonNull FilterChain chain) throws ServletException, IOException {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof AccountPrincipal stored) {
+            SecurityContext context = SecurityContextHolder.createEmptyContext();
+            Optional<AccountPrincipal> current = accounts.findActive(stored.getId());
+            if (current.isPresent()) {
+                AccountPrincipal account = current.get();
+                account.eraseCredentials();
+                context.setAuthentication(
+                        UsernamePasswordAuthenticationToken.authenticated(account, null, account.getAuthorities()));
+            } else {
+                HttpSession session = request.getSession(false);
+                if (session != null) {
+                    session.invalidate();
+                }
+            }
+            SecurityContextHolder.setContext(context);
+        }
+        chain.doFilter(request, response);
+    }
+}

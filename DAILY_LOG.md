@@ -144,7 +144,7 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | Work package | Status | Evidence / remaining issue |
 |---|---|---|
 | 1. Testcontainers integration tests, GitHub Actions CI | Verified locally | see below; CI result is on the pull request |
-| 2. Login, roles, ownership checks | Not started | |
+| 2. Login, roles, ownership checks | Verified locally | see slice 2 below |
 | 3. Admin review queue actions, audit trail | Not started | |
 | 4. Ingestion retry controls, freshness monitoring | Not started | |
 | 5. Price alerts with duplicate-safe delivery | Not started | |
@@ -162,5 +162,18 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | `mvn clean verify` (backend) | BUILD SUCCESS. 388 tests (368 unit/web, 20 PostgreSQL), 0 failures, 0 skipped, 27 s |
 | `npm run lint`, `npm run build` (frontend) | OK |
 
+### Slice 2 completed
+- Session-cookie login, registration, logout, CSRF protection, roles USER / REVIEWER / ADMIN, ownership of lists and runs
+  (D20). V4 migration, V103 demo accounts without passwords (`NEXORA_DEMO_PASSWORD`).
+- Frontend: log in / create account screen, log out, Import CSV tab only for admins, login form when a session expires.
+- 18 new integration tests through the real filter chain: access matrix per role, another user's list and runs, CSRF, session
+  change at login, identical failed-login answers, role removal and disabling on an open session.
+
+| Command | Result |
+|---|---|
+| `mvn clean verify` (backend) | BUILD SUCCESS. 406 tests (368 unit/web, 38 PostgreSQL), 0 failures, 0 skipped, 40 s |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| Playwright against the running jar and Vite | register, list kept after reload, log out, wrong password, admin import, expired session: all as expected |
+
 ### Next task
-Slice 2: login, roles and ownership checks.
+Slice 3: admin review queue actions and audit trail.

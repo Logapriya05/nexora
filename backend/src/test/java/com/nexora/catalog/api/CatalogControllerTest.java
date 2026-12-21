@@ -16,17 +16,21 @@ import com.nexora.catalog.service.CatalogService;
 import com.nexora.catalog.service.ProductSearchCriteria;
 import com.nexora.common.api.PageResponse;
 import com.nexora.common.api.ResourceNotFoundException;
+import com.nexora.identity.api.SecurityConfig;
+import com.nexora.identity.service.AccountService;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Web-layer slice: request binding, validation and the Problem Details error contract. No database. */
 @WebMvcTest(CatalogController.class)
+@Import(SecurityConfig.class)
 class CatalogControllerTest {
 
     @Autowired
@@ -34,6 +38,9 @@ class CatalogControllerTest {
 
     @MockitoBean
     CatalogService catalog;
+
+    @MockitoBean
+    AccountService accounts;
 
     @Test
     void searchReturnsPageEnvelope() throws Exception {
