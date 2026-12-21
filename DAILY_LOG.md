@@ -146,7 +146,7 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | 1. Testcontainers integration tests, GitHub Actions CI | Verified locally | see below; CI result is on the pull request |
 | 2. Login, roles, ownership checks | Verified locally | see slice 2 below |
 | 3. Admin review queue actions, audit trail | Verified locally | see slice 3 below |
-| 4. Ingestion retry controls, freshness monitoring | Not started | |
+| 4. Ingestion retry controls, freshness monitoring | Verified locally | see slice 4 below |
 | 5. Price alerts with duplicate-safe delivery | Not started | |
 | 6. Index tuning with EXPLAIN ANALYZE | Not started | |
 | 7. Docker hardening, architecture diagram, docs | Not started | |
@@ -185,5 +185,15 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | `npm run lint`, `npm run build` (frontend) | OK |
 | Playwright against the running jar and Vite | reviewer approves one listing, is refused a 512 GB / 128 GB match, rejects it; admin sees all three actions |
 
+### Slice 4 completed
+- Automatic row retry with backoff and jitter, retry of a failed job from its stored file, recovery of interrupted jobs,
+  pause/resume of sources (audited), source health API and screen, stale-listing and review-backlog metrics (D22, V6).
+
+| Command | Result |
+|---|---|
+| `mvn clean verify` (backend) | BUILD SUCCESS. 420 tests (372 unit/web, 48 PostgreSQL), 0 failures, 0 skipped, 41 s |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| `kill -9` during a 1,500-row import, restart, retry in the UI (Playwright) | 163 rows saved before the kill; retry: 163 duplicates, 1,337 new, 0 failed, 19.5 s; 1,500 distinct listings |
+
 ### Next task
-Slice 4: ingestion retry controls and source freshness monitoring.
+Slice 5: price alerts with duplicate-safe delivery.

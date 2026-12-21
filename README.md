@@ -63,7 +63,7 @@ Different ports (for example when PostgreSQL or something else already uses 5432
 | guest | none | read the catalog, listings and price history |
 | `demo@nexora.local`, or anyone who registers | USER | own shopping lists and optimization runs |
 | `reviewer@nexora.local` | USER, REVIEWER | match review queue |
-| `admin@nexora.local` | USER, ADMIN | review queue, sources, imports, audit trail, metrics |
+| `admin@nexora.local` | USER, ADMIN | review queue, sources, imports and retries, audit trail, metrics |
 
 The three demo accounts use `NEXORA_DEMO_PASSWORD`; until it is set once they cannot log in. Roles are granted in the database:
 `INSERT INTO user_roles (user_id, role) SELECT id, 'ADMIN' FROM users WHERE email = '...';`. Set `NEXORA_COOKIE_SECURE=true`
@@ -108,6 +108,9 @@ frontend build on every pull request and on `main`.
 | GET | `/api/v1/sources`, `/api/v1/stores` | Reference data for filters and imports |
 | POST | `/api/v1/admin/sources` | Register a source (`name`, `sourceType`, `termsReference`) |
 | POST | `/api/v1/admin/ingestion-jobs` | Import a CSV (multipart `sourceId`, `file`); returns the finished job |
+| POST | `/api/v1/admin/ingestion-jobs/{id}/retry` | Run a failed job's stored file again as a new job; 409 if a retry cannot help |
+| PATCH | `/api/v1/admin/sources/{id}` | Pause or resume imports: `{"status":"PAUSED"}` or `{"status":"ACTIVE"}` |
+| GET | `/api/v1/admin/sources/health` | Per source: fresh, aging and stale listings, newest price, last import |
 | GET | `/api/v1/admin/ingestion-jobs`, `/{id}`, `/{id}/errors` | Job history, status and row errors |
 | GET | `/api/v1/admin/match-reviews?status=NEEDS_REVIEW` | Review queue with suggested product, score and reasons |
 | POST | `/api/v1/admin/match-reviews/{listingId}/decision` | `{"action":"APPROVE","productId":1}` or `{"action":"REJECT"}` |
@@ -119,7 +122,7 @@ frontend build on every pull request and on `main`.
 | POST | `/api/v1/shopping-lists/{id}/optimization-runs` | Compute and store a run; optional `{"maxStores":1-5,"excludeStale":true}` |
 | GET | `/api/v1/optimization-runs/{runId}` | Replay a stored run exactly as computed |
 | GET | `/v3/api-docs`, `/swagger-ui.html` | OpenAPI 3 document and Swagger UI |
-| GET | `/actuator/metrics/{name}` | e.g. `nexora.optimization.duration`, `nexora.ingestion.duration`, `nexora.ingestion.rows`, `http.server.requests` |
+| GET | `/actuator/metrics/{name}` | e.g. `nexora.optimization.duration`, `nexora.ingestion.duration`, `nexora.ingestion.rows`, `nexora.listings.stale`, `nexora.matching.review.backlog`, `http.server.requests` |
 
 CSV columns and rules: [docs/csv-format.md](docs/csv-format.md). `/admin/match-reviews` needs REVIEWER or ADMIN; every other `/admin` path and `/actuator/metrics` need ADMIN.
 

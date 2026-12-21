@@ -29,7 +29,8 @@ public class IngestionController {
     public record IngestionJobDto(
             Long id, Long sourceId, String status, String fileName, String contentSha256,
             Instant startedAt, Instant completedAt, int recordsSeen, int recordsSucceeded, int recordsFailed,
-            int recordsDuplicate, int listingsCreated, int observationsCreated, String failureReason) {
+            int recordsDuplicate, int listingsCreated, int observationsCreated, String failureReason,
+            Long retryOfJobId, int attempt, boolean retryable) {
     }
 
     public record IngestionErrorDto(int rowNumber, String sourceRecordKey, String errorCode, String message,
@@ -55,6 +56,13 @@ public class IngestionController {
         return ResponseEntity.created(URI.create("/api/v1/admin/ingestion-jobs/" + job.getId())).body(toDto(job));
     }
 
+    /** Runs the stored file of a retryable job again; returns the new job (201). 409 if there is nothing to retry. */
+    @PostMapping("/{jobId}/retry")
+    public ResponseEntity<IngestionJobDto> retry(@PathVariable @Min(1) long jobId) {
+        IngestionJob job = ingestion.retry(jobId);
+        return ResponseEntity.created(URI.create("/api/v1/admin/ingestion-jobs/" + job.getId())).body(toDto(job));
+    }
+
     @GetMapping
     public PageResponse<IngestionJobDto> list(@RequestParam(defaultValue = "0") @Min(0) int page,
                                               @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
@@ -77,7 +85,8 @@ public class IngestionController {
         return new IngestionJobDto(j.getId(), j.getSourceId(), j.getStatus().name(), j.getFileName(),
                 j.getContentSha256(), j.getStartedAt(), j.getCompletedAt(), j.getRecordsSeen(),
                 j.getRecordsSucceeded(), j.getRecordsFailed(), j.getRecordsDuplicate(), j.getListingsCreated(),
-                j.getObservationsCreated(), j.getFailureReason());
+                j.getObservationsCreated(), j.getFailureReason(),
+                j.getRetryOfJobId(), j.getAttempt(), j.isRetryable());
     }
 
     static IngestionErrorDto toDto(IngestionError e) {

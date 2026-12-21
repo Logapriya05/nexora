@@ -4,6 +4,7 @@ import {
   fetchJobs,
   fetchSources,
   formatDateTime,
+  retryJob,
   uploadCsv,
   type IngestionError,
   type IngestionJob,
@@ -124,14 +125,23 @@ export function ImportView() {
         {selected === null ? (
           <p className="status">Import a file or select a job to see its result.</p>
         ) : (
-          <JobDetail key={selected.id} job={selected} />
+          <JobDetail
+            key={selected.id}
+            job={selected}
+            onRetried={(job) => {
+              setSelected(job)
+              setJobsVersion((v) => v + 1)
+            }}
+          />
         )}
       </aside>
     </main>
   )
 }
 
-function JobDetail({ job }: { job: IngestionJob }) {
+function JobDetail({ job, onRetried }: { job: IngestionJob; onRetried: (job: IngestionJob) => void }) {
+  const [retrying, setRetrying] = useState(false)
+  const [retryError, setRetryError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Errors>({ state: 'loading' })
 
   useEffect(() => {
@@ -144,13 +154,38 @@ function JobDetail({ job }: { job: IngestionJob }) {
     return () => controller.abort()
   }, [job.id])
 
+  async function retry() {
+    setRetrying(true)
+    setRetryError(null)
+    try {
+      onRetried(await retryJob(job.id))
+    } catch (e) {
+      setRetryError((e as Error).message)
+      setRetrying(false)
+    }
+  }
+
   return (
     <div>
       <h2>Import #{job.id}</h2>
       <p className="muted">
         {job.fileName} · {job.status.replace(/_/g, ' ').toLowerCase()}
+        {job.retryOfJobId !== null && ` · attempt ${job.attempt}, retry of #${job.retryOfJobId}`}
       </p>
       {job.failureReason && <p className="status error">{job.failureReason}</p>}
+      {job.retryable && (
+        <p>
+          <button type="button" disabled={retrying} onClick={retry}>
+            {retrying ? 'Retrying…' : 'Retry this import'}
+          </button>{' '}
+          <span className="muted">Runs the stored file again. Rows already saved are not duplicated.</span>
+        </p>
+      )}
+      {retryError && (
+        <p className="error" role="alert">
+          {retryError}
+        </p>
+      )}
       <dl className="attributes">
         {(
           [
@@ -188,7 +223,10 @@ function JobDetail({ job }: { job: IngestionJob }) {
                 <td>{e.sourceRecordKey ?? '—'}</td>
                 <td>
                   <strong>{e.errorCode}</strong>
-                  <div className="muted">{e.message}</div>
+                  <div className="muted">
+                    {e.message}
+                    {e.attemptCount > 1 && ` (tried ${e.attemptCount} times)`}
+                  </div>
                 </td>
               </tr>
             ))}

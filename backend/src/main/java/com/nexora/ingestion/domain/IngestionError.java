@@ -41,7 +41,7 @@ public class IngestionError {
     }
 
     public IngestionError(Long jobId, int rowNumber, String sourceRecordKey, String errorCode, String message,
-                          boolean retryable) {
+                          boolean retryable, int attemptCount) {
         this.jobId = jobId;
         this.rowNumber = rowNumber;
         this.sourceRecordKey = sourceRecordKey == null || sourceRecordKey.length() <= 200
@@ -49,7 +49,7 @@ public class IngestionError {
         this.errorCode = errorCode;
         this.message = message.length() > 500 ? message.substring(0, 497) + "..." : message;
         this.retryable = retryable;
-        this.attemptCount = 1;
+        this.attemptCount = attemptCount;
     }
 
     public Long getId() { return id; }

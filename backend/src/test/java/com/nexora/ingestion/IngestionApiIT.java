@@ -3,6 +3,7 @@ package com.nexora.ingestion;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -56,6 +59,10 @@ class IngestionApiIT {
 
     @Autowired
     ObjectMapper json;
+
+    @Autowired
+    @Qualifier("interruptedJobRecovery")
+    ApplicationRunner startupRecovery;
 
     long sourceId;
 
@@ -190,10 +197,11 @@ class IngestionApiIT {
                     end if;
                     return new;
                 end $$""");
+        JsonNode first;
         try {
             jdbc.execute("create trigger it_refuse_t3 before insert on match_decisions"
                     + " for each row execute function it_refuse_t3()");
-            JsonNode first = importCsv();
+            first = importCsv();
             assertThat(first.get("status").asText()).isEqualTo("PARTIALLY_FAILED");
             assertThat(first.get("recordsFailed").asInt()).isEqualTo(2);
             assertThat(first.get("listingsCreated").asInt()).isEqualTo(2);
@@ -205,7 +213,16 @@ class IngestionApiIT {
             jdbc.execute("drop function it_refuse_t3() cascade");
         }
 
-        JsonNode retry = importCsv();
+        long firstId = first.get("id").asLong();
+        assertThat(first.get("retryable").asBoolean()).isTrue();
+        JsonNode retry = retry(firstId, 201);
+        assertThat(retry.get("retryOfJobId").asLong()).isEqualTo(firstId);
+        assertThat(retry.get("attempt").asInt()).isEqualTo(2);
+        // What is left is a broken row that only a corrected file can fix, so the stored file is gone.
+        assertThat(retry.get("retryable").asBoolean()).isFalse();
+        assertThat(storedFiles()).isZero();
+        retry(firstId, 409);
+        retry(retry.get("id").asLong(), 409);
         assertThat(retry.get("listingsCreated").asInt()).isEqualTo(1);
         assertThat(retry.get("observationsCreated").asInt()).isEqualTo(1);
         assertThat(retry.get("recordsDuplicate").asInt()).isEqualTo(3);
@@ -230,14 +247,87 @@ class IngestionApiIT {
             }
             go.countDown();
             for (Future<JsonNode> job : jobs) {
-                assertThat(job.get(30, TimeUnit.SECONDS).get("recordsSeen").asInt()).isEqualTo(5);
+                JsonNode result = job.get(30, TimeUnit.SECONDS);
+                assertThat(result.get("recordsSeen").asInt()).isEqualTo(5);
+                // Only the broken row fails: a row that lost a race was retried inside the job.
+                assertThat(result.get("recordsFailed").asInt()).isEqualTo(1);
             }
         }
-        // A row that lost the race is reported as retryable; the promised re-run must settle it.
-        importCsv();
         assertThat(externalIds()).containsExactly("T-1", "T-2", "T-3");
         assertThat(countObservations()).isEqualTo(4);
         assertThat(jdbc.queryForObject("select count(*) from stores where source_id = ?", Integer.class, sourceId)).isEqualTo(1);
+    }
+
+    @Test
+    void interruptedJobIsFailedAtStartupAndCanBeRetried() throws Exception {
+        Long job = jdbc.queryForObject("insert into ingestion_jobs (source_id, status, file_name, started_at)"
+                + " values (?, 'RUNNING', 'it.csv', now() - interval '1 day')"
+                + " returning id", Long.class, sourceId);
+        jdbc.update("insert into ingestion_payloads (job_id, content) values (?, ?)", job, CSV.getBytes(StandardCharsets.UTF_8));
+
+        Long current = jdbc.queryForObject("insert into ingestion_jobs (source_id, status) values (?, 'RUNNING') returning id",
+                Long.class, sourceId);
+
+        startupRecovery.run(null);
+
+        mvc.perform(get("/api/v1/admin/ingestion-jobs/" + current)).andExpect(jsonPath("$.status").value("RUNNING"));
+
+        mvc.perform(get("/api/v1/admin/ingestion-jobs/" + job))
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.retryable").value(true));
+        assertThat(retry(job, 201).get("listingsCreated").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void pausedSourceRefusesImportsAndRetriesUntilResumed() throws Exception {
+        Long job = jdbc.queryForObject("insert into ingestion_jobs (source_id, status, retryable) values (?, 'FAILED', true)"
+                + " returning id", Long.class, sourceId);
+        jdbc.update("insert into ingestion_payloads (job_id, content) values (?, ?)", job, CSV.getBytes(StandardCharsets.UTF_8));
+        setStatus("PAUSED");
+        retry(job, 409);
+        MockMultipartFile file = new MockMultipartFile("file", "it.csv", "text/csv", CSV.getBytes(StandardCharsets.UTF_8));
+        mvc.perform(multipart("/api/v1/admin/ingestion-jobs").file(file).param("sourceId", "" + sourceId))
+                .andExpect(status().isConflict());
+        setStatus("ACTIVE");
+        setStatus("ACTIVE");
+        retry(job, 201);
+        assertThat(jdbc.queryForList("select action from audit_events where entity_type = 'SOURCE' and entity_id = ? order by id",
+                String.class, sourceId)).containsExactly("SOURCE_CREATED", "SOURCE_PAUSED", "SOURCE_RESUMED");
+    }
+
+    @Test
+    void sourceHealthCountsListingsByFreshness() throws Exception {
+        importCsv();
+        jdbc.update("update listings set last_observed_at = now() where id = ?", listingId("T-1"));
+        jdbc.update("update listings set last_observed_at = now() - interval '3 days' where id = ?", listingId("T-2"));
+        jdbc.update("update listings set last_observed_at = now() - interval '30 days' where id = ?", listingId("T-3"));
+        String mine = "$[?(@.id == " + sourceId + ")]";
+        mvc.perform(get("/api/v1/admin/sources/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(mine + ".listings").value(3))
+                .andExpect(jsonPath(mine + ".fresh").value(1))
+                .andExpect(jsonPath(mine + ".aging").value(1))
+                .andExpect(jsonPath(mine + ".stale").value(1))
+                .andExpect(jsonPath(mine + ".freshness").value("FRESH"))
+                .andExpect(jsonPath(mine + ".lastJobStatus").value("PARTIALLY_FAILED"));
+        mvc.perform(get("/actuator/metrics/nexora.listings.stale"))
+                .andExpect(jsonPath("$.measurements[0].value").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1.0)));
+    }
+
+    private JsonNode retry(long jobId, int expectedStatus) throws Exception {
+        return json.readTree(mvc.perform(post("/api/v1/admin/ingestion-jobs/" + jobId + "/retry"))
+                .andExpect(status().is(expectedStatus)).andReturn().getResponse().getContentAsString());
+    }
+
+    private void setStatus(String value) throws Exception {
+        mvc.perform(patch("/api/v1/admin/sources/" + sourceId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"" + value + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value(value));
+    }
+
+    private int storedFiles() {
+        return jdbc.queryForObject("select count(*) from ingestion_payloads p join ingestion_jobs j on j.id = p.job_id"
+                + " where j.source_id = ?", Integer.class, sourceId);
     }
 
     private List<String> externalIds() {

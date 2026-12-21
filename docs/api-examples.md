@@ -125,6 +125,18 @@ A file without the required header fails as a whole:
  "failureReason":"Header is missing required columns: availability, brand, currency, external_id, observed_at, price, store_name, title"}
 ```
 
+## Retry a job and check sources (ADMIN)
+```bash
+api -X POST http://localhost:8080/api/v1/admin/ingestion-jobs/3/retry
+api -X PATCH -H 'Content-Type: application/json' -d '{"status":"PAUSED"}' http://localhost:8080/api/v1/admin/sources/2
+api http://localhost:8080/api/v1/admin/sources/health
+```
+A 1,500-row import killed after 163 rows, then retried:
+```json
+{"id":4,"status":"COMPLETED","recordsSeen":1500,"recordsSucceeded":1500,"recordsDuplicate":163,
+ "listingsCreated":1337,"observationsCreated":1337,"retryOfJobId":3,"attempt":2,"retryable":false, …}
+```
+
 ## Matching results (from `match_decisions`)
 | CSV row | Outcome | Score | Reason (shortened) |
 |---|---|---|---|

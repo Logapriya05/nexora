@@ -41,6 +41,14 @@ public class Source {
         this.termsReference = termsReference;
     }
 
+    public void pause() {
+        this.status = "PAUSED";
+    }
+
+    public void resume() {
+        this.status = "ACTIVE";
+    }
+
     public boolean isActive() {
         return "ACTIVE".equals(status);
     }

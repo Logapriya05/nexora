@@ -62,6 +62,17 @@ public class IngestionJob {
     @Column(name = "failure_reason", length = 500)
     private String failureReason;
 
+    /** The job this one repeats, if any. */
+    @Column(name = "retry_of_job_id")
+    private Long retryOfJobId;
+
+    @Column(nullable = false)
+    private int attempt = 1;
+
+    /** True while the stored file can be run again and that could help. */
+    @Column(nullable = false)
+    private boolean retryable;
+
     protected IngestionJob() {
     }
 
@@ -71,6 +82,19 @@ public class IngestionJob {
         this.contentSha256 = contentSha256;
         this.startedAt = startedAt;
         this.status = IngestionStatus.RUNNING;
+    }
+
+    /** The next attempt with the same file. This job gives up its own retry. */
+    public IngestionJob retry(Instant now) {
+        IngestionJob next = new IngestionJob(sourceId, fileName, contentSha256, now);
+        next.retryOfJobId = id;
+        next.attempt = attempt + 1;
+        this.retryable = false;
+        return next;
+    }
+
+    public void allowRetry() {
+        this.retryable = true;
     }
 
     public void finish(JobCounters c, Instant now) {
@@ -111,4 +135,7 @@ public class IngestionJob {
     public int getListingsCreated() { return listingsCreated; }
     public int getObservationsCreated() { return observationsCreated; }
     public String getFailureReason() { return failureReason; }
+    public Long getRetryOfJobId() { return retryOfJobId; }
+    public int getAttempt() { return attempt; }
+    public boolean isRetryable() { return retryable; }
 }
