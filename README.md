@@ -167,4 +167,5 @@ fields such as `runId`, `listId`, `jobId`, `durationMs`, set `NEXORA_LOG_FORMAT=
 
 - [DAILY_LOG.md](DAILY_LOG.md): what was done each day, with real command results
 - [DECISIONS.md](DECISIONS.md): architecture decisions and trade-offs
+- [docs/performance/README.md](docs/performance/README.md): index tuning with measured results
 - [docs/known-limitations.md](docs/known-limitations.md)

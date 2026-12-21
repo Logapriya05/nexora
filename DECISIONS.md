@@ -210,3 +210,16 @@ Format: context, decision, alternatives, consequences.
   not lose events, and there is only in-app delivery); email (outside service and real addresses).
 - **Consequences:** Imports of the same product take turns for the length of one row, and each saved price costs a few more
   queries. An alert failure fails its row, which is reported like any other row error.
+
+## D24. Trigram and sort indexes, chosen by measurement; still no cache (2026-12-21, Phase 2)
+- **Context:** Search used `LIKE '%term%'` without an index, and imports were slow. Measured on 100,000 listings with the same
+  PostgreSQL limits as `docker-compose.yml` (64 MB shared buffers, 256 MB memory).
+- **Decision:** `pg_trgm` GIN indexes on `lower(...)` for product and listing search, B-tree indexes for the default product and
+  price sort orders. The listing search index has `fastupdate = off`. The matching query compares `lower(brand)` so that it uses
+  the index that already existed. Numbers and plans: [docs/performance](docs/performance/README.md).
+- **Not added:** an index for the listing title sort (about 80 ms, rarely used); Redis (D18): the reads it would cache take about
+  7 ms.
+- **Alternatives:** PostgreSQL full-text search (ranks words, but does not find part of a model number like `m12`);
+  Elasticsearch (another service to run and keep in sync).
+- **Consequences:** 19 MB of extra indexes; the listings table and its earlier indexes were 26 MB. Import speed did not change measurably. The database
+  user must be allowed to run `CREATE EXTENSION pg_trgm`; the owner of the database is.

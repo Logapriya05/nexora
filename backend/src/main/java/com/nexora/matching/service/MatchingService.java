@@ -58,7 +58,7 @@ public class MatchingService {
     public MatchDecision matchAutomatically(Listing listing) {
         String brand = ProductNormalizer.normalizeBrand(listing.getBrand());
         List<ProductMatcher.Candidate> candidates = brand.isEmpty() ? List.of()
-                : products.findByBrandIgnoreCaseAndStatus(brand, ProductStatus.ACTIVE).stream()
+                : products.findCandidatesByBrand(brand, ProductStatus.ACTIVE).stream()
                         .map(MatchingService::toCandidate)
                         .toList();
         String model = listing.getModel() == null ? null : ProductNormalizer.compactModel(listing.getModel());
