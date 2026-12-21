@@ -32,6 +32,12 @@ public class Store {
     protected Store() {
     }
 
+    public Store(Source source, String name, String region) {
+        this.source = source;
+        this.name = name;
+        this.region = region;
+    }
+
     public Long getId() { return id; }
     public Source getSource() { return source; }
     public String getName() { return name; }

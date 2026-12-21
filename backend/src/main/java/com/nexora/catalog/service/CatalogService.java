@@ -13,6 +13,7 @@ import com.nexora.common.api.PageResponse;
 import com.nexora.common.api.ResourceNotFoundException;
 import com.nexora.pricing.domain.Listing;
 import com.nexora.pricing.domain.ListingRepository;
+import com.nexora.pricing.service.FreshnessPolicy;
 import com.nexora.pricing.domain.OfferSummary;
 import com.nexora.source.domain.Store;
 import java.util.ArrayDeque;
@@ -44,12 +45,14 @@ public class CatalogService {
     private final CanonicalProductRepository products;
     private final CategoryRepository categories;
     private final ListingRepository listings;
+    private final FreshnessPolicy freshness;
 
     public CatalogService(CanonicalProductRepository products, CategoryRepository categories,
-                          ListingRepository listings) {
+                          ListingRepository listings, FreshnessPolicy freshness) {
         this.products = products;
         this.categories = categories;
         this.listings = listings;
+        this.freshness = freshness;
     }
 
     public List<CategoryDto> listCategories() {
@@ -98,7 +101,7 @@ public class CatalogService {
         if (!products.existsById(productId)) {
             throw new ResourceNotFoundException("Product", productId);
         }
-        return listings.findMatchedByProductId(productId).stream().map(CatalogService::toDto).toList();
+        return listings.findMatchedByProductId(productId).stream().map(this::toDto).toList();
     }
 
     /** Returns empty when the requested category does not exist. */
@@ -159,7 +162,7 @@ public class CatalogService {
         return new CategoryDto(c.getId(), c.getParentId(), c.getName(), c.getSlug());
     }
 
-    private static ListingDto toDto(Listing l) {
+    private ListingDto toDto(Listing l) {
         Store store = l.getStore();
         return new ListingDto(
                 l.getId(),
@@ -174,7 +177,8 @@ public class CatalogService {
                 l.getCurrency(),
                 l.getCurrentPrice(),
                 l.getShippingCost(),
-                l.getLastObservedAt());
+                l.getLastObservedAt(),
+                freshness.classify(l.getLastObservedAt()));
     }
 
     private static boolean hasText(String s) {

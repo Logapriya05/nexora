@@ -18,9 +18,16 @@ spring:
   flyway:
     # db/seed holds the synthetic demo dataset. Set NEXORA_FLYWAY_LOCATIONS=classpath:db/migration to skip it.
     locations: ${NEXORA_FLYWAY_LOCATIONS:classpath:db/migration,classpath:db/seed}
+    # A database created on Day 1 already has V100 (seed) applied, so V2 arrives "out of order".
+    # Real migrations never depend on seed rows, so applying them after the seed is safe (DECISIONS.md D9).
+    out-of-order: true
   mvc:
     problemdetails:
       enabled: true
+  servlet:
+    multipart:
+      max-file-size: ${NEXORA_MAX_UPLOAD_SIZE:5MB}
+      max-request-size: ${NEXORA_MAX_UPLOAD_SIZE:5MB}
 
 server:
   port: ${NEXORA_SERVER_PORT:8080}
@@ -33,3 +40,15 @@ management:
   endpoint:
     health:
       show-details: never
+
+nexora:
+  ingestion:
+    max-rows: ${NEXORA_INGESTION_MAX_ROWS:5000}
+    allowed-currencies: INR
+    max-clock-skew: 5m
+  matching:
+    auto-threshold: 0.85
+    review-threshold: 0.50
+  pricing:
+    fresh-for: 24h
+    stale-after: 7d

@@ -1,5 +1,6 @@
 package com.nexora.catalog.api;
 
+import com.nexora.pricing.service.Freshness;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -55,6 +56,7 @@ public final class CatalogDtos {
             String currency,
             BigDecimal price,
             BigDecimal shippingCost,
-            Instant lastObservedAt) {
+            Instant lastObservedAt,
+            Freshness freshness) {
     }
 }

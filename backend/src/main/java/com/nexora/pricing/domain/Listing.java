@@ -17,6 +17,11 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * One store's offer. currentPrice is a projection of the latest price observation;
@@ -68,7 +73,66 @@ public class Listing {
     @Column(name = "last_observed_at", nullable = false)
     private Instant lastObservedAt;
 
+    @Column(length = 120)
+    private String brand;
+
+    @Column(length = 120)
+    private String model;
+
+    /** Normalized identity attributes (storage_gb, color, net_weight_g ...) from the latest source row. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "identity_attributes", nullable = false, columnDefinition = "jsonb")
+    private Map<String, String> identityAttributes = new TreeMap<>();
+
     protected Listing() {
+    }
+
+    /** A new, not yet matched listing created from its first observation. */
+    public Listing(SourceProduct sourceProduct, Store store, ListingSnapshot snapshot) {
+        this.sourceProduct = sourceProduct;
+        this.matchStatus = MatchStatus.PENDING;
+        apply(store, snapshot);
+    }
+
+    /**
+     * Moves the current-price projection to a newer observation. Returns true when the
+     * identity fields (title, brand, model, attributes) changed, which means matching must run again.
+     */
+    public boolean applyNewerObservation(Store store, ListingSnapshot snapshot) {
+        boolean identityChanged = !Objects.equals(title, snapshot.title())
+                || !Objects.equals(brand, snapshot.brand())
+                || !Objects.equals(model, snapshot.model())
+                || !Objects.equals(identityAttributes, snapshot.identityAttributes());
+        apply(store, snapshot);
+        return identityChanged;
+    }
+
+    private void apply(Store store, ListingSnapshot s) {
+        this.store = store;
+        this.title = s.title();
+        this.url = s.url();
+        this.brand = s.brand();
+        this.model = s.model();
+        this.identityAttributes = new TreeMap<>(s.identityAttributes());
+        this.availability = s.availability();
+        this.currency = s.currency();
+        this.currentPrice = s.price();
+        this.shippingCost = s.shippingCost();
+        this.lastObservedAt = s.observedAt();
+    }
+
+    public void matchTo(CanonicalProduct product) {
+        this.canonicalProduct = product;
+        this.matchStatus = MatchStatus.MATCHED;
+    }
+
+    /** Uncertain: keep it out of product pages until a reviewer decides. */
+    public void holdForReview(MatchStatus status) {
+        if (status == MatchStatus.MATCHED) {
+            throw new IllegalArgumentException("Use matchTo for MATCHED");
+        }
+        this.canonicalProduct = null;
+        this.matchStatus = status;
     }
 
     public Long getId() { return id; }
@@ -83,4 +147,7 @@ public class Listing {
     public BigDecimal getCurrentPrice() { return currentPrice; }
     public BigDecimal getShippingCost() { return shippingCost; }
     public Instant getLastObservedAt() { return lastObservedAt; }
+    public String getBrand() { return brand; }
+    public String getModel() { return model; }
+    public Map<String, String> getIdentityAttributes() { return identityAttributes; }
 }

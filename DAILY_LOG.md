@@ -42,3 +42,48 @@ Docker Compose file validated with `docker compose config -q`, but the container
 ### Next task
 Day 2, step 1: CSV ingestion with a source adapter boundary, validation, normalization,
 ingestion job status, row-level errors and idempotency on (source, external product id).
+
+## Day 2 — 2026-12-21
+
+**Starting state:** `main` at the Day 1 merge (PR #1). Branch `claude/project-thread-ccldv0`.
+Same cloud container setup as Day 1 (OpenJDK 21, Maven 3.9, Node 22, local PostgreSQL 16; no Docker).
+
+### Completed
+- Flyway `V2__ingestion_matching.sql`: `ingestion_errors`, `match_decisions`, job counters/file hash/failure reason,
+  source-record provenance, listing brand/model/`identity_attributes` (JSONB), indexes on match status and
+  `last_observed_at`. Seed `V101`: a second synthetic source for CSV demos. `out-of-order: true` (D9).
+- Ingestion: `SourceRecordAdapter` boundary + `CsvSourceAdapter` (RFC 4180, header check, row limit),
+  `ListingRecordNormalizer` (all row problems reported, money never rounded, INR only, ISO-8601 timestamps,
+  identity attributes from title and columns), one transaction per row, row errors with code/line/key/retryable,
+  job status COMPLETED / PARTIALLY_FAILED / FAILED. Idempotent on (source, external id) and (listing, observed_at).
+- Matching: `ProductNormalizer` + pure `ProductMatcher` (`rules-v1`), variant exclusion, review/pending outcomes,
+  `match_decisions` audit, review queue and approve/reject API (approval refused on attribute conflict).
+- Pricing: `PriceObservation`, current-price projection (late rows go to history only), freshness
+  (FRESH/AGING/STALE via injected `Clock`), price history API with bounded window, `PriceChange` (BigDecimal,
+  HALF_UP once), drop count, listing search with filters, sort and pagination.
+- Frontend: tabs for Catalog, Listings (filters, match status, freshness, price-history panel with SVG trend)
+  and Import CSV (upload, job counts, rejected rows, recent jobs). Freshness badges and a History link on product offers.
+- Docs: `docs/csv-format.md`, DECISIONS D9–D13, API examples, architecture flows, limitations, README.
+
+### Commands run and results
+| Command | Result |
+|---|---|
+| Day 1 jar (`e88296c`) started on an empty DB, then the Day 2 jar on the same DB | V1, V100 applied by Day 1; Day 2 applied V2 `[out of order]` and V101; Hibernate validation passed |
+| `mvn test` (backend, no DB flag) | BUILD SUCCESS. 64 tests: 53 passed, 11 PostgreSQL tests skipped as designed |
+| `NEXORA_IT_DB=true mvn verify` on a freshly created DB | BUILD SUCCESS. 64 tests, 0 failures, 0 skipped (incl. 4 new ingestion integration tests) |
+| `curl` import of `samples/demo-prices.csv`, twice | 1st: 15 rows, 11 ok, 4 failed, 9 listings, 11 observations. 2nd: 11 duplicates, 0 new rows. Counts in DB unchanged |
+| `curl` review, history, search, 400/404/409 cases | As in docs/api-examples.md |
+| `npm run build`, `npm run lint` (frontend) | OK, 0 warnings |
+| Playwright smoke test (Vite dev server → backend on 8081) | Import, listings, review filter, price history and catalog history rendered; no console errors |
+
+New unit tests: CSV parsing (8), normalization (11 + 6 record validation), matching/variant safeguards (8),
+idempotency policy (5), money/freshness calculations (6). Integration: partial import + rerun idempotency,
+conservative variant matching + reviewer conflict, price-change decimals, bounded history window.
+
+### Not yet verified
+- Running on the owner's Windows laptop (ports 5433/8081). The Day 1 database there will receive V2 out of order,
+  which was reproduced and verified here.
+
+### Next task
+Day 3, step 1: shopping lists and items, effective cost (subtotal + shipping/fees − eligible discounts) and a
+transparent single-store baseline optimizer.
