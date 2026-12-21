@@ -1,0 +1,46 @@
+package com.nexora.source.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+/** Where data comes from (a feed, a CSV upload, a mock adapter). One source can expose many stores. */
+@Entity
+@Table(name = "sources")
+public class Source {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source_type", nullable = false)
+    private SourceType sourceType;
+
+    @Column(nullable = false)
+    private String status;
+
+    @Column(name = "terms_reference")
+    private String termsReference;
+
+    protected Source() {
+    }
+
+    public Long getId() { return id; }
+    public String getName() { return name; }
+    public SourceType getSourceType() { return sourceType; }
+    public String getStatus() { return status; }
+    public String getTermsReference() { return termsReference; }
+
+    public boolean isSynthetic() {
+        return sourceType == SourceType.MOCK;
+    }
+}

@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react'
+import { fetchListings, fetchProduct, formatMoney, type Listing, type ProductDetail } from './api'
+
+type State =
+  | { state: 'loading' }
+  | { state: 'error'; message: string }
+  | { state: 'ready'; product: ProductDetail; listings: Listing[] }
+
+// The parent passes key={productId}, so a new product mounts a fresh panel in the loading state.
+export function ProductDetailPanel({ productId }: { productId: number }) {
+  const [view, setView] = useState<State>({ state: 'loading' })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    Promise.all([fetchProduct(productId, controller.signal), fetchListings(productId, controller.signal)])
+      .then(([product, listings]) => setView({ state: 'ready', product, listings }))
+      .catch((e: Error) => {
+        if (e.name !== 'AbortError') setView({ state: 'error', message: e.message })
+      })
+    return () => controller.abort()
+  }, [productId])
+
+  if (view.state === 'loading') return <p className="status">Loading product…</p>
+  if (view.state === 'error')
+    return (
+      <p className="status error" role="alert">
+        {view.message}
+      </p>
+    )
+
+  const { product, listings } = view
+  return (
+    <div>
+      <h2>
+        {product.brand} {product.model}
+      </h2>
+      <p className="muted">
+        {product.category.name} · {product.status}
+      </p>
+      <dl className="attributes">
+        {product.attributes.map((a) => (
+          <div key={a.key}>
+            <dt>{a.key}</dt>
+            <dd>{a.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <h3>Offers ({listings.length})</h3>
+      {listings.length === 0 ? (
+        <p className="status">No matched offers for this product yet.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Store</th>
+              <th>Availability</th>
+              <th className="num">Price</th>
+              <th className="num">Shipping</th>
+              <th>Observed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {listings.map((l) => (
+              <tr key={l.id}>
+                <td>
+                  {l.storeName}
+                  {l.synthetic && <span className="badge">synthetic</span>}
+                  <div className="muted">{l.title}</div>
+                </td>
+                <td>{l.availability.replace(/_/g, ' ').toLowerCase()}</td>
+                <td className="num">{formatMoney(l.price, l.currency)}</td>
+                <td className="num">{formatMoney(l.shippingCost, l.currency)}</td>
+                <td>{new Date(l.lastObservedAt).toLocaleDateString('en-IN')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
