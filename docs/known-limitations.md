@@ -1,6 +1,6 @@
 # Known limitations
 
-Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
+Honest list of what is missing or partial. Updated at the end of Phase 2 (2026-12-21).
 
 ## Login limits (Phase 2)
 - No rate limit or lockout on login and registration yet, so passwords can be guessed at the speed of BCrypt.
@@ -48,12 +48,13 @@ Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
 - Only `INR` prices are accepted.
 - The product search "lowest price" still includes AGING/STALE offers; offers carry a freshness badge instead.
 
-## Deferred to Phase 2
+## Not built
 - Redis cache-aside (product detail / comparison summaries) once a measured hot read justifies it, with outage fallback.
 - Text search is substring matching (`pg_trgm` index): no ranking, spelling tolerance or word order. One and two letter terms
   cannot use the index. Sorting listings by title sorts the whole result.
 - Multi-currency. Prices are stored with a currency code, but the lowest-price summary assumes one currency.
-- Deployment, rate limiting.
+- Deployment, rate limiting. The Compose file is for one local machine: no HTTPS, no backups, one app instance.
+- Base images are pinned by tag, not by digest, and images are not scanned for vulnerabilities.
 - Follow/unfollow (spec section E) is not built.
 - API times were measured with one client at a time; behaviour under concurrent load has not been measured.
 

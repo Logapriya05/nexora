@@ -1,8 +1,9 @@
-# Local development dependencies only. Day 1 needs PostgreSQL alone; the backend and
-# frontend run from Maven/npm so the laptop does not pay for extra containers.
-#   docker compose up -d db      start
-#   docker compose stop db       stop (keeps data)
-#   docker compose down -v       remove container AND data volume (destructive)
+# Local use only.
+#   docker compose up -d db                      PostgreSQL only (development with Maven and npm)
+#   docker compose --profile app up -d --build   PostgreSQL + the whole app on http://localhost:8080
+#   docker compose --profile app stop            stop (keeps data)
+#   docker compose --profile app down -v         remove containers AND the data volume (destructive)
+# Ports are published on 127.0.0.1, so other devices on the network cannot reach them.
 services:
   db:
     image: postgres:16-alpine
@@ -12,7 +13,7 @@ services:
       POSTGRES_USER: ${NEXORA_DB_USER:-nexora}
       POSTGRES_PASSWORD: ${NEXORA_DB_PASSWORD:-nexora}
     ports:
-      - "${NEXORA_DB_PORT:-5432}:5432"
+      - "127.0.0.1:${NEXORA_DB_PORT:-5432}:5432"
     volumes:
       - nexora-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -23,6 +24,33 @@ services:
     # Keep the footprint small on an 8 GB machine.
     command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30"]
     mem_limit: 256m
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  app:
+    profiles: ["app"]
+    build: .
+    image: nexora-app
+    container_name: nexora-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Inside the compose network the database is always db:5432, whatever NEXORA_DB_PORT says.
+      NEXORA_DB_URL: jdbc:postgresql://db:5432/${NEXORA_DB_NAME:-nexora}
+      NEXORA_DB_USER: ${NEXORA_DB_USER:-nexora}
+      NEXORA_DB_PASSWORD: ${NEXORA_DB_PASSWORD:-nexora}
+      NEXORA_DEMO_PASSWORD: ${NEXORA_DEMO_PASSWORD:-}
+      NEXORA_COOKIE_SECURE: ${NEXORA_COOKIE_SECURE:-false}
+      NEXORA_LOG_FORMAT: ${NEXORA_LOG_FORMAT:-}
+    ports:
+      - "127.0.0.1:${NEXORA_SERVER_PORT:-8080}:8080"
+    mem_limit: 512m
+    # The app writes only to /tmp (uploads, embedded Tomcat).
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
 volumes:

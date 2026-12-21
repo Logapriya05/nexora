@@ -52,3 +52,20 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXORA_DEMO_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v7
+      # Builds the image, starts it with PostgreSQL and waits until both are healthy.
+      - run: docker compose --profile app up -d --build --wait --wait-timeout 180
+      - name: The page and the API answer, and the app runs without root
+        run: |
+          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          curl -fsS 'http://localhost:8080/api/v1/products?size=1' | grep -q '"totalElements"'
+          test "$(docker compose exec -T app id -un)" = nexora
+      - if: failure()
+        run: docker compose --profile app logs --tail 200
