@@ -11,14 +11,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nexora.support.PostgresIntegrationTest;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,12 +24,10 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * Lists and optimization end to end against PostgreSQL with the demo seed (V100 listings, V102 store rules).
- * Runs only when NEXORA_IT_DB=true. Lists created here are deleted afterwards (runs cascade).
+ * Lists created here are deleted afterwards (runs cascade).
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@EnabledIfEnvironmentVariable(named = "NEXORA_IT_DB", matches = "true")
-class ShoppingListOptimizationIntegrationTest {
+@PostgresIntegrationTest
+class ShoppingListOptimizationIT {
 
     @Autowired
     MockMvc mvc;
@@ -93,6 +89,27 @@ class ShoppingListOptimizationIntegrationTest {
                 .andExpect(jsonPath("$.recommendedPlan").value("SINGLE_STORE"))
                 .andExpect(jsonPath("$.recommendedTotal").value(28180.00))
                 .andExpect(jsonPath("$.baseline.status").value("INFEASIBLE"));
+    }
+
+    @Test
+    void productWithoutAnyOfferIsStoredAsAnInfeasibleRunThatNamesIt() throws Exception {
+        Long productId = jdbc.queryForObject("insert into canonical_products (category_id, brand, model, normalized_title)"
+                + " select category_id, 'Novatek', 'NoOffer', 'novatek nooffer' from canonical_products where id = 1"
+                + " returning id", Long.class);
+        try {
+            long listId = createList("Unavailable");
+            addItem(listId, 1, 1).andExpect(status().isCreated());
+            addItem(listId, productId, 1).andExpect(status().isCreated());
+            mvc.perform(post("/api/v1/shopping-lists/{id}/optimization-runs", listId))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.status").value("INFEASIBLE"))
+                    .andExpect(jsonPath("$.multiStore.status").value("INFEASIBLE"));
+            assertThat(jdbc.queryForObject("select status || ' ' || result_json::text from optimization_runs where list_id = ?",
+                    String.class, listId)).startsWith("INFEASIBLE").contains("Novatek NoOffer");
+        } finally {
+            cleanUp(); // the list references the product
+            jdbc.update("delete from canonical_products where id = ?", productId);
+        }
     }
 
     @Test

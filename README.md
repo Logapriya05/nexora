@@ -68,13 +68,17 @@ Stop: `Ctrl+C` in the backend and frontend terminals, then `docker compose stop 
 
 ```powershell
 cd backend
-.\mvnw.cmd verify                       # unit + web-layer tests (no database needed)
-$env:NEXORA_IT_DB="true"; .\mvnw.cmd verify   # also runs the PostgreSQL integration tests (DB must be up)
+.\mvnw.cmd test                         # unit + web-layer tests (no Docker, no database)
+.\mvnw.cmd verify                       # also runs the *IT integration tests (Docker Desktop must be running)
 
 cd ..\frontend
 npm run build                           # type-check + production build
 npm run lint
 ```
+
+Integration tests start their own throwaway PostgreSQL 16 container (Testcontainers) on a random port, so they never touch
+the `docker compose` database. GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs `verify`, the frontend lint and the
+frontend build on every pull request and on `main`.
 
 ## API
 

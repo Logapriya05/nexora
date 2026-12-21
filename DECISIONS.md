@@ -55,7 +55,7 @@ Format: context, decision, alternatives, consequences.
 - **Consequences:** `LIKE '%term%'` cannot use a B-tree index. Acceptable for the seed size; revisit with
   `pg_trgm` and EXPLAIN ANALYZE in Phase 2.
 
-## D8. Database-backed tests are opt-in until Testcontainers (2026-12-21)
+## D8. Database-backed tests are opt-in until Testcontainers (2026-12-21) (superseded by D19)
 - **Context:** The spec puts Testcontainers in Phase 2; `mvn verify` should pass on a fresh clone.
 - **Decision:** `@EnabledIfEnvironmentVariable(NEXORA_IT_DB=true)` on the PostgreSQL integration test.
 - **Consequences:** CI or a reviewer must set the flag (with a database running) to run them.
@@ -151,3 +151,12 @@ Format: context, decision, alternatives, consequences.
 - **Consequences:** No cache invalidation or Redis-outage behaviour to reason about yet. Phase 2 measures latency first,
   then adds cache-aside for product detail/comparison summaries with documented key, TTL, invalidation on price update and
   database fallback.
+
+## D19. Testcontainers in `verify`, Docker-free `test`; replaces D8 (2026-12-21, Phase 2)
+- **Context:** Opt-in database tests (D8) were easy to forget and ran against the developer's own database.
+- **Decision:** Integration tests are `*IT` classes run by Failsafe in `mvn verify` against a `postgres:16-alpine` container.
+  One shared Spring context (`@PostgresIntegrationTest`) means one container for all application tests; `MigrationIT` has its
+  own. `mvn test` runs only unit and web-layer tests. `NEXORA_IT_DB` is removed.
+- **Alternatives:** H2 (does not support this schema: JSONB, partial PostgreSQL behaviour); skip when Docker is missing
+  (CI could go green without running them).
+- **Consequences:** `verify` fails without Docker, on purpose. Redis is not in the test setup because the app has no Redis (D18).
