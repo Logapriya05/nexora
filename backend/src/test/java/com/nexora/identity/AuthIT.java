@@ -197,6 +197,7 @@ class AuthIT {
             "POST, /api/v1/admin/match-reviews/999999/decision, 401, 403, 400, 400",
             "GET,  /api/v1/admin/ingestion-jobs,              401, 403, 403, 200",
             "POST, /api/v1/admin/sources,                     401, 403, 403, 400",
+            "GET,  /api/v1/admin/audit-events,                401, 403, 403, 200",
             "GET,  /actuator/metrics,                         401, 403, 403, 200",
             "GET,  /api/v1/not-an-endpoint,                   401, 404, 404, 404",
     })

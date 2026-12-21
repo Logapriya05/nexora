@@ -145,7 +145,7 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 |---|---|---|
 | 1. Testcontainers integration tests, GitHub Actions CI | Verified locally | see below; CI result is on the pull request |
 | 2. Login, roles, ownership checks | Verified locally | see slice 2 below |
-| 3. Admin review queue actions, audit trail | Not started | |
+| 3. Admin review queue actions, audit trail | Verified locally | see slice 3 below |
 | 4. Ingestion retry controls, freshness monitoring | Not started | |
 | 5. Price alerts with duplicate-safe delivery | Not started | |
 | 6. Index tuning with EXPLAIN ANALYZE | Not started | |
@@ -175,5 +175,15 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | `npm run lint`, `npm run build` (frontend) | OK |
 | Playwright against the running jar and Vite | register, list kept after reload, log out, wrong password, admin import, expired session: all as expected |
 
+### Slice 3 completed
+- Review queue screen for reviewers and admins (reasons, product search, approve, reject, note), audit trail screen and API for
+  admins, V5 migration, row lock against simultaneous decisions (D21).
+
+| Command | Result |
+|---|---|
+| `mvn clean verify` (backend) | BUILD SUCCESS. 411 tests (368 unit/web, 43 PostgreSQL), 0 failures, 0 skipped, 36 s |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| Playwright against the running jar and Vite | reviewer approves one listing, is refused a 512 GB / 128 GB match, rejects it; admin sees all three actions |
+
 ### Next task
-Slice 3: admin review queue actions and audit trail.
+Slice 4: ingestion retry controls and source freshness monitoring.

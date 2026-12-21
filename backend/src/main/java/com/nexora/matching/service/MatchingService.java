@@ -1,5 +1,7 @@
 package com.nexora.matching.service;
 
+import com.nexora.audit.domain.AuditAction;
+import com.nexora.audit.service.AuditService;
 import com.nexora.catalog.domain.CanonicalProduct;
 import com.nexora.catalog.domain.CanonicalProductRepository;
 import com.nexora.catalog.domain.ProductAttribute;
@@ -34,14 +36,17 @@ public class MatchingService {
     private final ListingRepository listings;
     private final MatchDecisionRepository decisions;
     private final ProductMatcher matcher;
+    private final AuditService audit;
     private final Clock clock;
 
     public MatchingService(CanonicalProductRepository products, ListingRepository listings,
-                           MatchDecisionRepository decisions, MatchingProperties properties, Clock clock) {
+                           MatchDecisionRepository decisions, MatchingProperties properties, AuditService audit,
+                           Clock clock) {
         this.products = products;
         this.listings = listings;
         this.decisions = decisions;
         this.matcher = new ProductMatcher(properties.autoThreshold(), properties.reviewThreshold());
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -82,7 +87,7 @@ public class MatchingService {
      */
     @Transactional
     public MatchDecision review(Long listingId, ReviewAction action, Long productId, Long reviewerId, String note) {
-        Listing listing = listings.findById(listingId)
+        Listing listing = listings.findByIdForUpdate(listingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Listing", listingId));
         if (listing.getMatchStatus() != MatchStatus.NEEDS_REVIEW && listing.getMatchStatus() != MatchStatus.PENDING) {
             throw new ConflictException("Listing " + listingId + " is " + listing.getMatchStatus()
@@ -91,6 +96,7 @@ public class MatchingService {
         String reason = note == null || note.isBlank() ? "manual review" : "manual review: " + note.trim();
         if (action == ReviewAction.REJECT) {
             listing.holdForReview(MatchStatus.REJECTED);
+            audit.record(AuditAction.MATCH_REJECTED, listingId, Map.of("title", listing.getTitle(), "reason", reason));
             return decisions.save(new MatchDecision(listingId, null, null, "manual", MatchDecisionType.REJECTED,
                     reason, reviewerId, clock.instant()));
         }
@@ -104,6 +110,8 @@ public class MatchingService {
             throw new ConflictException("Listing and product are different variants: " + String.join(", ", conflicts));
         }
         listing.matchTo(product);
+        audit.record(AuditAction.MATCH_APPROVED, listingId,
+                Map.of("title", listing.getTitle(), "productId", productId, "reason", reason));
         return decisions.save(new MatchDecision(listingId, productId, null, "manual", MatchDecisionType.APPROVED,
                 reason, reviewerId, clock.instant()));
     }

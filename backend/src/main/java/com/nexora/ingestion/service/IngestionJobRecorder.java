@@ -1,5 +1,7 @@
 package com.nexora.ingestion.service;
 
+import com.nexora.audit.domain.AuditAction;
+import com.nexora.audit.service.AuditService;
 import com.nexora.ingestion.domain.IngestionError;
 import com.nexora.ingestion.domain.IngestionErrorRepository;
 import com.nexora.ingestion.domain.IngestionJob;
@@ -7,6 +9,7 @@ import com.nexora.ingestion.domain.IngestionJobRepository;
 import com.nexora.ingestion.domain.JobCounters;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,9 +23,12 @@ class IngestionJobRecorder {
 
     private final IngestionJobRepository jobs;
     private final IngestionErrorRepository errors;
+    private final AuditService audit;
     private final Clock clock;
 
-    IngestionJobRecorder(IngestionJobRepository jobs, IngestionErrorRepository errors, Clock clock) {
+    IngestionJobRecorder(IngestionJobRepository jobs, IngestionErrorRepository errors, AuditService audit,
+                         Clock clock) {
+        this.audit = audit;
         this.jobs = jobs;
         this.errors = errors;
         this.clock = clock;
@@ -30,7 +36,10 @@ class IngestionJobRecorder {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public long start(long sourceId, String fileName, String sha256) {
-        return jobs.save(new IngestionJob(sourceId, fileName, sha256, clock.instant())).getId();
+        long jobId = jobs.save(new IngestionJob(sourceId, fileName, sha256, clock.instant())).getId();
+        audit.record(AuditAction.IMPORT_STARTED, jobId,
+                Map.of("sourceId", sourceId, "fileName", fileName, "sha256", sha256));
+        return jobId;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

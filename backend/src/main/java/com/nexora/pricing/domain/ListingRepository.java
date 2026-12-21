@@ -1,5 +1,6 @@
 package com.nexora.pricing.domain;
 
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -9,12 +10,18 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpecificationExecutor<Listing> {
 
     Optional<Listing> findBySourceProductId(Long sourceProductId);
+
+    /** SELECT ... FOR UPDATE: a second reviewer waits here, then sees the first one's decision. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from Listing l where l.id = :id")
+    Optional<Listing> findByIdForUpdate(@Param("id") Long id);
 
     /** Listing search: store and source are fetched with the page (no N+1). */
     @Override

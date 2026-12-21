@@ -1,5 +1,7 @@
 package com.nexora.source.api;
 
+import com.nexora.audit.domain.AuditAction;
+import com.nexora.audit.service.AuditService;
 import com.nexora.common.api.ConflictException;
 import com.nexora.source.domain.Source;
 import com.nexora.source.domain.SourceRepository;
@@ -10,6 +12,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,8 +43,10 @@ public class SourceController {
 
     private final SourceRepository sources;
     private final StoreRepository stores;
+    private final AuditService audit;
 
-    public SourceController(SourceRepository sources, StoreRepository stores) {
+    public SourceController(SourceRepository sources, StoreRepository stores, AuditService audit) {
+        this.audit = audit;
         this.sources = sources;
         this.stores = stores;
     }
@@ -70,7 +75,10 @@ public class SourceController {
         if (sources.findByNameIgnoreCase(name).isPresent()) {
             throw new ConflictException("A source named '" + name + "' already exists");
         }
-        return toDto(sources.save(new Source(name, request.sourceType(), request.termsReference())));
+        Source source = sources.save(new Source(name, request.sourceType(), request.termsReference()));
+        audit.record(AuditAction.SOURCE_CREATED, source.getId(),
+                Map.of("name", name, "sourceType", request.sourceType().name()));
+        return toDto(source);
     }
 
     private static SourceDto toDto(Source s) {

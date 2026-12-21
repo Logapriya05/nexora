@@ -317,6 +317,52 @@ export function uploadCsv(sourceId: number, file: File) {
   return getJson<IngestionJob>('/api/v1/admin/ingestion-jobs', undefined, { method: 'POST', body })
 }
 
+// ------------------------------------------------------- review queue and audit
+
+export interface ReviewItem {
+  listingId: number
+  title: string
+  brand: string | null
+  model: string | null
+  attributes: Record<string, string>
+  storeName: string
+  sourceName: string
+  synthetic: boolean
+  price: number
+  currency: string
+  matchStatus: MatchStatus
+  suggestedProductId: number | null
+  suggestedProductTitle: string | null
+  score: number | null
+  reasons: string | null
+  decidedAt: string | null
+}
+
+export interface AuditEvent {
+  id: number
+  createdAt: string
+  actorId: number
+  actorEmail: string
+  action: string
+  entityType: string
+  entityId: number
+  metadata: Record<string, unknown>
+}
+
+export function fetchReviews(status: MatchStatus, page: number, signal?: AbortSignal) {
+  return getJson<Page<ReviewItem>>(`/api/v1/admin/match-reviews?status=${status}&page=${page}&size=${PAGE_SIZE}`, signal)
+}
+
+export function decideReview(listingId: number, action: 'APPROVE' | 'REJECT', productId: number | null, note: string) {
+  return sendJson<unknown>('POST', `/api/v1/admin/match-reviews/${listingId}/decision`, { action, productId, note })
+}
+
+export function fetchAuditEvents(action: string, page: number, signal?: AbortSignal) {
+  const qs = new URLSearchParams({ page: String(page), size: '20' })
+  if (action) qs.set('action', action)
+  return getJson<Page<AuditEvent>>(`/api/v1/admin/audit-events?${qs}`, signal)
+}
+
 // ------------------------------------------------------------ shopping lists
 
 export interface ListSummary {
