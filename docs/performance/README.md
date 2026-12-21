@@ -1,0 +1,66 @@
+# Index tuning (Phase 2, slice 6)
+
+Measured on 2026-12-21 in the cloud development container, not on a laptop or server. PostgreSQL 16 ran in Docker with the limits of
+`docker-compose.yml` (64 MB shared buffers, 256 MB memory). Compare the columns with each other; absolute times will differ
+on other machines.
+
+Data ([dataset.sql](dataset.sql), all synthetic): 20,000 products, 100,000 listings, 1,000,000 price observations.
+
+## API response times
+
+Median of 30 sequential requests after 5 warm-up requests, over HTTP including JSON, one client.
+
+| Request (`size=10`) | Before | After | Why |
+|---|---|---|---|
+| Listings, title search | 146.8 ms | 7.3 ms | trigram index instead of reading every listing |
+| Listings, first page by price | 71.9 ms | 19.0 ms | first 10 rows read from `ix_listings_price`; the rest is the total count |
+| Products, text search | 47.0 ms | 8.3 ms | trigram index |
+| Products, text + category | 35.3 ms | 16.6 ms | `black` matches a quarter of all products, so an index helps less |
+| Products, first page | 27.5 ms | 14.0 ms | first 10 rows read from `ix_canonical_products_sort` |
+| Listings, title A-Z | 82.8 ms | 82.9 ms | not indexed on purpose |
+| Product offers | 9.6 ms | 7.0 ms | not changed, already indexed |
+| Price history | 8.5 ms | 7.0 ms | not changed, already indexed |
+
+Differences of 2 ms or so, as in the last two rows, are noise: nothing about those queries changed.
+
+## Plans (`EXPLAIN (ANALYZE, BUFFERS)`, [queries.sql](queries.sql))
+
+| Query | Before | After |
+|---|---|---|
+| Products page | Seq Scan of 20,008 rows + sort, 269 buffers, 4.3 ms | Index Scan, 10 rows, 11 buffers, 0.09 ms |
+| Products search `m1234` | Seq Scan, 263 buffers, 24.1 ms | BitmapOr on one trigram index, 34 buffers, 0.4 ms |
+| Listings by price | Parallel Seq Scan of all listings + sort, 2,258 buffers, 59.7 ms | Index Scan, 10 rows, 32 buffers, 0.2 ms |
+| Listings title search `m1234` | Seq Scan, 101,913 rows thrown away, 2,185 buffers, 114.0 ms | BitmapOr on one trigram index, 33 buffers, 0.5 ms |
+| Price history | uses `uq_price_observations_listing_time`, 0.2 ms | unchanged |
+
+## Import
+
+| Import (one file) | Before | Brand fix | Brand fix + V8 indexes |
+|---|---|---|---|
+| 1,500 new listings | 30.4 s (49 rows/s) | 19.0 s (79 rows/s) | 19.5 s (77 rows/s) |
+| New price for the same 1,500 | 9.9 s (151 rows/s) | 8.7 s (172 rows/s) | 9.9 s (152 rows/s) |
+
+One run each, so differences around 10% mean nothing. The new-price run with V8 was made before `fastupdate` was turned off (see below).
+
+The PostgreSQL statement log of a 150-row import showed one query taking 869 of 1,282 ms: the matching candidates.
+Spring Data turned `findByBrandIgnoreCase` into `upper(brand) = upper(?)`, but the index is on `lower(brand)`, so every new row
+read the whole product table. The query is now written out with `lower(brand)`.
+
+What is left is mostly the design: one transaction and about 13 statements per row, so that one bad row cannot undo others.
+
+## A search index that got slow after imports
+
+With default settings the title search took 60 to 68 ms after an import, although the plan used the index. A GIN index first collects new
+entries in an unsorted pending list, and every search reads that list. With `fastupdate = off` the same search took 6.6 ms, and
+7.3 ms right after another 1,500-row import. The import took 19.5 s instead of 18.3 s, which is within the noise.
+
+## Repeat it
+
+```bash
+# throwaway database on port 5434; start the backend once against it so Flyway creates the schema
+docker run -d --rm --name nexora-perf -m 256m -e POSTGRES_DB=nexora -e POSTGRES_USER=nexora -e POSTGRES_PASSWORD=nexora \
+  -p 5434:5432 postgres:16-alpine postgres -c shared_buffers=64MB -c max_connections=30
+docker exec -i nexora-perf psql -U nexora -d nexora < docs/performance/dataset.sql    # about 30 s
+docker exec -i nexora-perf psql -U nexora -d nexora < docs/performance/queries.sql
+```
+For the "before" plans, drop the four V8 indexes first.

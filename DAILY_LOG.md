@@ -148,7 +148,7 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | 3. Admin review queue actions, audit trail | Verified locally | see slice 3 below |
 | 4. Ingestion retry controls, freshness monitoring | Verified locally | see slice 4 below |
 | 5. Price alerts with duplicate-safe delivery | Verified locally | see slice 5 below |
-| 6. Index tuning with EXPLAIN ANALYZE | Not started | |
+| 6. Index tuning with EXPLAIN ANALYZE | Verified locally | see slice 6 below and docs/performance |
 | 7. Docker hardening, architecture diagram, docs | Not started | |
 
 ### Slice 1 completed
@@ -207,5 +207,16 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | `npm run lint`, `npm run build` (frontend) | OK |
 | Playwright against the running jar and Vite | two alerts set, two price drops imported: one notification per alert; read, change, pause and delete work |
 
+### Slice 6 completed
+- Measured on 100,000 synthetic listings and 1,000,000 observations: `docs/performance` (dataset, queries, results).
+- Matching looked products up by `upper(brand)` while the index is on `lower(brand)`; fixed. V8 adds trigram search indexes and
+  two sort indexes (D24). Redis is still not needed: product offers and price history answer in about 7 ms.
+
+| Command | Result |
+|---|---|
+| `mvn clean verify` (backend) | 433 tests (376 unit/web, 57 PostgreSQL): 432 passed, 1 failed (`MigrationIT` put two schemas in one database, which cannot share an extension). Test setup fixed, then `MigrationIT` passed on its own |
+| Import of 1,500 new rows | 30.4 s before, 19.5 s after |
+| Listing title search (median of 30) | 146.8 ms before, 7.3 ms after |
+
 ### Next task
-Slice 6: index tuning with EXPLAIN ANALYZE, and import throughput.
+Slice 7: Docker hardening, architecture diagram and documentation.

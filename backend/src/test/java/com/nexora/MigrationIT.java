@@ -7,6 +7,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Arrays;
 import java.util.List;
 import org.flywaydb.core.Flyway;
@@ -33,7 +36,8 @@ class MigrationIT {
     }
 
     @Test
-    void migrationsDoNotDependOnTheDemoSeed() {
+    void migrationsDoNotDependOnTheDemoSeed() throws SQLException {
+        createDatabase("no_seed");
         Flyway flyway = flyway("no_seed", "classpath:db/migration");
         assertThat(flyway.migrate().success).isTrue();
         flyway.validate();
@@ -41,7 +45,8 @@ class MigrationIT {
 
     /** D9: a database created on Day 1 already has V1 and V100, so later migrations arrive out of order. */
     @Test
-    void dayOneDatabaseUpgradesOutOfOrder(@TempDir Path dayOne) throws IOException {
+    void dayOneDatabaseUpgradesOutOfOrder(@TempDir Path dayOne) throws IOException, SQLException {
+        createDatabase("day_one");
         copy("db/migration/V1__core_schema.sql", dayOne);
         copy("db/seed/V100__demo_seed.sql", dayOne);
         assertThat(flyway("day_one", "filesystem:" + dayOne).migrate().migrationsExecuted).isEqualTo(2);
@@ -55,10 +60,17 @@ class MigrationIT {
         assertThat(today.info().pending()).isEmpty();
     }
 
-    private static Flyway flyway(String schema, String... locations) {
+    /** Separate databases, not schemas: an extension such as pg_trgm is installed once per database. */
+    private static void createDatabase(String name) throws SQLException {
+        try (Connection connection = POSTGRES.createConnection(""); Statement statement = connection.createStatement()) {
+            statement.execute("create database " + name);
+        }
+    }
+
+    private static Flyway flyway(String database, String... locations) {
+        String url = "jdbc:postgresql://" + POSTGRES.getHost() + ":" + POSTGRES.getFirstMappedPort() + "/" + database;
         return Flyway.configure()
-                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
-                .schemas(schema)
+                .dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
                 .locations(locations)
                 .outOfOrder(true)
                 .load();

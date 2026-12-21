@@ -33,8 +33,8 @@ Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
 
 ## Day 2 scope limits
 - Imports run synchronously inside the HTTP request (max 5,000 rows / 5 MB). No background worker, and a running job cannot be
-  paused; pausing a source only stops new imports and retries. About 75 new rows per second were seen in the cloud container,
-  so a full file takes about a minute; tuning is slice 6.
+  paused; pausing a source only stops new imports and retries. About 80 new rows per second against 20,000 products in the cloud
+  container ([measurements](performance/README.md)), so a full file takes about a minute. Each row is its own transaction.
 - Interrupted jobs are detected at startup, which assumes a single application instance.
 - Only database races and lock failures are retried automatically. There is no network source yet that could time out.
 - The stored file of a job that is never retried stays in the database (up to 5 MB each); there is no clean-up.
@@ -50,12 +50,12 @@ Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
 
 ## Deferred to Phase 2
 - Redis cache-aside (product detail / comparison summaries) once a measured hot read justifies it, with outage fallback.
-- Text search uses `LIKE '%term%'`, which cannot use an index. Fine for the seed size; needs `pg_trgm` or
-  full-text search and measured query plans at scale.
+- Text search is substring matching (`pg_trgm` index): no ranking, spelling tolerance or word order. One and two letter terms
+  cannot use the index. Sorting listings by title sorts the whole result.
 - Multi-currency. Prices are stored with a currency code, but the lowest-price summary assumes one currency.
 - Deployment, rate limiting.
 - Follow/unfollow (spec section E) is not built.
-- Throughput and API benchmark numbers have not been measured yet.
+- API times were measured with one client at a time; behaviour under concurrent load has not been measured.
 
 ## Data
 - All seed brands, stores, URLs (`example.invalid`) and prices are synthetic. Seed timestamps are fixed
