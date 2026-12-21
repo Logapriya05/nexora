@@ -1,0 +1,183 @@
+package com.nexora.catalog.service;
+
+import com.nexora.catalog.api.CatalogDtos.AttributeDto;
+import com.nexora.catalog.api.CatalogDtos.CategoryDto;
+import com.nexora.catalog.api.CatalogDtos.ListingDto;
+import com.nexora.catalog.api.CatalogDtos.ProductDetailDto;
+import com.nexora.catalog.api.CatalogDtos.ProductSummaryDto;
+import com.nexora.catalog.domain.CanonicalProduct;
+import com.nexora.catalog.domain.CanonicalProductRepository;
+import com.nexora.catalog.domain.Category;
+import com.nexora.catalog.domain.CategoryRepository;
+import com.nexora.common.api.PageResponse;
+import com.nexora.common.api.ResourceNotFoundException;
+import com.nexora.pricing.domain.Listing;
+import com.nexora.pricing.domain.ListingRepository;
+import com.nexora.pricing.domain.OfferSummary;
+import com.nexora.source.domain.Store;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Read side of the catalog. readOnly transactions let Hibernate skip dirty checking,
+ * and all entity-to-DTO mapping happens inside the transaction (open-in-view is off).
+ */
+@Service
+@Transactional(readOnly = true)
+public class CatalogService {
+
+    private static final Sort PRODUCT_SORT = Sort.by("brand", "model", "id");
+
+    private final CanonicalProductRepository products;
+    private final CategoryRepository categories;
+    private final ListingRepository listings;
+
+    public CatalogService(CanonicalProductRepository products, CategoryRepository categories,
+                          ListingRepository listings) {
+        this.products = products;
+        this.categories = categories;
+        this.listings = listings;
+    }
+
+    public List<CategoryDto> listCategories() {
+        return categories.findAllByOrderByNameAsc().stream().map(CatalogService::toDto).toList();
+    }
+
+    public PageResponse<ProductSummaryDto> searchProducts(ProductSearchCriteria criteria, int page, int size) {
+        Optional<Specification<CanonicalProduct>> spec = buildSpecification(criteria);
+        if (spec.isEmpty()) {
+            // An unknown category slug cannot match anything.
+            return new PageResponse<>(List.of(), page, size, 0, 0);
+        }
+        Page<CanonicalProduct> result = products.findAll(spec.get(), PageRequest.of(page, size, PRODUCT_SORT));
+
+        Map<Long, OfferSummary> offers = result.isEmpty()
+                ? Map.of()
+                : listings.summarizeInStockOffers(result.map(CanonicalProduct::getId).getContent()).stream()
+                        .collect(Collectors.toMap(OfferSummary::productId, Function.identity()));
+
+        // Category is LAZY; the page is small (max 50) and categories sit in the
+        // persistence context after the first load, so this costs a handful of lookups.
+        return PageResponse.from(result, p -> toSummary(p, offers.get(p.getId())));
+    }
+
+    public ProductDetailDto getProduct(Long productId) {
+        CanonicalProduct product = products.findWithDetailsById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product", productId));
+        OfferSummary offer = listings.summarizeInStockOffers(List.of(productId)).stream().findFirst().orElse(null);
+        List<AttributeDto> attributes = product.getAttributes().stream()
+                .map(a -> new AttributeDto(a.getAttributeKey(), a.getNormalizedValue()))
+                .toList();
+        return new ProductDetailDto(
+                product.getId(),
+                product.getBrand(),
+                product.getModel(),
+                product.getNormalizedTitle(),
+                toDto(product.getCategory()),
+                product.getStatus().name(),
+                attributes,
+                offer == null ? 0 : offer.inStockOfferCount(),
+                offer == null ? null : offer.lowestPrice(),
+                offer == null ? null : offer.currency());
+    }
+
+    public List<ListingDto> getListings(Long productId) {
+        if (!products.existsById(productId)) {
+            throw new ResourceNotFoundException("Product", productId);
+        }
+        return listings.findMatchedByProductId(productId).stream().map(CatalogService::toDto).toList();
+    }
+
+    /** Returns empty when the requested category does not exist. */
+    private Optional<Specification<CanonicalProduct>> buildSpecification(ProductSearchCriteria criteria) {
+        Specification<CanonicalProduct> spec = Specification.where(null);
+        if (hasText(criteria.query())) {
+            spec = spec.and(ProductSpecifications.textContains(criteria.query()));
+        }
+        if (hasText(criteria.brand())) {
+            spec = spec.and(ProductSpecifications.brandEquals(criteria.brand()));
+        }
+        if (hasText(criteria.categorySlug())) {
+            Set<Long> ids = categoryWithDescendants(criteria.categorySlug().trim());
+            if (ids.isEmpty()) {
+                return Optional.empty();
+            }
+            spec = spec.and(ProductSpecifications.categoryIn(ids));
+        }
+        return Optional.of(spec);
+    }
+
+    /** "electronics" should also return products filed under "smartphones". */
+    private Set<Long> categoryWithDescendants(String slug) {
+        List<Category> all = categories.findAll(); // small reference table
+        Optional<Category> root = all.stream().filter(c -> c.getSlug().equals(slug)).findFirst();
+        if (root.isEmpty()) {
+            return Set.of();
+        }
+        Map<Long, List<Long>> childrenByParent = all.stream()
+                .filter(c -> c.getParentId() != null)
+                .collect(Collectors.groupingBy(Category::getParentId,
+                        Collectors.mapping(Category::getId, Collectors.toList())));
+        Set<Long> result = new HashSet<>();
+        Deque<Long> queue = new ArrayDeque<>(List.of(root.get().getId()));
+        while (!queue.isEmpty()) {
+            Long id = queue.pop();
+            if (result.add(id)) {
+                queue.addAll(childrenByParent.getOrDefault(id, List.of()));
+            }
+        }
+        return result;
+    }
+
+    private static ProductSummaryDto toSummary(CanonicalProduct p, OfferSummary offer) {
+        return new ProductSummaryDto(
+                p.getId(),
+                p.getBrand(),
+                p.getModel(),
+                p.getNormalizedTitle(),
+                p.getCategory().getSlug(),
+                p.getStatus().name(),
+                offer == null ? 0 : offer.inStockOfferCount(),
+                offer == null ? null : offer.lowestPrice(),
+                offer == null ? null : offer.currency());
+    }
+
+    private static CategoryDto toDto(Category c) {
+        return new CategoryDto(c.getId(), c.getParentId(), c.getName(), c.getSlug());
+    }
+
+    private static ListingDto toDto(Listing l) {
+        Store store = l.getStore();
+        return new ListingDto(
+                l.getId(),
+                store.getId(),
+                store.getName(),
+                store.getRegion(),
+                store.getSource().getName(),
+                store.getSource().isSynthetic(),
+                l.getTitle(),
+                l.getUrl(),
+                l.getAvailability().name(),
+                l.getCurrency(),
+                l.getCurrentPrice(),
+                l.getShippingCost(),
+                l.getLastObservedAt());
+    }
+
+    private static boolean hasText(String s) {
+        return s != null && !s.isBlank();
+    }
+}

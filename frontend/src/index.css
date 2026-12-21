@@ -1,0 +1,41 @@
+:root {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: #1f2933;
+  background: #f5f7fa;
+  line-height: 1.4;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.app { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+header { display: flex; align-items: baseline; gap: 1rem; }
+h1 { margin: 0; letter-spacing: 0.05em; }
+h2 { margin: 0 0 0.25rem; }
+h3 { margin: 1.25rem 0 0.5rem; }
+.tagline, .muted { color: #616e7c; }
+.muted { font-size: 0.85rem; }
+.notice { background: #fff8e1; border: 1px solid #f0d58c; padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.9rem; }
+.filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+.filters input, .filters select { padding: 0.5rem; border: 1px solid #cbd2d9; border-radius: 6px; font: inherit; }
+.filters input:first-child { flex: 1 1 260px; }
+button { padding: 0.5rem 0.9rem; border: none; border-radius: 6px; background: #2f5bea; color: #fff; font: inherit; cursor: pointer; }
+button.secondary { background: #e4e7eb; color: #1f2933; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.link { background: none; color: #2f5bea; padding: 0; font-weight: 600; text-align: left; }
+.layout { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+.results, .detail { background: #fff; border: 1px solid #e4e7eb; border-radius: 8px; padding: 1rem; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #e4e7eb; vertical-align: top; }
+th { font-size: 0.8rem; text-transform: uppercase; color: #616e7c; }
+.num { text-align: right; white-space: nowrap; }
+tbody tr { cursor: pointer; }
+tbody tr:hover, tr.selected { background: #eef2ff; }
+.detail tbody tr { cursor: default; }
+.pager { display: flex; justify-content: space-between; align-items: center; margin-top: 0.75rem; }
+.status { color: #616e7c; }
+.error { color: #b42318; }
+.badge { margin-left: 0.4rem; font-size: 0.7rem; background: #fff3c4; color: #8d6b00; border-radius: 4px; padding: 0.05rem 0.35rem; }
+.attributes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 0; }
+.attributes div { background: #f5f7fa; border-radius: 6px; padding: 0.25rem 0.5rem; }
+.attributes dt { font-size: 0.7rem; color: #616e7c; }
+.attributes dd { margin: 0; font-weight: 600; }

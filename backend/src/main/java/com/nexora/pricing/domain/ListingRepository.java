@@ -1,0 +1,36 @@
+package com.nexora.pricing.domain;
+
+import java.util.Collection;
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface ListingRepository extends JpaRepository<Listing, Long> {
+
+    /** Matched listings for one product, with store and source fetched in the same query. */
+    @Query("""
+            select l from Listing l
+              join fetch l.store s
+              join fetch s.source
+            where l.canonicalProduct.id = :productId
+              and l.matchStatus = com.nexora.pricing.domain.MatchStatus.MATCHED
+            order by l.currentPrice asc, l.id asc
+            """)
+    List<Listing> findMatchedByProductId(@Param("productId") Long productId);
+
+    /**
+     * One grouped query for a whole page of products, so the search endpoint does not
+     * issue one price query per product (N+1). Only in-stock matched offers count.
+     */
+    @Query("""
+            select new com.nexora.pricing.domain.OfferSummary(
+                     l.canonicalProduct.id, count(l), min(l.currentPrice), max(l.currency))
+            from Listing l
+            where l.canonicalProduct.id in :productIds
+              and l.matchStatus = com.nexora.pricing.domain.MatchStatus.MATCHED
+              and l.availability = com.nexora.pricing.domain.Availability.IN_STOCK
+            group by l.canonicalProduct.id
+            """)
+    List<OfferSummary> summarizeInStockOffers(@Param("productIds") Collection<Long> productIds);
+}
