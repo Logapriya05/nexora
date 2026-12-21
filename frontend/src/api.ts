@@ -392,6 +392,69 @@ export function fetchAuditEvents(action: string, page: number, signal?: AbortSig
   return getJson<Page<AuditEvent>>(`/api/v1/admin/audit-events?${qs}`, signal)
 }
 
+// --------------------------------------------------------------- price alerts
+
+export type AlertCondition = 'PRICE_BELOW' | 'PERCENT_DROP'
+
+/** baselinePrice is the best price a PERCENT_DROP is measured from; targetPrice is what triggers the alert. */
+export interface PriceAlert {
+  id: number
+  productId: number
+  productTitle: string
+  conditionType: AlertCondition
+  threshold: number
+  baselinePrice: number | null
+  targetPrice: number
+  currency: string
+  active: boolean
+  triggered: boolean
+  createdAt: string
+}
+
+export interface AlertDelivery {
+  id: number
+  alertId: number
+  productId: number
+  productTitle: string
+  price: number
+  targetPrice: number
+  currency: string
+  listingId: number
+  storeName: string
+  observedAt: string
+  deliveredAt: string
+  read: boolean
+}
+
+export function fetchAlerts(signal?: AbortSignal) {
+  return getJson<PriceAlert[]>('/api/v1/price-alerts', signal)
+}
+
+export function createAlert(productId: number, conditionType: AlertCondition, threshold: number) {
+  return sendJson<PriceAlert>('POST', '/api/v1/price-alerts', { productId, conditionType, threshold })
+}
+
+export function updateAlert(id: number, change: { threshold?: number; active?: boolean }) {
+  return sendJson<PriceAlert>('PATCH', `/api/v1/price-alerts/${id}`, change)
+}
+
+export function deleteAlert(id: number) {
+  return sendJson<void>('DELETE', `/api/v1/price-alerts/${id}`)
+}
+
+export function fetchDeliveries(page: number, signal?: AbortSignal) {
+  return getJson<Page<AlertDelivery>>(`/api/v1/price-alerts/deliveries?page=${page}&size=${PAGE_SIZE}`, signal)
+}
+
+export async function fetchUnreadCount(signal?: AbortSignal): Promise<number> {
+  return (await getJson<{ unread: number }>('/api/v1/price-alerts/deliveries/unread', signal)).unread
+}
+
+/** Marks everything up to and including this delivery, so one that arrives meanwhile stays unread. */
+export function markDeliveriesRead(upToId: number) {
+  return sendJson<void>('POST', '/api/v1/price-alerts/deliveries/read', { upToId })
+}
+
 // ------------------------------------------------------------ shopping lists
 
 export interface ListSummary {

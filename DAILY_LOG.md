@@ -147,7 +147,7 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | 2. Login, roles, ownership checks | Verified locally | see slice 2 below |
 | 3. Admin review queue actions, audit trail | Verified locally | see slice 3 below |
 | 4. Ingestion retry controls, freshness monitoring | Verified locally | see slice 4 below |
-| 5. Price alerts with duplicate-safe delivery | Not started | |
+| 5. Price alerts with duplicate-safe delivery | Verified locally | see slice 5 below |
 | 6. Index tuning with EXPLAIN ANALYZE | Not started | |
 | 7. Docker hardening, architecture diagram, docs | Not started | |
 
@@ -195,5 +195,17 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | `npm run lint`, `npm run build` (frontend) | OK |
 | `kill -9` during a 1,500-row import, restart, retry in the UI (Playwright) | 163 rows saved before the kill; retry: 163 duplicates, 1,337 new, 0 failed, 19.5 s; 1,500 distinct listings |
 
+### Slice 5 completed
+- Price alerts (target price or percent drop) with in-app notifications, evaluated with each saved price and each approved
+  match (D23, V7). Alert form on the product panel, Price alerts tab with an unread count.
+- Integration tests: repeated import, parallel imports, stale and out-of-stock offers, alert created or resumed while an
+  import is uncommitted, another user's alerts.
+
+| Command | Result |
+|---|---|
+| `mvn clean verify` (backend) | BUILD SUCCESS. 433 tests (376 unit/web, 57 PostgreSQL), 0 failures, 0 skipped, 50 s |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| Playwright against the running jar and Vite | two alerts set, two price drops imported: one notification per alert; read, change, pause and delete work |
+
 ### Next task
-Slice 5: price alerts with duplicate-safe delivery.
+Slice 6: index tuning with EXPLAIN ANALYZE, and import throughput.

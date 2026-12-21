@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { fetchSession, logout, setSessionLostHandler, type User } from './api'
+import { useCallback, useEffect, useState } from 'react'
+import { fetchSession, fetchUnreadCount, logout, setSessionLostHandler, type User } from './api'
+import { AlertsView } from './AlertsView'
 import { AuditView } from './AuditView'
 import { AuthPanel } from './AuthPanel'
 import { CatalogView } from './CatalogView'
@@ -9,7 +10,7 @@ import { ListsView } from './ListsView'
 import { ReviewView } from './ReviewView'
 import { SourcesView } from './SourcesView'
 
-type Tab = 'catalog' | 'listings' | 'lists' | 'review' | 'import' | 'sources' | 'audit' | 'login'
+type Tab = 'catalog' | 'listings' | 'lists' | 'alerts' | 'review' | 'import' | 'sources' | 'audit' | 'login'
 
 function canOpen(tab: Tab, user: User | null): boolean {
   if (tab === 'review') return user !== null && (user.roles.includes('REVIEWER') || user.roles.includes('ADMIN'))
@@ -23,6 +24,7 @@ function tabsFor(user: User | null): { id: Tab; label: string }[] {
     { id: 'catalog', label: 'Catalog' },
     { id: 'listings', label: 'Listings' },
     { id: 'lists', label: 'Shopping lists' },
+    { id: 'alerts', label: 'Price alerts' },
     ...(canOpen('review', user) ? [{ id: 'review' as const, label: 'Review queue' }] : []),
     ...(canOpen('import', user) ? [{ id: 'import' as const, label: 'Import CSV' }] : []),
     ...(canOpen('sources', user) ? [{ id: 'sources' as const, label: 'Sources' }] : []),
@@ -34,6 +36,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('catalog')
   const [user, setUser] = useState<User | null>(null)
   const [checked, setChecked] = useState(false)
+  const [unread, setUnread] = useState(0)
+  const [alertVersion, setAlertVersion] = useState(0)
   const [logoutError, setLogoutError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -48,18 +52,31 @@ export default function App() {
     return () => controller.abort()
   }, [])
 
+  // Refreshed on every tab change and alert change; there is no background polling.
+  useEffect(() => {
+    if (!user) return
+    const controller = new AbortController()
+    fetchUnreadCount(controller.signal)
+      .then(setUnread)
+      .catch(() => {}) // only a badge; the alerts tab reports real errors
+    return () => controller.abort()
+  }, [user, tab, alertVersion])
+
+  const alertsChanged = useCallback(() => setAlertVersion((v) => v + 1), [])
+
   async function handleLogout() {
     setLogoutError(null)
     try {
       await logout()
       setUser(null)
+      setUnread(0)
       setTab('catalog')
     } catch (e) {
       setLogoutError((e as Error).message)
     }
   }
 
-  const needsLogin = user === null && (tab === 'lists' || tab === 'login' || !canOpen(tab, null))
+  const needsLogin = user === null && (tab === 'lists' || tab === 'alerts' || tab === 'login' || !canOpen(tab, null))
 
   return (
     <div className="app">
@@ -101,13 +118,19 @@ export default function App() {
             onClick={() => setTab(t.id)}
           >
             {t.label}
+            {t.id === 'alerts' && user && unread > 0 && (
+              <span className="count" aria-label={`${unread} unread`}>
+                {unread}
+              </span>
+            )}
           </button>
         ))}
       </nav>
 
-      {tab === 'catalog' && <CatalogView />}
+      {tab === 'catalog' && <CatalogView onAlertCreated={user ? alertsChanged : undefined} />}
       {tab === 'listings' && <ListingsView />}
       {user && tab === 'lists' && <ListsView key={user.id} />}
+      {user && tab === 'alerts' && <AlertsView key={user.id} onChanged={alertsChanged} />}
       {user && tab === 'review' && <ReviewView />}
       {user && tab === 'import' && <ImportView />}
       {user && tab === 'sources' && <SourcesView />}

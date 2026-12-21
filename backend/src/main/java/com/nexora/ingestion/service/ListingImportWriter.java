@@ -1,5 +1,6 @@
 package com.nexora.ingestion.service;
 
+import com.nexora.alerts.service.AlertEvaluator;
 import com.nexora.matching.service.MatchingService;
 import com.nexora.pricing.domain.Listing;
 import com.nexora.pricing.domain.ListingRepository;
@@ -13,13 +14,15 @@ import com.nexora.source.domain.SourceRepository;
 import com.nexora.source.domain.Store;
 import com.nexora.source.domain.StoreRepository;
 import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Ingestion stages 5 to 7 for one normalized record, in ONE transaction: deduplicate on
- * (source, external id), upsert the listing, append the price observation, and match.
+ * (source, external id), upsert the listing, append the price observation, match, and notify price alerts.
  * If anything fails, none of it is committed and only this row is reported as failed.
  */
 @Component
@@ -34,16 +37,18 @@ class ListingImportWriter {
     private final ListingRepository listings;
     private final PriceObservationRepository observations;
     private final MatchingService matching;
+    private final AlertEvaluator alerts;
 
     ListingImportWriter(SourceRepository sources, SourceProductRepository sourceProducts, StoreRepository stores,
                         ListingRepository listings, PriceObservationRepository observations,
-                        MatchingService matching) {
+                        MatchingService matching, AlertEvaluator alerts) {
         this.sources = sources;
         this.sourceProducts = sourceProducts;
         this.stores = stores;
         this.listings = listings;
         this.observations = observations;
         this.matching = matching;
+        this.alerts = alerts;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -77,6 +82,8 @@ class ListingImportWriter {
                     "listing is priced in " + listing.getCurrency() + ", row uses " + snapshot.currency()));
         }
 
+        Set<Long> affectedProducts = new HashSet<>();
+        addProduct(affectedProducts, listing); // before: matching may move the listing to another product
         boolean rematch;
         if (action == ObservationPolicy.Action.CREATE_LISTING) {
             listing = listings.save(new Listing(sourceProduct, store(source, record), snapshot));
@@ -93,7 +100,17 @@ class ListingImportWriter {
         if (rematch) {
             matching.matchAutomatically(listing);
         }
+        if (action != ObservationPolicy.Action.HISTORY_ONLY) {
+            addProduct(affectedProducts, listing);
+            alerts.offersChanged(affectedProducts);
+        }
         return new Outcome(action == ObservationPolicy.Action.CREATE_LISTING, true);
+    }
+
+    private static void addProduct(Set<Long> productIds, Listing listing) {
+        if (listing != null && listing.getCanonicalProduct() != null) {
+            productIds.add(listing.getCanonicalProduct().getId());
+        }
     }
 
     private Store store(Source source, NormalizedListing record) {
