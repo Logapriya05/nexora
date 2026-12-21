@@ -9,6 +9,14 @@ Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
 - Sessions live in the server's memory: a restart logs everyone out, and a second instance would need a shared store.
 - The store/data-partner role from the spec does not exist because there is no partner feed yet.
 
+## Price alert limits (Phase 2)
+- Notifications appear only inside the app. Email or push would need an outside service. The unread count refreshes when the
+  user changes tabs, not live.
+- An alert compares the item price only, without shipping, delivery fees or coupons.
+- After notifying, an alert stays quiet while the price is at or below the target, even if it drops further.
+- Alerts are checked when an offer changes, not by a timer. An offer that only becomes stale with time is noticed at the
+  product's next price change.
+
 ## Day 3 scope limits (lists and optimizer)
 - Store cost rules and coupons are read-only: they come from the V102 seed (three demo stores). There is no API to
   maintain them. Stores created by CSV imports have no rules, so they are priced with zero order-level charges and
@@ -46,7 +54,7 @@ Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
   full-text search and measured query plans at scale.
 - Multi-currency. Prices are stored with a currency code, but the lowest-price summary assumes one currency.
 - Deployment, rate limiting.
-- Price alerts and follow/unfollow (spec section E) are not built.
+- Follow/unfollow (spec section E) is not built.
 - Throughput and API benchmark numbers have not been measured yet.
 
 ## Data

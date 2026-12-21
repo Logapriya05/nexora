@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchListings, fetchProduct, formatMoney, type Listing, type ProductDetail } from './api'
+import { AlertForm } from './AlertForm'
 import { FreshnessBadge } from './FreshnessBadge'
 import { PriceHistoryPanel } from './PriceHistoryPanel'
 
@@ -9,7 +10,14 @@ type State =
   | { state: 'ready'; product: ProductDetail; listings: Listing[] }
 
 // The parent passes key={productId}, so a new product mounts a fresh panel in the loading state.
-export function ProductDetailPanel({ productId }: { productId: number }) {
+export function ProductDetailPanel({
+  productId,
+  onAlertCreated,
+}: {
+  productId: number
+  /** Left out for guests, who cannot have alerts. */
+  onAlertCreated?: () => void
+}) {
   const [view, setView] = useState<State>({ state: 'loading' })
   const [historyFor, setHistoryFor] = useState<number | null>(null)
 
@@ -48,6 +56,8 @@ export function ProductDetailPanel({ productId }: { productId: number }) {
           </div>
         ))}
       </dl>
+
+      {onAlertCreated && <AlertForm productId={product.id} currency={product.currency} onCreated={onAlertCreated} />}
 
       <h3>Offers ({listings.length})</h3>
       {listings.length === 0 ? (

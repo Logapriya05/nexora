@@ -22,6 +22,8 @@ Spring Boot modular monolith (:8080)
   identity  -> domain (UserAccount, Role) -> service (AccountService, AccountPrincipal, CurrentUser, DemoAccountInitializer)
                -> api (AuthController, SecurityConfig, AccountRefreshFilter)
   audit     -> domain (AuditEvent, AuditAction) -> service (AuditService, joins the caller's transaction) -> api (AuditController)
+  alerts    -> domain (PriceAlert, AlertCondition) -> service (AlertEvaluator: called by ingestion and matching; AlertService)
+               -> api (AlertController)
   common    -> PageResponse, Problem Details exception handler, RequestIdFilter, Clock
       |
       v
@@ -43,6 +45,7 @@ users ── user_roles (USER, REVIEWER, ADMIN)
 users ── audit_events (action, entity type + id, metadata; append-only)
 users ── shopping_lists ── shopping_list_items ── canonical_products
      └── optimization_runs (result_json: full explained response) ── optimization_results ── (stores, listings)
+users ── price_alerts (product, condition, triggered) ── alert_deliveries ── price_observations
 stores ── store_cost_rules (delivery fee, free-delivery threshold, order fee, minimum order)
       └── store_coupons (FLAT / PERCENT, max discount, min subtotal, validity window)
 ```
@@ -50,6 +53,7 @@ stores ── store_cost_rules (delivery fee, free-delivery threshold, order fee
 Key rules enforced by the database:
 - `UNIQUE (source_id, external_product_id)`: the same source record cannot become two products.
 - `UNIQUE (listing_id, observed_at)`: the same observation cannot be stored twice; also the index for history queries.
+- `UNIQUE (alert_id, observation_id)`: one price observation notifies an alert at most once.
 - `CHECK (match_status <> 'MATCHED' OR canonical_product_id IS NOT NULL)`.
 - `CHECK` on money columns `>= 0`, quantities `> 0`, and enumerated status values.
 
@@ -98,6 +102,16 @@ The uploaded file is stored in `ingestion_payloads` when the job starts and dele
 A retry locks the old job, creates a new one (`retry_of_job_id`, `attempt` + 1), moves the file to it and replays the
 whole file: saved rows count as duplicates, missing ones are written. A paused source, a second retry of the same job, or a job
 with only permanent errors gets 409. See DECISIONS.md D22.
+
+## Price alerts
+```text
+import row (ListingImportWriter) or approved review (MatchingService.review)   [same transaction]
+  -> AlertEvaluator.offersChanged(products)
+       lock the product row (FOR NO KEY UPDATE) -> best matched, in-stock, not stale offer
+       price <= target and not yet triggered -> insert alert_deliveries, triggered = true
+       price > target or no usable offer     -> triggered = false
+```
+Creating or changing an alert takes the same product lock, then evaluates it once. See DECISIONS.md D23.
 
 ## Source freshness
 `GET /api/v1/admin/sources/health` is one SQL query: listings per source grouped into fresh, aging and stale with the same

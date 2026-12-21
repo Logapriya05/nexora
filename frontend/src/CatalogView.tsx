@@ -17,7 +17,7 @@ type Tagged<T> = { forSearch: SearchParams; load: Load<T> }
 const EMPTY_SEARCH: SearchParams = { query: '', category: '', brand: '', page: 0 }
 
 /** Canonical products: search, filters, pagination and the offers for one product. */
-export function CatalogView() {
+export function CatalogView({ onAlertCreated }: { onAlertCreated?: () => void }) {
   const [categories, setCategories] = useState<Category[]>([])
   const [draft, setDraft] = useState(EMPTY_SEARCH)
   const [search, setSearch] = useState(EMPTY_SEARCH)
@@ -158,7 +158,7 @@ export function CatalogView() {
           {selectedId === null ? (
             <p className="status">Select a product to see its offers.</p>
           ) : (
-            <ProductDetailPanel key={selectedId} productId={selectedId} />
+            <ProductDetailPanel key={selectedId} productId={selectedId} onAlertCreated={onAlertCreated} />
           )}
         </aside>
       </main>

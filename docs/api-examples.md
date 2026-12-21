@@ -280,6 +280,20 @@ curl -s -H 'Content-Type: application/json' -d '{"maxStores":9}' localhost:8080/
 # Item with no valid offer                 -> 201 with "status":"INFEASIBLE", "unavailableItems":[...] and the reason in "summary"
 ```
 
+## Price alerts (logged in)
+
+Send the session cookie and CSRF header as shown under [Authentication](#authentication).
+
+```text
+POST /api/v1/price-alerts {"productId":1,"conditionType":"PRICE_BELOW","threshold":20000}
+# 201 with targetPrice 20000.00, "active":true, "triggered":false
+POST /api/v1/price-alerts {"productId":1,"conditionType":"PERCENT_DROP","threshold":10}
+# 201; best price 22999.00 is stored as baselinePrice, so targetPrice is 20699.10
+# Same product and condition again              -> 409 "You already have this kind of alert for this product; ..."
+# PERCENT_DROP without a current in-stock price -> 409
+GET  /api/v1/price-alerts/deliveries/unread     -> {"unread":2} after an import at 19500.00
+```
+
 ## Metrics
 
 ```bash

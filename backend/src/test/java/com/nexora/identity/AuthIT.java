@@ -192,6 +192,7 @@ class AuthIT {
             "GET,  /actuator/health,                          200, 200, 200, 200",
             "GET,  /v3/api-docs,                              200, 200, 200, 200",
             "GET,  /api/v1/shopping-lists,                    401, 200, 200, 200",
+            "GET,  /api/v1/price-alerts,                      401, 200, 200, 200",
             "GET,  /api/v1/optimization-runs/999999,          401, 404, 404, 404",
             "GET,  /api/v1/admin/match-reviews,               401, 403, 200, 200",
             "POST, /api/v1/admin/match-reviews/999999/decision, 401, 403, 400, 400",

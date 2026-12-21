@@ -7,7 +7,7 @@ decimal-safe money, and explainable results.
 
 > **Status: 3-day MVP complete, Phase 2 hardening in progress** (progress table in [DAILY_LOG.md](DAILY_LOG.md)). Catalog, CSV ingestion, conservative matching with a review queue,
 > price history with freshness, shopping lists and an explainable optimizer (greedy baseline, single-store and bounded
-> exhaustive multi-store plans) work end to end. Login with roles is built; Redis, alerts and the remaining Phase 2 items are not.
+> exhaustive multi-store plans) work end to end. Login with roles and in-app price alerts are built; Redis and the remaining Phase 2 items are not.
 > See [docs/known-limitations.md](docs/known-limitations.md).
 
 All brands, stores and prices in the seed data are **synthetic** and labelled as such.
@@ -61,7 +61,7 @@ Different ports (for example when PostgreSQL or something else already uses 5432
 | Account | Roles | Can |
 |---|---|---|
 | guest | none | read the catalog, listings and price history |
-| `demo@nexora.local`, or anyone who registers | USER | own shopping lists and optimization runs |
+| `demo@nexora.local`, or anyone who registers | USER | own shopping lists, optimization runs and price alerts |
 | `reviewer@nexora.local` | USER, REVIEWER | match review queue |
 | `admin@nexora.local` | USER, ADMIN | review queue, sources, imports and retries, audit trail, metrics |
 
@@ -121,6 +121,10 @@ frontend build on every pull request and on `main`.
 | PATCH, DELETE | `/api/v1/shopping-lists/{id}/items/{itemId}` | Change quantity `{"quantity":3}`; remove |
 | POST | `/api/v1/shopping-lists/{id}/optimization-runs` | Compute and store a run; optional `{"maxStores":1-5,"excludeStale":true}` |
 | GET | `/api/v1/optimization-runs/{runId}` | Replay a stored run exactly as computed |
+| GET, POST | `/api/v1/price-alerts` | The logged-in user's alerts; create `{"productId":1,"conditionType":"PRICE_BELOW","threshold":20000}` or `PERCENT_DROP` |
+| PATCH, DELETE | `/api/v1/price-alerts/{id}` | Change `threshold`, pause or resume with `active`; delete |
+| GET | `/api/v1/price-alerts/deliveries`, `/deliveries/unread` | Notifications, newest first; unread count |
+| POST | `/api/v1/price-alerts/deliveries/read` | Mark as read up to a notification: `{"upToId":7}` |
 | GET | `/v3/api-docs`, `/swagger-ui.html` | OpenAPI 3 document and Swagger UI |
 | GET | `/actuator/metrics/{name}` | e.g. `nexora.optimization.duration`, `nexora.ingestion.duration`, `nexora.ingestion.rows`, `nexora.listings.stale`, `nexora.matching.review.backlog`, `http.server.requests` |
 
@@ -154,6 +158,7 @@ fields such as `runId`, `listId`, `jobId`, `durationMs`, set `NEXORA_LOG_FORMAT=
 
 ![Shopping list comparison with explained multi-store plan](docs/screenshots/day3-optimization.png)
 
+![Price alerts and notifications](docs/screenshots/phase2-alerts.png)
 ![Listings and price history](docs/screenshots/day2-listings-history.png)
 ![CSV import re-run: every row a duplicate, rejected rows explained](docs/screenshots/day2-import-rerun.png)
 ![Catalog](docs/screenshots/day1-catalog.png)

@@ -198,3 +198,15 @@ Format: context, decision, alternatives, consequences.
   Spring Batch restart metadata (more tables and concepts than 5,000 rows need); re-upload by hand (the previous state).
 - **Consequences:** A replay also re-reads good rows. Tested by killing the server with `kill -9` during an import: 163 of
   1,500 rows were saved, and the retry added exactly the other 1,337.
+
+## D23. In-app alerts, evaluated in the transaction that changes the price (2026-12-21, Phase 2)
+- **Context:** The spec asks for price alerts that do not notify twice when an import is repeated or runs in parallel.
+- **Decision:** An alert belongs to a product and compares its best usable price (matched, in stock, not stale) with a target. It
+  fires once, and is armed again when the price goes above the target. `AlertEvaluator` runs in the transaction of the import
+  row or review approval, so a price and its notification are saved together or not at all. Evaluation, and creating or
+  changing an alert, first lock the product row, so an alert created or resumed during an import cannot miss its price.
+  `UNIQUE (alert_id, observation_id)` is a second guard in the database.
+- **Alternatives:** A scheduled scan (late, and rereads everything); an event after commit or a message broker (needs an outbox to
+  not lose events, and there is only in-app delivery); email (outside service and real addresses).
+- **Consequences:** Imports of the same product take turns for the length of one row, and each saved price costs a few more
+  queries. An alert failure fails its row, which is reported like any other row error.
