@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { CatalogView } from './CatalogView'
 import { ImportView } from './ImportView'
 import { ListingsView } from './ListingsView'
+import { ListsView } from './ListsView'
 
 const TABS = [
   { id: 'catalog', label: 'Catalog' },
   { id: 'listings', label: 'Listings' },
+  { id: 'lists', label: 'Shopping lists' },
   { id: 'import', label: 'Import CSV' },
 ] as const
 type Tab = (typeof TABS)[number]['id']
@@ -17,7 +19,7 @@ export default function App() {
     <div className="app">
       <header>
         <h1>NEXORA</h1>
-        <p className="tagline">Price intelligence catalog</p>
+        <p className="tagline">Price intelligence and shopping optimization</p>
       </header>
 
       <p className="notice">Demo data: all brands, stores and prices shown here are synthetic.</p>
@@ -38,6 +40,7 @@ export default function App() {
 
       {tab === 'catalog' && <CatalogView />}
       {tab === 'listings' && <ListingsView />}
+      {tab === 'lists' && <ListsView />}
       {tab === 'import' && <ImportView />}
     </div>
   )

@@ -181,7 +181,7 @@ export class ApiError extends Error {
 async function getJson<T>(path: string, signal?: AbortSignal, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(path, { ...init, signal, headers: { Accept: 'application/json' } })
+    response = await fetch(path, { ...init, signal, headers: { Accept: 'application/json', ...init?.headers } })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new ApiError(0, 'Cannot reach the NEXORA API. Is the backend running (see NEXORA_API_URL)?')
@@ -191,12 +191,23 @@ async function getJson<T>(path: string, signal?: AbortSignal, init?: RequestInit
     try {
       const problem = await response.json()
       if (problem?.detail) message = problem.detail
+      // Validation problems list each field, e.g. "quantity: must be less than or equal to 99".
+      if (Array.isArray(problem?.errors) && problem.errors.length > 0) message += ': ' + problem.errors.join('; ')
     } catch {
       // Body was not JSON; keep the generic message.
     }
     throw new ApiError(response.status, message)
   }
+  if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
+}
+
+function sendJson<T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  return getJson<T>(path, undefined, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
 }
 
 export const PAGE_SIZE = 10
@@ -255,6 +266,151 @@ export function uploadCsv(sourceId: number, file: File) {
   body.set('sourceId', String(sourceId))
   body.set('file', file)
   return getJson<IngestionJob>('/api/v1/admin/ingestion-jobs', undefined, { method: 'POST', body })
+}
+
+// ------------------------------------------------------------ shopping lists
+
+export interface ListSummary {
+  id: number
+  name: string
+  itemCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ListItem {
+  id: number
+  productId: number
+  brand: string
+  model: string
+  title: string
+  productStatus: string
+  quantity: number
+  inStockOfferCount: number
+  lowestPrice: number | null
+  currency: string | null
+}
+
+export interface ListDetail {
+  id: number
+  name: string
+  createdAt: string
+  updatedAt: string
+  items: ListItem[]
+}
+
+export function fetchLists(signal?: AbortSignal) {
+  return getJson<ListSummary[]>('/api/v1/shopping-lists', signal)
+}
+
+export function fetchList(id: number, signal?: AbortSignal) {
+  return getJson<ListDetail>(`/api/v1/shopping-lists/${id}`, signal)
+}
+
+export function createList(name: string) {
+  return sendJson<ListDetail>('POST', '/api/v1/shopping-lists', { name })
+}
+
+export function deleteList(id: number) {
+  return sendJson<void>('DELETE', `/api/v1/shopping-lists/${id}`)
+}
+
+export function addListItem(listId: number, productId: number, quantity: number) {
+  return sendJson<ListDetail>('POST', `/api/v1/shopping-lists/${listId}/items`, { productId, quantity })
+}
+
+export function updateListItem(listId: number, itemId: number, quantity: number) {
+  return sendJson<ListDetail>('PATCH', `/api/v1/shopping-lists/${listId}/items/${itemId}`, { quantity })
+}
+
+export function removeListItem(listId: number, itemId: number) {
+  return sendJson<ListDetail>('DELETE', `/api/v1/shopping-lists/${listId}/items/${itemId}`)
+}
+
+// --------------------------------------------------------------- optimization
+
+export type PlanType = 'BASELINE' | 'SINGLE_STORE' | 'MULTI_STORE'
+
+export interface PlanLine {
+  productId: number
+  productName: string
+  quantity: number
+  listingId: number
+  listingTitle: string
+  unitPrice: number
+  unitShipping: number
+  lineItemCost: number
+  freshness: Freshness
+  observedAt: string
+  synthetic: boolean
+}
+
+export interface PlanOrder {
+  storeId: number
+  storeName: string
+  lines: PlanLine[]
+  itemSubtotal: number
+  itemShipping: number
+  deliveryFee: number
+  orderFee: number
+  discount: number
+  couponCode: string | null
+  total: number
+  meetsMinimum: boolean
+  notes: string[]
+}
+
+export interface Plan {
+  type: PlanType
+  status: 'FEASIBLE' | 'INFEASIBLE' | 'SKIPPED'
+  total: number | null
+  storeCount: number
+  orders: PlanOrder[]
+  explanation: string[]
+}
+
+export interface StoreCandidate {
+  storeId: number
+  storeName: string
+  status: 'FEASIBLE' | 'MISSING_ITEMS' | 'BELOW_MINIMUM'
+  total: number | null
+  missingProducts: string[]
+}
+
+export interface OptimizationRun {
+  runId: number
+  listId: number
+  listName: string
+  status: 'COMPLETED' | 'INFEASIBLE'
+  algorithmVersion: string
+  createdAt: string
+  durationMs: number
+  currency: string
+  recommendedPlan: PlanType | null
+  recommendedTotal: number | null
+  summary: string[]
+  warnings: string[]
+  assumptions: string[]
+  constraints: { maxStores: number; excludeStale: boolean; maxCombinations: number }
+  baseline: Plan
+  singleStore: Plan
+  multiStore: Plan
+  storeCandidates: StoreCandidate[]
+  unavailableItems: string[]
+  stats: {
+    offersConsidered: number
+    outOfStockExcluded: number
+    otherCurrencyExcluded: number
+    staleExcluded: number
+    combinationsEvaluated: number
+  }
+}
+
+export function runOptimization(listId: number, maxStores: number, excludeStale: boolean) {
+  return sendJson<OptimizationRun>('POST', `/api/v1/shopping-lists/${listId}/optimization-runs`, {
+    maxStores,
+    excludeStale,
+  })
 }
 
 export function formatDateTime(iso: string): string {

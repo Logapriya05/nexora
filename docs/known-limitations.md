@@ -1,10 +1,22 @@
 # Known limitations
 
-Honest list of what is missing or partial. Updated as of Day 2 (2026-12-21).
+Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
 
-## Not implemented yet (planned in the 3-day sprint)
-- Shopping lists, effective cost and the optimizer (Day 3). Tables exist; there is no code.
-- OpenAPI docs and structured logging (Day 3).
+## Day 3 scope limits (lists and optimizer)
+- Store cost rules and coupons are read-only: they come from the V102 seed (three demo stores). There is no API to
+  maintain them. Stores created by CSV imports have no rules, so they are priced with zero order-level charges and
+  every plan using them carries a warning.
+- Stock quantity is not modelled: an IN_STOCK listing is assumed to have the requested quantity.
+- One coupon per order, store-wide, on the item subtotal. No product-specific coupons, bank offers or cashback.
+- The multi-store search is exhaustive and bounded (default 50,000 assignments). Bigger lists get the baseline and
+  single-store plans plus a SKIPPED multi-store plan; no heuristic or DP fallback yet.
+- The single-store plan takes each item's cheapest listing in that store; only the multi-store search considers a
+  dearer listing in the same store (which could matter at a threshold). The recommendation always includes the exact
+  multi-store result when it ran.
+- Delivery constraints (region, delivery date) are not modelled; trade-offs shown are cost, number of stores and freshness.
+- Lists belong to the seeded demo user (no login). Ownership is enforced in every query, so this becomes real
+  once authentication exists.
+- Redis was not added: no read is hot enough to justify it yet (DECISIONS.md D18).
 
 ## Day 2 scope limits
 - Imports run synchronously inside the HTTP request (max 5,000 rows / 5 MB). No background worker, pause/resume or
@@ -22,11 +34,13 @@ Honest list of what is missing or partial. Updated as of Day 2 (2026-12-21).
 ## Deferred to Phase 2
 - Authentication, roles and ownership checks. Day 1 uses a single seeded demo user.
 - Testcontainers. PostgreSQL integration tests are opt-in with `NEXORA_IT_DB=true`.
-- Redis caching (Day 3 only if a measured hot read justifies it).
+- Redis cache-aside (product detail / comparison summaries) once a measured hot read justifies it, with outage fallback.
 - Text search uses `LIKE '%term%'`, which cannot use an index. Fine for the seed size; needs `pg_trgm` or
   full-text search and measured query plans at scale.
 - Multi-currency. Prices are stored with a currency code, but the lowest-price summary assumes one currency.
 - CI (GitHub Actions), deployment, rate limiting.
+- Price alerts and follow/unfollow (spec section E) are not built.
+- Throughput and API benchmark numbers have not been measured yet.
 
 ## Data
 - All seed brands, stores, URLs (`example.invalid`) and prices are synthetic. Seed timestamps are fixed

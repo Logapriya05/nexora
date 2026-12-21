@@ -156,3 +156,90 @@ curl "http://localhost:8080/api/v1/listings?minPrice=5&maxPrice=1"
 {"type":"https://nexora.local/problems/validation","title":"Invalid request","status":400,
  "detail":"minPrice must not be greater than maxPrice","instance":"/api/v1/listings"}
 ```
+
+# Day 3
+
+Responses below were captured from the running jar against a fresh database (seed + `samples/demo-prices.csv` imported),
+shortened with `...`. Amounts are JSON numbers with two decimals; the backend computes them with `BigDecimal`.
+
+## Create a list and add items
+
+```bash
+curl -s -H 'Content-Type: application/json' -d '{"name":"Monthly order"}' localhost:8080/api/v1/shopping-lists
+# 201 {"id":1,"name":"Monthly order","createdAt":"...","updatedAt":"...","items":[]}
+
+for p in 1 4 6 8; do
+  curl -s -H 'Content-Type: application/json' -d "{\"productId\":$p,\"quantity\":1}" localhost:8080/api/v1/shopping-lists/1/items
+done
+# 201 {"id":1,"name":"Monthly order",...,"items":[{"id":1,"productId":1,"brand":"Novatek","model":"X2",
+#      "title":"novatek x2 128gb black","productStatus":"ACTIVE","quantity":1,"inStockOfferCount":3,"lowestPrice":22899.00,"currency":"INR"},...]}
+
+curl -s -X PATCH -H 'Content-Type: application/json' -d '{"quantity":2}' localhost:8080/api/v1/shopping-lists/1/items/3
+curl -s -X DELETE localhost:8080/api/v1/shopping-lists/1/items/3
+```
+
+## Run the comparison
+
+```bash
+curl -s -H 'Content-Type: application/json' -H 'X-Request-Id: demo-1' -d '{"maxStores":3}' \
+  localhost:8080/api/v1/shopping-lists/1/optimization-runs
+```
+
+```json
+{"runId":1,"listId":1,"listName":"Monthly order","status":"COMPLETED","algorithmVersion":"plans-v1",
+ "durationMs":106,"currency":"INR","recommendedPlan":"MULTI_STORE","recommendedTotal":27819.00,
+ "summary":["Recommended: multi-store plan, INR 27819.00 with 3 stores.",
+            "Splitting the order saves INR 361.00 versus the best single store (QuickCart Demo), but needs 3 separate deliveries.",
+            "The greedy baseline would cost INR 28286.00; the recommended plan saves INR 467.00 by accounting for delivery thresholds, fees and coupons."],
+ "warnings":["2 price(s) in this plan are AGING (not observed in the last day).",
+             "Uses synthetic demo prices, not real market data.",
+             "At least one store has no delivery/fee rules on record; its order-level charges are unknown."],
+ "assumptions":["Only listings matched to the canonical product, IN_STOCK and priced in INR are used. ...", "..."],
+ "constraints":{"maxStores":3,"excludeStale":false,"maxCombinations":50000},
+ "baseline":{"type":"BASELINE","status":"FEASIBLE","total":28286.00,"storeCount":3,"orders":[...],"explanation":["Picks the cheapest offer ..."]},
+ "singleStore":{"type":"SINGLE_STORE","status":"FEASIBLE","total":28180.00,"storeCount":1,"orders":[...]},
+ "multiStore":{"type":"MULTI_STORE","status":"FEASIBLE","total":27819.00,"storeCount":3,
+   "orders":[{"storeId":1,"storeName":"DemoMart",
+              "lines":[{"productId":1,"productName":"Novatek X2 (black, 128)","quantity":1,"listingId":1,"unitPrice":22999.00,
+                        "unitShipping":0.00,"lineItemCost":22999.00,"freshness":"AGING","synthetic":true}, ...],
+              "itemSubtotal":27498.00,"itemShipping":0.00,"deliveryFee":0.00,"orderFee":0.00,"discount":500.00,
+              "couponCode":"DEMO500","total":26998.00,"meetsMinimum":true,
+              "notes":["Free delivery: item subtotal reaches INR 999.00","Coupon applied: DEMO500: INR 500.00 off = -INR 500.00"]}, ...],
+   "explanation":["Checked all 89 ways to assign items to offers using at most 3 store(s), ..."]},
+ "storeCandidates":[{"storeId":1,"storeName":"DemoMart","status":"MISSING_ITEMS","total":null,"missingProducts":["PureLeaf Sunflower Oil 1L (1000)"]},
+                    {"storeId":2,"storeName":"QuickCart Demo","status":"FEASIBLE","total":28180.00,"missingProducts":[]}, ...],
+ "unavailableItems":[],
+ "stats":{"offersConsidered":13,"outOfStockExcluded":2,"otherCurrencyExcluded":0,"staleExcluded":0,"combinationsEvaluated":89}}
+```
+
+Response headers: `201 Created`, `Location: /api/v1/optimization-runs/1`, `X-Request-Id: demo-1`.
+`GET /api/v1/optimization-runs/1` returns the identical body (verified byte-for-byte as JSON).
+
+With `{"maxStores":2,"excludeStale":true}` the recommendation is INR 27,831.00 with 2 stores, and the summary says
+`The greedy baseline is not feasible: Uses 3 stores; the limit is 2.`
+
+## Day 3 errors
+
+```bash
+curl -s -H 'Content-Type: application/json' -d '{"productId":1,"quantity":100}' localhost:8080/api/v1/shopping-lists/1/items
+# 400 {"type":"https://nexora.local/problems/validation","title":"Invalid request","status":400,
+#      "detail":"Request validation failed","instance":"/api/v1/shopping-lists/1/items",
+#      "errors":["quantity: must be less than or equal to 99"]}
+
+curl -s -H 'Content-Type: application/json' -d '{"maxStores":9}' localhost:8080/api/v1/shopping-lists/1/optimization-runs
+# 400 ... "errors":["maxStores: must be less than or equal to 5"]
+
+# Same product twice                       -> 409 "Product 6 is already in this list; change its quantity instead"
+# Optimize an empty list                   -> 409 "Shopping list 2 has no items to optimize"
+# Unknown list / another user's list       -> 404 "Shopping list 9999 was not found"
+# Item with no valid offer                 -> 201 with "status":"INFEASIBLE", "unavailableItems":[...] and the reason in "summary"
+```
+
+## Metrics
+
+```bash
+curl -s localhost:8080/actuator/metrics/nexora.optimization.duration
+# {"name":"nexora.optimization.duration","baseUnit":"seconds","measurements":[{"statistic":"COUNT","value":1.0},
+#  {"statistic":"TOTAL_TIME","value":0.106},{"statistic":"MAX","value":0.106}],"availableTags":[{"tag":"status","values":["COMPLETED"]}]}
+curl -s "localhost:8080/actuator/metrics/nexora.ingestion.rows?tag=outcome:succeeded"   # COUNT 11.0 after the sample import
+```

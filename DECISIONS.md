@@ -103,3 +103,51 @@ Format: context, decision, alternatives, consequences.
   Returned on every listing; listing search can filter by it.
 - **Consequences:** No background job is needed to mark staleness. A listing that disappears from a feed simply ages
   into STALE; `DISCONTINUED` availability is used when the source says so explicitly.
+
+## D14. Effective-cost model: item shipping per unit, delivery and fees per store order (2026-12-21, Day 3)
+- **Context:** The spec defines `effective_cost = item_subtotal + mandatory_shipping + mandatory_fees - eligible_discounts`
+  and asks to handle minimum order values and coupon eligibility. Listings already carry `shipping_cost` from the source.
+- **Decision:** `listings.shipping_cost` is item shipping per unit (as the source reports it). Order-level rules live in
+  `store_cost_rules` (delivery fee, free-delivery threshold on item subtotal, mandatory order fee, minimum order value on item
+  subtotal before discounts) and `store_coupons` (FLAT or PERCENT, max discount, min subtotal, validity window, active).
+  At most one coupon per order, the best eligible one; a percentage is rounded HALF_UP to paise once; a discount never
+  exceeds the subtotal. Optional services are excluded by design and listed in every response's assumptions.
+  Stores without rules are priced with zero order-level charges and flagged in warnings.
+- **Alternatives:** Per-order shipping only (loses source data); coupon stacking (rarely allowed, much bigger search).
+- **Consequences:** `EffectiveCostCalculator` is pure and tested on boundaries (threshold exactly met, 0.01 short, caps,
+  expired/future/inactive coupons).
+
+## D15. Three plans, exact bounded multi-store search, cheapest feasible recommended (2026-12-21, Day 3)
+- **Context:** The spec asks for a transparent baseline, a single-store plan and, only if stable, a bounded multi-store
+  plan verified against exhaustive search. Thresholds and coupons make greedy choices wrong.
+- **Decision:** `ShoppingOptimizer` (`plans-v1`) always returns all three plans. Multi-store is a depth-first search over every
+  item-to-offer assignment, pruned by `maxStores`, and only run when the assignment count is at most
+  `nexora.optimization.max-combinations` (50,000); otherwise it is reported SKIPPED. Recommendation = cheapest feasible plan;
+  ties go to fewer stores, then single-store, baseline, multi-store. An item with no valid offer makes the run INFEASIBLE
+  (stored, 201) with the item named, rather than silently dropping it.
+- **Alternatives:** Integer programming / DP (not justified for lists of 25 items and a handful of stores; harder to explain);
+  greedy only (wrong around free-delivery thresholds, shown by a test).
+- **Consequences:** A unit test compares the search with an independent odometer brute force on 300 seeded random cases
+  (1–4 stores, 1–4 products, 0–2 listings per store, random fees, thresholds, minimums and coupons): all equal, and the
+  baseline and single-store totals are never below it. The bound keeps worst-case latency predictable.
+
+## D16. Optimization runs store their full explained response (2026-12-21, Day 3)
+- **Context:** "Explain its result" and reproducibility: prices change after a run.
+- **Decision:** `optimization_runs.result_json` (JSONB) holds the exact response; `GET /optimization-runs/{id}` replays it.
+  The recommended lines are also kept relationally in `optimization_results` for queries.
+- **Consequences:** DTO changes must stay backward compatible with stored JSON (or bump `algorithm_version`).
+
+## D17. Observability with what Spring Boot already ships (2026-12-21, Day 3)
+- **Decision:** springdoc-openapi (the only new dependency) for `/v3/api-docs` and Swagger UI. Spring Boot structured
+  logging (`NEXORA_LOG_FORMAT=logstash|ecs`), SLF4J key/value pairs, and a `RequestIdFilter` that puts `requestId` in the MDC
+  and echoes `X-Request-Id` (client ids accepted only if `[A-Za-z0-9-]{1,64}`). Micrometer metrics exposed through
+  `/actuator/metrics`: `nexora.optimization.duration{status}`, `nexora.ingestion.duration{status}`, `nexora.ingestion.rows{outcome}`.
+- **Alternatives:** logstash-logback-encoder (extra dependency, Boot now does this); Prometheus registry (Phase 2 with CI/deploy).
+
+## D18. No Redis on Day 3 (2026-12-21, Day 3)
+- **Context:** The spec allows Redis cache-aside "only for a demonstrated hot read".
+- **Decision:** Not added. No read has been measured as hot: product detail and listings are single indexed queries, and an
+  optimization run takes about 0.1 s and depends on the latest prices, so caching it would add staleness for little gain.
+- **Consequences:** No cache invalidation or Redis-outage behaviour to reason about yet. Phase 2 measures latency first,
+  then adds cache-aside for product detail/comparison summaries with documented key, TTL, invalidation on price update and
+  database fallback.

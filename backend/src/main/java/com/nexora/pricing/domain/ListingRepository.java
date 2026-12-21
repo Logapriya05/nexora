@@ -54,4 +54,14 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpec
             group by l.canonicalProduct.id
             """)
     List<OfferSummary> summarizeInStockOffers(@Param("productIds") Collection<Long> productIds);
+
+    /** Matched listings for a set of products (the optimizer's input), with store and source in one query. */
+    @Query("""
+            select l from Listing l
+              join fetch l.store s
+              join fetch s.source
+            where l.canonicalProduct.id in :productIds
+              and l.matchStatus = com.nexora.pricing.domain.MatchStatus.MATCHED
+            """)
+    List<Listing> findMatchedByProductIdIn(@Param("productIds") Collection<Long> productIds);
 }
