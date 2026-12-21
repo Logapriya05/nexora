@@ -133,6 +133,17 @@ A file without the required header fails as a whole:
 | Novatek X2 Black | NEEDS_REVIEW, suggests product 1 | 0.7575 | listing does not state storage_gb; ambiguous with product 2 |
 | Harvest Gold Basmati Rice 5 kg | AUTO_MATCHED → product 6 | 0.8950 | product 7 excluded: net_weight_g 5000 vs 1000 |
 
+## Audit trail (ADMIN)
+```bash
+api "http://localhost:8080/api/v1/admin/audit-events?entityType=LISTING&entityId=22"
+```
+```json
+{"content":[{"id":2,"createdAt":"2026-12-21T19:57:10Z","actorId":2,"actorEmail":"reviewer@nexora.local",
+  "action":"MATCH_APPROVED","entityType":"LISTING","entityId":22,
+  "metadata":{"title":"Novatek X2 Black","reason":"manual review: seller confirmed 128 GB","productId":1}}],
+ "page":0,"size":20,"totalElements":1,"totalPages":1}
+```
+
 ## Review queue and decisions
 ```bash
 curl "http://localhost:8080/api/v1/admin/match-reviews?status=NEEDS_REVIEW"

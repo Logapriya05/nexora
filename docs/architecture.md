@@ -21,6 +21,7 @@ Spring Boot modular monolith (:8080)
                domain (StoreCostRule, StoreCoupon, OptimizationRun, OptimizationResult)
   identity  -> domain (UserAccount, Role) -> service (AccountService, AccountPrincipal, CurrentUser, DemoAccountInitializer)
                -> api (AuthController, SecurityConfig, AccountRefreshFilter)
+  audit     -> domain (AuditEvent, AuditAction) -> service (AuditService, joins the caller's transaction) -> api (AuditController)
   common    -> PageResponse, Problem Details exception handler, RequestIdFilter, Clock
       |
       v
@@ -39,6 +40,7 @@ sources ── stores ── listings ── price_observations ── ingestion
                         listings ── match_decisions (append-only audit: score, rule version, reasons, reviewer)
 
 users ── user_roles (USER, REVIEWER, ADMIN)
+users ── audit_events (action, entity type + id, metadata; append-only)
 users ── shopping_lists ── shopping_list_items ── canonical_products
      └── optimization_runs (result_json: full explained response) ── optimization_results ── (stores, listings)
 stores ── store_cost_rules (delivery fee, free-delivery threshold, order fee, minimum order)

@@ -175,3 +175,14 @@ Format: context, decision, alternatives, consequences.
   revocation list to match the immediate logout above, and safe token storage in the browser).
 - **Consequences:** One extra primary-key query per logged-in request. Sessions are in memory, so scaling out needs a
   shared session store.
+
+## D21. Audit rows commit with the action; reviewers lock the listing (2026-12-21, Phase 2)
+- **Context:** Review decisions, new sources and imports change shared data, so it must be clear who did them.
+- **Decision:** `AuditService.record` uses `Propagation.MANDATORY`: the audit row is written in the caller's transaction, so there is
+  never an action without its row or a row for an action that failed. `match_decisions` stays the matching history (with
+  scores, also automatic); `audit_events` records only what people did. A decision loads the listing with
+  `SELECT ... FOR UPDATE`, so of two simultaneous decisions the second waits and then gets 409.
+- **Alternatives:** Audit after commit or through an event listener (can lose rows); optimistic `@Version` (every import that
+  updates a price would then conflict with a reviewer).
+- **Consequences:** If the audit insert fails, the action fails too. Removing the lock makes
+  `ReviewAuditIT.onlyOneOfTwoSimultaneousDecisionsWins` fail, which was checked.

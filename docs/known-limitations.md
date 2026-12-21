@@ -30,7 +30,9 @@ Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
 - Only CSV has an adapter. Partner feeds and public APIs would implement `SourceRecordAdapter` (Phase 2).
 - Matching is rule-based (`rules-v1`) with a small hard-coded brand alias list. Unmatched listings are never turned
   into new canonical products automatically; creating products is not exposed in the API yet.
-- The review queue is API-only; the UI shows match status and lets you filter by it, but has no approve/reject buttons.
+- A review decision cannot be undone from the app: an approved or rejected listing leaves the queue for good.
+- The audit trail covers review decisions, new sources and import starts. Logins and role changes made with SQL are not in it,
+  and rows are append-only by application code, not by a database permission.
 - A reviewer's REJECTED listing is matched again only if its title or identity attributes change in a later import.
 - Only `INR` prices are accepted.
 - The product search "lowest price" still includes AGING/STALE offers; offers carry a freshness badge instead.

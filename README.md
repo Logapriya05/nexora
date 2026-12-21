@@ -5,7 +5,7 @@ and (from Day 3) explains the cheapest way to buy a shopping list. The engineeri
 backend correctness: safe ingestion, product identity that never merges different variants,
 decimal-safe money, and explainable results.
 
-> **Status: 3-day MVP complete, Phase 2 hardening in progress** (progress table in [DAILY_LOG.md](DAILY_LOG.md)). Catalog, CSV ingestion, conservative matching with a review API,
+> **Status: 3-day MVP complete, Phase 2 hardening in progress** (progress table in [DAILY_LOG.md](DAILY_LOG.md)). Catalog, CSV ingestion, conservative matching with a review queue,
 > price history with freshness, shopping lists and an explainable optimizer (greedy baseline, single-store and bounded
 > exhaustive multi-store plans) work end to end. Login with roles is built; Redis, alerts and the remaining Phase 2 items are not.
 > See [docs/known-limitations.md](docs/known-limitations.md).
@@ -63,7 +63,7 @@ Different ports (for example when PostgreSQL or something else already uses 5432
 | guest | none | read the catalog, listings and price history |
 | `demo@nexora.local`, or anyone who registers | USER | own shopping lists and optimization runs |
 | `reviewer@nexora.local` | USER, REVIEWER | match review queue |
-| `admin@nexora.local` | USER, ADMIN | review queue, sources, imports, metrics |
+| `admin@nexora.local` | USER, ADMIN | review queue, sources, imports, audit trail, metrics |
 
 The three demo accounts use `NEXORA_DEMO_PASSWORD`; until it is set once they cannot log in. Roles are granted in the database:
 `INSERT INTO user_roles (user_id, role) SELECT id, 'ADMIN' FROM users WHERE email = '...';`. Set `NEXORA_COOKIE_SECURE=true`
@@ -111,6 +111,7 @@ frontend build on every pull request and on `main`.
 | GET | `/api/v1/admin/ingestion-jobs`, `/{id}`, `/{id}/errors` | Job history, status and row errors |
 | GET | `/api/v1/admin/match-reviews?status=NEEDS_REVIEW` | Review queue with suggested product, score and reasons |
 | POST | `/api/v1/admin/match-reviews/{listingId}/decision` | `{"action":"APPROVE","productId":1}` or `{"action":"REJECT"}` |
+| GET | `/api/v1/admin/audit-events?action=&entityType=&entityId=&page=&size=` | Who did what: review decisions, new sources, imports |
 | GET, POST | `/api/v1/shopping-lists` | The logged-in user's lists; create `{"name":"Monthly order"}` |
 | GET, PATCH, DELETE | `/api/v1/shopping-lists/{id}` | List with items (and lowest in-stock price); rename; delete |
 | POST | `/api/v1/shopping-lists/{id}/items` | Add `{"productId":1,"quantity":2}` (canonical product, qty 1–99; 409 if already listed) |

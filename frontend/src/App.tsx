@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react'
 import { fetchSession, logout, setSessionLostHandler, type User } from './api'
+import { AuditView } from './AuditView'
 import { AuthPanel } from './AuthPanel'
 import { CatalogView } from './CatalogView'
 import { ImportView } from './ImportView'
 import { ListingsView } from './ListingsView'
 import { ListsView } from './ListsView'
+import { ReviewView } from './ReviewView'
 
-type Tab = 'catalog' | 'listings' | 'lists' | 'import' | 'login'
+type Tab = 'catalog' | 'listings' | 'lists' | 'review' | 'import' | 'audit' | 'login'
+
+function canOpen(tab: Tab, user: User | null): boolean {
+  if (tab === 'review') return user !== null && (user.roles.includes('REVIEWER') || user.roles.includes('ADMIN'))
+  if (tab === 'import' || tab === 'audit') return user !== null && user.roles.includes('ADMIN')
+  return true
+}
 
 /** Only what is worth showing; the backend enforces roles on every request. */
 function tabsFor(user: User | null): { id: Tab; label: string }[] {
@@ -14,7 +22,9 @@ function tabsFor(user: User | null): { id: Tab; label: string }[] {
     { id: 'catalog', label: 'Catalog' },
     { id: 'listings', label: 'Listings' },
     { id: 'lists', label: 'Shopping lists' },
-    ...(user?.roles.includes('ADMIN') ? [{ id: 'import' as const, label: 'Import CSV' }] : []),
+    ...(canOpen('review', user) ? [{ id: 'review' as const, label: 'Review queue' }] : []),
+    ...(canOpen('import', user) ? [{ id: 'import' as const, label: 'Import CSV' }] : []),
+    ...(canOpen('audit', user) ? [{ id: 'audit' as const, label: 'Audit trail' }] : []),
   ]
 }
 
@@ -47,7 +57,7 @@ export default function App() {
     }
   }
 
-  const needsLogin = user === null && (tab === 'lists' || tab === 'import' || tab === 'login')
+  const needsLogin = user === null && (tab === 'lists' || tab === 'login' || !canOpen(tab, null))
 
   return (
     <div className="app">
@@ -96,13 +106,15 @@ export default function App() {
       {tab === 'catalog' && <CatalogView />}
       {tab === 'listings' && <ListingsView />}
       {user && tab === 'lists' && <ListsView key={user.id} />}
+      {user && tab === 'review' && <ReviewView />}
       {user && tab === 'import' && <ImportView />}
+      {user && tab === 'audit' && <AuditView />}
       {checked && needsLogin && (
         <AuthPanel
           onLogin={(loggedIn) => {
             setUser(loggedIn)
             if (tab === 'login') setTab('lists')
-            if (tab === 'import' && !loggedIn.roles.includes('ADMIN')) setTab('catalog')
+            else if (!canOpen(tab, loggedIn)) setTab('catalog')
           }}
         />
       )}
