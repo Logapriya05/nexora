@@ -1,0 +1,200 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import {
+  fetchJobErrors,
+  fetchJobs,
+  fetchSources,
+  formatDateTime,
+  uploadCsv,
+  type IngestionError,
+  type IngestionJob,
+  type Source,
+} from './api'
+
+type Errors = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; rows: IngestionError[] }
+
+/** Upload a CSV into a source, then see the job's counts and every rejected row. */
+export function ImportView() {
+  const [sources, setSources] = useState<Source[]>([])
+  const [sourceId, setSourceId] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [jobs, setJobs] = useState<IngestionJob[]>([])
+  const [jobsVersion, setJobsVersion] = useState(0)
+  const [selected, setSelected] = useState<IngestionJob | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchSources(controller.signal)
+      .then((list) => {
+        const active = list.filter((s) => s.status === 'ACTIVE')
+        setSources(active)
+        // Prefer the CSV demo source; any active source can receive a CSV.
+        const preferred = active.find((s) => /csv/i.test(s.name)) ?? active[0]
+        setSourceId((current) => current || (preferred ? String(preferred.id) : ''))
+      })
+      .catch(() => setSources([]))
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchJobs(controller.signal)
+      .then((page) => setJobs(page.content))
+      .catch(() => setJobs([]))
+    return () => controller.abort()
+  }, [jobsVersion])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!file || !sourceId) return
+    setUploading(true)
+    setUploadError(null)
+    try {
+      const job = await uploadCsv(Number(sourceId), file)
+      setSelected(job)
+      setJobsVersion((v) => v + 1)
+    } catch (err) {
+      setUploadError((err as Error).message)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  return (
+    <main className="layout">
+      <section className="results">
+        <form className="filters" onSubmit={submit}>
+          <select aria-label="Source" value={sourceId} onChange={(e) => setSourceId(e.target.value)}>
+            {sources.length === 0 && <option value="">No active sources</option>}
+            {sources.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <input aria-label="CSV file" type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <button type="submit" disabled={!file || !sourceId || uploading}>
+            {uploading ? 'Importing…' : 'Import'}
+          </button>
+        </form>
+        <p className="muted">
+          Columns and rules: docs/csv-format.md. A sample file is in samples/demo-prices.csv. Re-importing the same file
+          is safe: rows already stored are counted as duplicates.
+        </p>
+        {uploadError && (
+          <p className="status error" role="alert">
+            {uploadError}
+          </p>
+        )}
+
+        <h3>Recent imports</h3>
+        {jobs.length === 0 ? (
+          <p className="status">No imports yet.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Job</th>
+                <th>Status</th>
+                <th className="num">Rows</th>
+                <th className="num">Failed</th>
+                <th>Started</th>
+              </tr>
+            </thead>
+            <tbody>
+              {jobs.map((j) => (
+                <tr key={j.id} className={j.id === selected?.id ? 'selected' : undefined} onClick={() => setSelected(j)}>
+                  <td>
+                    #{j.id} <span className="muted">{j.fileName ?? ''}</span>
+                  </td>
+                  <td>
+                    <span className={`job job-${j.status.toLowerCase()}`}>{j.status.replace(/_/g, ' ').toLowerCase()}</span>
+                  </td>
+                  <td className="num">{j.recordsSeen}</td>
+                  <td className="num">{j.recordsFailed}</td>
+                  <td>{formatDateTime(j.startedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+      <aside className="detail">
+        {selected === null ? (
+          <p className="status">Import a file or select a job to see its result.</p>
+        ) : (
+          <JobDetail key={selected.id} job={selected} />
+        )}
+      </aside>
+    </main>
+  )
+}
+
+function JobDetail({ job }: { job: IngestionJob }) {
+  const [errors, setErrors] = useState<Errors>({ state: 'loading' })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchJobErrors(job.id, controller.signal)
+      .then((page) => setErrors({ state: 'ready', rows: page.content }))
+      .catch((e: Error) => {
+        if (e.name !== 'AbortError') setErrors({ state: 'error', message: e.message })
+      })
+    return () => controller.abort()
+  }, [job.id])
+
+  return (
+    <div>
+      <h2>Import #{job.id}</h2>
+      <p className="muted">
+        {job.fileName} · {job.status.replace(/_/g, ' ').toLowerCase()}
+      </p>
+      {job.failureReason && <p className="status error">{job.failureReason}</p>}
+      <dl className="attributes">
+        {(
+          [
+            ['Rows read', job.recordsSeen],
+            ['Succeeded', job.recordsSucceeded],
+            ['Failed', job.recordsFailed],
+            ['Duplicates', job.recordsDuplicate],
+            ['New listings', job.listingsCreated],
+            ['New prices', job.observationsCreated],
+          ] as const
+        ).map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <h3>Rejected rows</h3>
+      {errors.state === 'loading' && <p className="status">Loading errors…</p>}
+      {errors.state === 'error' && <p className="status error">{errors.message}</p>}
+      {errors.state === 'ready' && errors.rows.length === 0 && <p className="status">None.</p>}
+      {errors.state === 'ready' && errors.rows.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th className="num">Line</th>
+              <th>Record</th>
+              <th>Problem</th>
+            </tr>
+          </thead>
+          <tbody>
+            {errors.rows.map((e, i) => (
+              <tr key={`${e.rowNumber}-${i}`}>
+                <td className="num">{e.rowNumber}</td>
+                <td>{e.sourceRecordKey ?? '—'}</td>
+                <td>
+                  <strong>{e.errorCode}</strong>
+                  <div className="muted">{e.message}</div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}

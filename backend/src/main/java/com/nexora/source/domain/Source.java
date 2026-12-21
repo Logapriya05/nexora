@@ -34,6 +34,17 @@ public class Source {
     protected Source() {
     }
 
+    public Source(String name, SourceType sourceType, String termsReference) {
+        this.name = name;
+        this.sourceType = sourceType;
+        this.status = "ACTIVE";
+        this.termsReference = termsReference;
+    }
+
+    public boolean isActive() {
+        return "ACTIVE".equals(status);
+    }
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public SourceType getSourceType() { return sourceType; }

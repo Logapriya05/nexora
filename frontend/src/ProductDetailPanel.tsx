@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchListings, fetchProduct, formatMoney, type Listing, type ProductDetail } from './api'
+import { FreshnessBadge } from './FreshnessBadge'
+import { PriceHistoryPanel } from './PriceHistoryPanel'
 
 type State =
   | { state: 'loading' }
@@ -9,6 +11,7 @@ type State =
 // The parent passes key={productId}, so a new product mounts a fresh panel in the loading state.
 export function ProductDetailPanel({ productId }: { productId: number }) {
   const [view, setView] = useState<State>({ state: 'loading' })
+  const [historyFor, setHistoryFor] = useState<number | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -58,11 +61,12 @@ export function ProductDetailPanel({ productId }: { productId: number }) {
               <th className="num">Price</th>
               <th className="num">Shipping</th>
               <th>Observed</th>
+              <th />
             </tr>
           </thead>
           <tbody>
             {listings.map((l) => (
-              <tr key={l.id}>
+              <tr key={l.id} className={l.id === historyFor ? 'selected' : undefined}>
                 <td>
                   {l.storeName}
                   {l.synthetic && <span className="badge">synthetic</span>}
@@ -71,12 +75,21 @@ export function ProductDetailPanel({ productId }: { productId: number }) {
                 <td>{l.availability.replace(/_/g, ' ').toLowerCase()}</td>
                 <td className="num">{formatMoney(l.price, l.currency)}</td>
                 <td className="num">{formatMoney(l.shippingCost, l.currency)}</td>
-                <td>{new Date(l.lastObservedAt).toLocaleDateString('en-IN')}</td>
+                <td>
+                  {new Date(l.lastObservedAt).toLocaleDateString('en-IN')}
+                  <FreshnessBadge freshness={l.freshness} />
+                </td>
+                <td>
+                  <button type="button" className="link" onClick={() => setHistoryFor(l.id)}>
+                    History
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      {historyFor !== null && <PriceHistoryPanel key={historyFor} listingId={historyFor} />}
     </div>
   )
 }

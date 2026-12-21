@@ -36,7 +36,32 @@ public class SourceProduct {
     @Column(name = "last_seen_at", nullable = false)
     private Instant lastSeenAt;
 
+    @Column(name = "source_updated_at")
+    private Instant sourceUpdatedAt;
+
+    // Plain id: provenance only, the job is never navigated from here.
+    @Column(name = "last_ingestion_job_id")
+    private Long lastIngestionJobId;
+
     protected SourceProduct() {
+    }
+
+    public SourceProduct(Source source, String externalProductId, Instant lastSeenAt) {
+        this.source = source;
+        this.externalProductId = externalProductId;
+        this.lastSeenAt = lastSeenAt;
+    }
+
+    /** Provenance of the latest import of this record. lastSeenAt never moves backwards. */
+    public void recordSeen(Instant observedAt, Instant sourceUpdatedAt, Long jobId, String rawPayloadReference) {
+        if (lastSeenAt == null || observedAt.isAfter(lastSeenAt)) {
+            this.lastSeenAt = observedAt;
+        }
+        if (sourceUpdatedAt != null) {
+            this.sourceUpdatedAt = sourceUpdatedAt;
+        }
+        this.lastIngestionJobId = jobId;
+        this.rawPayloadReference = rawPayloadReference;
     }
 
     public Long getId() { return id; }
@@ -44,4 +69,6 @@ public class SourceProduct {
     public String getExternalProductId() { return externalProductId; }
     public String getRawPayloadReference() { return rawPayloadReference; }
     public Instant getLastSeenAt() { return lastSeenAt; }
+    public Instant getSourceUpdatedAt() { return sourceUpdatedAt; }
+    public Long getLastIngestionJobId() { return lastIngestionJobId; }
 }

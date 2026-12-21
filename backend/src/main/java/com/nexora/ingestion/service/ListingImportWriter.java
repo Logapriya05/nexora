@@ -1,0 +1,103 @@
+package com.nexora.ingestion.service;
+
+import com.nexora.matching.service.MatchingService;
+import com.nexora.pricing.domain.Listing;
+import com.nexora.pricing.domain.ListingRepository;
+import com.nexora.pricing.domain.ListingSnapshot;
+import com.nexora.pricing.domain.PriceObservation;
+import com.nexora.pricing.domain.PriceObservationRepository;
+import com.nexora.source.domain.Source;
+import com.nexora.source.domain.SourceProduct;
+import com.nexora.source.domain.SourceProductRepository;
+import com.nexora.source.domain.SourceRepository;
+import com.nexora.source.domain.Store;
+import com.nexora.source.domain.StoreRepository;
+import java.math.BigDecimal;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Ingestion stages 5 to 7 for one normalized record, in ONE transaction: deduplicate on
+ * (source, external id), upsert the listing, append the price observation, and match.
+ * If anything fails, none of it is committed and only this row is reported as failed.
+ */
+@Component
+class ListingImportWriter {
+
+    record Outcome(boolean listingCreated, boolean observationCreated) {
+    }
+
+    private final SourceRepository sources;
+    private final SourceProductRepository sourceProducts;
+    private final StoreRepository stores;
+    private final ListingRepository listings;
+    private final PriceObservationRepository observations;
+    private final MatchingService matching;
+
+    ListingImportWriter(SourceRepository sources, SourceProductRepository sourceProducts, StoreRepository stores,
+                        ListingRepository listings, PriceObservationRepository observations,
+                        MatchingService matching) {
+        this.sources = sources;
+        this.sourceProducts = sourceProducts;
+        this.stores = stores;
+        this.listings = listings;
+        this.observations = observations;
+        this.matching = matching;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Outcome write(long jobId, long sourceId, NormalizedListing record) {
+        Source source = sources.getReferenceById(sourceId);
+        ListingSnapshot snapshot = record.snapshot();
+        SourceProduct sourceProduct = sourceProducts
+                .findBySourceIdAndExternalProductId(sourceId, record.externalId())
+                .orElseGet(() -> sourceProducts.save(
+                        new SourceProduct(source, record.externalId(), snapshot.observedAt())));
+        Listing listing = sourceProduct.getId() == null ? null
+                : listings.findBySourceProductId(sourceProduct.getId()).orElse(null);
+
+        BigDecimal storedPrice = listing == null ? null
+                : observations.findByListingIdAndObservedAt(listing.getId(), snapshot.observedAt())
+                        .map(PriceObservation::getPrice).orElse(null);
+        ObservationPolicy.Action action = ObservationPolicy.decide(
+                listing == null ? null : listing.getLastObservedAt(), storedPrice, snapshot.price(),
+                snapshot.observedAt());
+
+        if (action == ObservationPolicy.Action.SKIP_DUPLICATE) {
+            return new Outcome(false, false);
+        }
+        if (action == ObservationPolicy.Action.REJECT_CONFLICT) {
+            throw new RowRejectedException(RowError.permanent("OBSERVATION_CONFLICT",
+                    "an observation at " + snapshot.observedAt() + " is already stored with price "
+                            + storedPrice + ", not " + snapshot.price()));
+        }
+        if (listing != null && !listing.getCurrency().equals(snapshot.currency())) {
+            throw new RowRejectedException(RowError.permanent("CURRENCY_CHANGED",
+                    "listing is priced in " + listing.getCurrency() + ", row uses " + snapshot.currency()));
+        }
+
+        boolean rematch;
+        if (action == ObservationPolicy.Action.CREATE_LISTING) {
+            listing = listings.save(new Listing(sourceProduct, store(source, record), snapshot));
+            rematch = true;
+        } else if (action == ObservationPolicy.Action.UPDATE_CURRENT) {
+            rematch = listing.applyNewerObservation(store(source, record), snapshot);
+        } else {
+            rematch = false; // HISTORY_ONLY: a late row never changes the current state
+        }
+        observations.save(new PriceObservation(listing, snapshot.price(), snapshot.currency(),
+                snapshot.observedAt(), jobId));
+        sourceProduct.recordSeen(snapshot.observedAt(), record.sourceUpdatedAt(), jobId,
+                "csv:job/" + jobId + "/line/" + record.rowNumber());
+        if (rematch) {
+            matching.matchAutomatically(listing);
+        }
+        return new Outcome(action == ObservationPolicy.Action.CREATE_LISTING, true);
+    }
+
+    private Store store(Source source, NormalizedListing record) {
+        return stores.findBySourceIdAndName(source.getId(), record.storeName())
+                .orElseGet(() -> stores.save(new Store(source, record.storeName(), record.storeRegion())));
+    }
+}

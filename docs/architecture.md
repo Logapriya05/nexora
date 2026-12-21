@@ -1,4 +1,4 @@
-# Architecture (Day 1)
+# Architecture (Day 2)
 
 ## Components
 
@@ -8,15 +8,20 @@ React + TS (Vite, :5173)
       v
 Spring Boot modular monolith (:8080)
   catalog   -> api (CatalogController, DTOs) -> service (CatalogService) -> domain (entities, repositories)
-  pricing   -> domain: Listing, ListingRepository (offer summaries)
-  source    -> domain: Source, Store, SourceProduct
-  common    -> PageResponse, Problem Details exception handler
+  ingestion -> adapter (SourceRecordAdapter, CsvSourceAdapter) -> service (IngestionService,
+               ListingRecordNormalizer, ObservationPolicy, ListingImportWriter, IngestionJobRecorder) -> domain (jobs, errors)
+  matching  -> service (ProductNormalizer, ProductMatcher [pure], MatchingService) -> domain (MatchDecision)
+               api (MatchReviewController: review queue + decisions)
+  pricing   -> domain (Listing, PriceObservation) -> service (PricingService, FreshnessPolicy, PriceChange,
+               PriceHistorySummary) -> api (PricingController)
+  source    -> domain (Source, Store, SourceProduct) -> api (SourceController)
+  common    -> PageResponse, Problem Details exception handler, Clock, DemoUser
       |
       v
 PostgreSQL 16 (schema by Flyway)
 ```
 
-Planned modules: `ingestion` and `matching` (Day 2), `lists` and `optimization` (Day 3).
+Planned modules: `lists` and `optimization` (Day 3).
 
 ## Data model
 
@@ -24,8 +29,9 @@ Planned modules: `ingestion` and `matching` (Day 2), `lists` and `optimization` 
 categories (self-referencing parent_id)
    └── canonical_products ── product_attributes   (identity: brand, model, storage, colour, pack size...)
              ▲ (nullable until matched)
-sources ── stores ── listings ── price_observations ── ingestion_jobs
+sources ── stores ── listings ── price_observations ── ingestion_jobs ── ingestion_errors
    └── source_products ─┘ (1:1, unique (source_id, external_product_id) = idempotency key)
+                        listings ── match_decisions (append-only audit: score, rule version, reasons, reviewer)
 
 users ── shopping_lists ── shopping_list_items ── canonical_products
      └── optimization_runs ── optimization_results ── (stores, listings)
@@ -43,3 +49,38 @@ Key rules enforced by the database:
    builds a `Specification` from the filters present, and loads one page sorted by brand, model, id.
 3. One grouped query on `listings` returns in-stock offer count and lowest price for the page's product ids.
 4. Entities are mapped to DTOs inside the transaction (`open-in-view` is off) and wrapped in `PageResponse`.
+
+## Data flow: `POST /api/v1/admin/ingestion-jobs` (CSV import)
+```text
+multipart file
+  -> IngestionService: source must exist and be ACTIVE; job row created (RUNNING, own tx)
+  -> CsvSourceAdapter: header check, RFC 4180 parse -> SourceRecord(line, key, fields)   [file-level error -> job FAILED]
+  -> for each record:
+       ListingRecordNormalizer: validate + normalize (money, currency, time, availability, identity attributes)
+         invalid -> RowError list (no DB write)
+       ListingImportWriter (REQUIRES_NEW, one row = one transaction):
+         upsert source_product by (source, external_id) -> find/create store -> find listing
+         ObservationPolicy: duplicate | conflict | newer | older
+         save listing (current-price projection) + price_observation
+         new/changed identity -> MatchingService -> ProductMatcher -> listing status + match_decision
+       exception -> RowError (row rolled back, others unaffected)
+  -> IngestionJobRecorder.finish: counts + ingestion_errors, status COMPLETED / PARTIALLY_FAILED / FAILED (own tx)
+```
+
+Transaction boundaries: job start, each row, job finish. Failure scenarios: bad header or unterminated quote → job
+FAILED with an `INVALID_FILE` error; invalid row → permanent row error; same key inserted concurrently by another
+import → `DB_CONSTRAINT` (retryable, re-run the file); crash mid-file → job stays RUNNING, committed rows are kept,
+re-running is safe.
+
+## Matching (`rules-v1`)
+Candidates: ACTIVE products with the same normalized brand (one query, attributes fetched with it). Any identity
+attribute that differs (storage, weight, volume, colour, pack count, form factor) excludes a candidate. Score =
+0.30 brand + 0.35 model (exact, or 0.7 credit if the model tokens appear in the title) + 0.20 share of the product's
+attributes present on the listing + 0.15 title-token Jaccard. Auto-match needs ≥ 0.85, the model, no missing/extra
+attribute and no rival within 0.05. See DECISIONS.md D12.
+
+## Request flow: `GET /api/v1/listings/{id}/price-history`
+Bounded window (default 90 days, max 366), `count` query first (max 1,000 points, else 400), then one ordered
+range query on the `(listing_id, observed_at)` unique index. `PriceHistorySummary` computes lowest, highest,
+first→latest `PriceChange` (BigDecimal, percent HALF_UP to 2 decimals) and the number of drops. Freshness comes
+from `FreshnessPolicy` with the injected `Clock`.

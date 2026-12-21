@@ -2,11 +2,32 @@ package com.nexora.pricing.domain;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface ListingRepository extends JpaRepository<Listing, Long> {
+public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpecificationExecutor<Listing> {
+
+    Optional<Listing> findBySourceProductId(Long sourceProductId);
+
+    /** Listing search: store and source are fetched with the page (no N+1). */
+    @Override
+    @EntityGraph(attributePaths = {"store", "store.source"})
+    Page<Listing> findAll(Specification<Listing> spec, Pageable pageable);
+
+    @Query("""
+            select l from Listing l
+              join fetch l.store s
+              join fetch s.source
+            where l.id = :id
+            """)
+    Optional<Listing> findWithStoreById(@Param("id") Long id);
 
     /** Matched listings for one product, with store and source fetched in the same query. */
     @Query("""

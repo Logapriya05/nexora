@@ -59,3 +59,47 @@ Format: context, decision, alternatives, consequences.
 - **Context:** The spec puts Testcontainers in Phase 2; `mvn verify` should pass on a fresh clone.
 - **Decision:** `@EnabledIfEnvironmentVariable(NEXORA_IT_DB=true)` on the PostgreSQL integration test.
 - **Consequences:** CI or a reviewer must set the flag (with a database running) to run them.
+
+## D9. Flyway `out-of-order: true` so V2 can follow the V100 seed (2026-12-21, Day 2)
+- **Context:** Databases created on Day 1 already ran V100 (seed). Flyway refuses a new V2 below the highest applied version.
+- **Decision:** `spring.flyway.out-of-order=true`. Real migrations never depend on seed rows, and the seed only uses Day 1 columns.
+- **Alternatives:** Ask everyone to drop the database (loses local data); renumber the seed (changes checksums of applied migrations).
+- **Consequences:** On an existing DB the order is V1, V100, V2, V101; on a fresh DB V1, V2, V100, V101. Both were run and verified.
+  Rule kept: migrations must not depend on seed data.
+
+## D10. One transaction per CSV row, job bookkeeping in separate transactions (2026-12-21, Day 2)
+- **Context:** The spec requires per-record failures to be recorded "without silently losing the whole batch".
+- **Decision:** `ListingImportWriter.write` is `REQUIRES_NEW` per row: source product, listing, price observation and
+  match decision commit together or not at all. `IngestionService` itself is not transactional. The job row is created
+  first (RUNNING) and finished at the end with counts and errors.
+- **Alternatives:** One transaction per file (a single bad row rolls back everything); Spring Batch (chunking and restart
+  are not needed at 5,000 rows; Phase 2 if ever).
+- **Consequences:** A crash mid-file leaves a RUNNING job and the rows already committed. Re-running the file is safe
+  because every write is idempotent (D11), so "retry" is "upload again".
+
+## D11. Idempotency key = (source, external id) for listings and (listing, observed_at) for prices (2026-12-21, Day 2)
+- **Context:** Re-importing must not duplicate listings or observations; rows may arrive out of order.
+- **Decision:** `observed_at` is a required CSV column (never the upload time, which would make every rerun a new
+  observation). `ObservationPolicy` decides: duplicate (skip), conflict (same instant, different price: reject),
+  newer (store + move current price), older (history only). The database unique keys back this up.
+- **Consequences:** Replaying a file reports every row as a duplicate and writes nothing (verified: 11/11 duplicates).
+
+## D12. Rule-based matching with hard variant safeguards; no automatic product creation (2026-12-21, Day 2)
+- **Context:** "A 256 GB product and a 512 GB product must not be merged. Never silently merge uncertain listings."
+- **Decision:** `ProductMatcher` (pure, `rules-v1`): candidates share the normalized brand; any differing identity
+  attribute excludes a candidate outright; score = 0.30 brand + 0.35 model + 0.20 attributes + 0.15 title Jaccard.
+  Auto-match needs score ≥ 0.85, model found, no missing or extra identity attribute and no rival within 0.05.
+  Otherwise NEEDS_REVIEW (with a suggested product) or PENDING (no compatible product). Every decision, automatic or
+  manual, is appended to `match_decisions` with score, rule version and reasons. A reviewer cannot approve a match
+  that contradicts an identity attribute (409).
+- **Alternatives:** Fuzzy title similarity alone (merges variants); ML matching (out of scope, not explainable);
+  auto-creating canonical products for unmatched listings (pollutes the catalog with duplicates).
+- **Consequences:** Some true matches wait for review. Unmatched listings are visible in the Listings view and the
+  review queue API, never on product pages. Thresholds are configurable (`nexora.matching.*`).
+
+## D13. Freshness is computed at read time from `last_observed_at` (2026-12-21, Day 2)
+- **Context:** "Do not imply a price is current if the last observation is old."
+- **Decision:** FRESH ≤ 24 h, AGING ≤ 7 days, STALE beyond (`nexora.pricing.*`), from an injected `Clock`.
+  Returned on every listing; listing search can filter by it.
+- **Consequences:** No background job is needed to mark staleness. A listing that disappears from a feed simply ages
+  into STALE; `DISCONTINUED` availability is used when the source says so explicitly.
