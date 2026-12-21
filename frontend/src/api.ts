@@ -131,6 +131,22 @@ export interface IngestionJob {
   listingsCreated: number
   observationsCreated: number
   failureReason: string | null
+  retryOfJobId: number | null
+  attempt: number
+  retryable: boolean
+}
+
+/** freshness is that of the newest price; null when the source has no listings. */
+export interface SourceHealth extends Source {
+  listings: number
+  fresh: number
+  aging: number
+  stale: number
+  lastObservedAt: string | null
+  freshness: Freshness | null
+  lastJobId: number | null
+  lastJobStatus: IngestionJob['status'] | null
+  lastJobStartedAt: string | null
 }
 
 export interface IngestionError {
@@ -139,6 +155,7 @@ export interface IngestionError {
   errorCode: string
   message: string
   retryable: boolean
+  attemptCount: number
 }
 
 export interface ListingFilters {
@@ -315,6 +332,18 @@ export function uploadCsv(sourceId: number, file: File) {
   body.set('sourceId', String(sourceId))
   body.set('file', file)
   return getJson<IngestionJob>('/api/v1/admin/ingestion-jobs', undefined, { method: 'POST', body })
+}
+
+export function retryJob(jobId: number) {
+  return sendJson<IngestionJob>('POST', `/api/v1/admin/ingestion-jobs/${jobId}/retry`)
+}
+
+export function fetchSourceHealth(signal?: AbortSignal) {
+  return getJson<SourceHealth[]>('/api/v1/admin/sources/health', signal)
+}
+
+export function setSourceStatus(sourceId: number, status: 'ACTIVE' | 'PAUSED') {
+  return sendJson<Source>('PATCH', `/api/v1/admin/sources/${sourceId}`, { status })
 }
 
 // ------------------------------------------------------- review queue and audit

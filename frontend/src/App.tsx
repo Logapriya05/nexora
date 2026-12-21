@@ -7,12 +7,13 @@ import { ImportView } from './ImportView'
 import { ListingsView } from './ListingsView'
 import { ListsView } from './ListsView'
 import { ReviewView } from './ReviewView'
+import { SourcesView } from './SourcesView'
 
-type Tab = 'catalog' | 'listings' | 'lists' | 'review' | 'import' | 'audit' | 'login'
+type Tab = 'catalog' | 'listings' | 'lists' | 'review' | 'import' | 'sources' | 'audit' | 'login'
 
 function canOpen(tab: Tab, user: User | null): boolean {
   if (tab === 'review') return user !== null && (user.roles.includes('REVIEWER') || user.roles.includes('ADMIN'))
-  if (tab === 'import' || tab === 'audit') return user !== null && user.roles.includes('ADMIN')
+  if (tab === 'import' || tab === 'sources' || tab === 'audit') return user !== null && user.roles.includes('ADMIN')
   return true
 }
 
@@ -24,6 +25,7 @@ function tabsFor(user: User | null): { id: Tab; label: string }[] {
     { id: 'lists', label: 'Shopping lists' },
     ...(canOpen('review', user) ? [{ id: 'review' as const, label: 'Review queue' }] : []),
     ...(canOpen('import', user) ? [{ id: 'import' as const, label: 'Import CSV' }] : []),
+    ...(canOpen('sources', user) ? [{ id: 'sources' as const, label: 'Sources' }] : []),
     ...(canOpen('audit', user) ? [{ id: 'audit' as const, label: 'Audit trail' }] : []),
   ]
 }
@@ -108,6 +110,7 @@ export default function App() {
       {user && tab === 'lists' && <ListsView key={user.id} />}
       {user && tab === 'review' && <ReviewView />}
       {user && tab === 'import' && <ImportView />}
+      {user && tab === 'sources' && <SourcesView />}
       {user && tab === 'audit' && <AuditView />}
       {checked && needsLogin && (
         <AuthPanel

@@ -186,3 +186,15 @@ Format: context, decision, alternatives, consequences.
   updates a price would then conflict with a reviewer).
 - **Consequences:** If the audit insert fails, the action fails too. Removing the lock makes
   `ReviewAuditIT.onlyOneOfTwoSimultaneousDecisionsWins` fail, which was checked.
+
+## D22. Retry replays the stored file; only temporary failures are retried (2026-12-21, Phase 2)
+- **Context:** The spec asks for bounded retries with backoff, no endless retry of permanent errors, and a safe rerun of a failed
+  job without duplicating successful work.
+- **Decision:** Two levels. Inside a job, `RowRetry` repeats one row's transaction up to 3 times (50 ms, 100 ms, with jitter)
+  only for unique-key races, serialization failures, deadlocks and lock timeouts. After a job, an admin can retry it once if at
+  least one error is retryable; the file is replayed as a new job and idempotency (D11) skips what is already saved.
+  The file is kept only while a retry is possible. Jobs left RUNNING by a crash are failed at startup and become retryable.
+- **Alternatives:** Store only the failed rows (smaller, but cannot recover a crash, where the failed rows are unknown);
+  Spring Batch restart metadata (more tables and concepts than 5,000 rows need); re-upload by hand (the previous state).
+- **Consequences:** A replay also re-reads good rows. Tested by killing the server with `kill -9` during an import: 163 of
+  1,500 rows were saved, and the retry added exactly the other 1,337.

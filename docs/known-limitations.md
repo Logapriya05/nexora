@@ -24,9 +24,12 @@ Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
 - Redis was not added: no read is hot enough to justify it yet (DECISIONS.md D18).
 
 ## Day 2 scope limits
-- Imports run synchronously inside the HTTP request (max 5,000 rows / 5 MB). No background worker, pause/resume or
-  automatic retry with backoff: "retry" means re-uploading the file, which is idempotent. A crash leaves a job RUNNING.
-- `attempt_count` on ingestion errors is always 1 (no automatic retries yet).
+- Imports run synchronously inside the HTTP request (max 5,000 rows / 5 MB). No background worker, and a running job cannot be
+  paused; pausing a source only stops new imports and retries. About 75 new rows per second were seen in the cloud container,
+  so a full file takes about a minute; tuning is slice 6.
+- Interrupted jobs are detected at startup, which assumes a single application instance.
+- Only database races and lock failures are retried automatically. There is no network source yet that could time out.
+- The stored file of a job that is never retried stays in the database (up to 5 MB each); there is no clean-up.
 - Only CSV has an adapter. Partner feeds and public APIs would implement `SourceRecordAdapter` (Phase 2).
 - Matching is rule-based (`rules-v1`) with a small hard-coded brand alias list. Unmatched listings are never turned
   into new canonical products automatically; creating products is not exposed in the API yet.

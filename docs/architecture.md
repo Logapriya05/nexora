@@ -35,7 +35,7 @@ PostgreSQL 16 (schema by Flyway)
 categories (self-referencing parent_id)
    └── canonical_products ── product_attributes   (identity: brand, model, storage, colour, pack size...)
              ▲ (nullable until matched)
-sources ── stores ── listings ── price_observations ── ingestion_jobs ── ingestion_errors
+sources ── stores ── listings ── price_observations ── ingestion_jobs ── ingestion_errors, ingestion_payloads
    └── source_products ─┘ (1:1, unique (source_id, external_product_id) = idempotency key)
                         listings ── match_decisions (append-only audit: score, rule version, reasons, reviewer)
 
@@ -90,8 +90,18 @@ multipart file
 
 Transaction boundaries: job start, each row, job finish. Failure scenarios: bad header or unterminated quote → job
 FAILED with an `INVALID_FILE` error; invalid row → permanent row error; same key inserted concurrently by another
-import → `DB_CONSTRAINT` (retryable, re-run the file); crash mid-file → job stays RUNNING, committed rows are kept,
-re-running is safe.
+import → that row's transaction is tried up to 3 times with backoff and jitter (`RowRetry`); crash mid-file → committed rows
+are kept, `InterruptedJobRecovery` marks the job FAILED at the next start.
+
+## Retrying a job: `POST /api/v1/admin/ingestion-jobs/{id}/retry`
+The uploaded file is stored in `ingestion_payloads` when the job starts and deleted when it ends without retryable errors.
+A retry locks the old job, creates a new one (`retry_of_job_id`, `attempt` + 1), moves the file to it and replays the
+whole file: saved rows count as duplicates, missing ones are written. A paused source, a second retry of the same job, or a job
+with only permanent errors gets 409. See DECISIONS.md D22.
+
+## Source freshness
+`GET /api/v1/admin/sources/health` is one SQL query: listings per source grouped into fresh, aging and stale with the same
+`FreshnessPolicy` windows as the product pages, plus the last job. Two gauges read the database when they are requested.
 
 ## Matching (`rules-v1`)
 Candidates: ACTIVE products with the same normalized brand (one query, attributes fetched with it). Any identity

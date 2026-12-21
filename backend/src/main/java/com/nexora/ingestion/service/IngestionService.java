@@ -23,6 +23,7 @@ import java.util.HexFormat;
 import java.util.List;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,6 +54,7 @@ public class IngestionService {
     private final ListingImportWriter writer;
     private final SourceRecordAdapter csvAdapter;
     private final ListingRecordNormalizer normalizer;
+    private final RowRetry rowRetry;
     private final MeterRegistry meters;
 
     public IngestionService(SourceRepository sources, IngestionJobRepository jobs, IngestionErrorRepository errors,
@@ -65,17 +67,36 @@ public class IngestionService {
         this.recorder = recorder;
         this.writer = writer;
         this.csvAdapter = new CsvSourceAdapter(properties.maxRows());
+        this.rowRetry = new RowRetry(properties.rowMaxAttempts(), properties.rowRetryDelay().toMillis(),
+                () -> ThreadLocalRandom.current().nextDouble(), Thread::sleep);
         this.normalizer = new ListingRecordNormalizer(properties.allowedCurrencies(), properties.maxClockSkew(), clock);
     }
 
     public IngestionJob importCsv(long sourceId, String fileName, byte[] content) {
+        requireActive(sourceId);
+        return run(recorder.start(sourceId, fileName, sha256(content), content), sourceId, content);
+    }
+
+    /**
+     * Runs a failed job's stored file again as a new job. The whole file is replayed: rows that were already saved
+     * count as duplicates, so only the missing ones are written.
+     */
+    public IngestionJob retry(long jobId) {
+        long sourceId = getJob(jobId).getSourceId();
+        requireActive(sourceId);
+        IngestionJobRecorder.Retry retry = recorder.startRetry(jobId);
+        return run(retry.jobId(), sourceId, retry.content());
+    }
+
+    private void requireActive(long sourceId) {
         Source source = sources.findById(sourceId).orElseThrow(() -> new ResourceNotFoundException("Source", sourceId));
         if (!source.isActive()) {
             throw new ConflictException("Source " + sourceId + " is " + source.getStatus() + "; imports are disabled");
         }
-        long started = System.nanoTime();
-        long jobId = recorder.start(sourceId, fileName, sha256(content));
+    }
 
+    private IngestionJob run(long jobId, long sourceId, byte[] content) {
+        long started = System.nanoTime();
         List<SourceRecord> records;
         try {
             records = csvAdapter.read(new ByteArrayInputStream(content));
@@ -90,14 +111,14 @@ public class IngestionService {
         JobCounters counters = new JobCounters();
         List<IngestionError> rowErrors = new ArrayList<>();
         for (SourceRecord record : records) {
-            List<RowError> problems = switch (normalizer.normalize(record)) {
-                case ListingRecordNormalizer.Rejected rejected -> rejected.errors();
+            RowResult result = switch (normalizer.normalize(record)) {
+                case ListingRecordNormalizer.Rejected rejected -> new RowResult(rejected.errors(), 1);
                 case ListingRecordNormalizer.Accepted accepted -> write(jobId, sourceId, accepted.listing(), counters);
             };
-            if (!problems.isEmpty()) {
+            if (!result.errors().isEmpty()) {
                 counters.failure();
-                problems.forEach(p -> rowErrors.add(new IngestionError(jobId, record.rowNumber(), record.recordKey(),
-                        p.code(), p.message(), p.retryable())));
+                result.errors().forEach(p -> rowErrors.add(new IngestionError(jobId, record.rowNumber(), record.recordKey(),
+                        p.code(), p.message(), p.retryable(), result.attempts())));
             }
         }
         IngestionJob job = recorder.finish(jobId, counters, rowErrors);
@@ -121,21 +142,29 @@ public class IngestionService {
         meters.counter("nexora.ingestion.rows", "outcome", "duplicate").increment(counters.duplicate());
     }
 
-    /** Returns the row's errors; empty means it was committed (or was an exact duplicate). */
-    private List<RowError> write(long jobId, long sourceId, NormalizedListing listing, JobCounters counters) {
+    /** A row's errors (none means it was committed or was an exact duplicate) and how often it was tried. */
+    private record RowResult(List<RowError> errors, int attempts) {
+    }
+
+    private RowResult write(long jobId, long sourceId, NormalizedListing listing, JobCounters counters) {
         try {
-            ListingImportWriter.Outcome outcome = writer.write(jobId, sourceId, listing);
+            ListingImportWriter.Outcome outcome = rowRetry.call(() -> writer.write(jobId, sourceId, listing));
             counters.success(outcome.listingCreated(), outcome.observationCreated());
-            return List.of();
+            return new RowResult(List.of(), 1);
         } catch (RowRejectedException e) {
-            return List.of(e.error());
+            return new RowResult(List.of(e.error()), 1);
+        } catch (RowRetry.ExhaustedException e) {
+            log.warn("Job {} line {}: still failing after {} attempts", jobId, listing.rowNumber(), e.attempts(), e.getCause());
+            return new RowResult(List.of(new RowError("DB_TEMPORARY",
+                    "the database was busy or another import was writing the same record; retry the job", true)), e.attempts());
         } catch (DataIntegrityViolationException e) {
-            // Typically a concurrent import inserted the same key first; re-running the file resolves it.
             log.warn("Job {} line {}: constraint violation", jobId, listing.rowNumber(), e);
-            return List.of(new RowError("DB_CONSTRAINT", "a database constraint rejected this row; re-run the import", true));
+            return new RowResult(List.of(new RowError("DB_CONSTRAINT", "a database constraint rejected this row; retry the job",
+                    true)), 1);
         } catch (RuntimeException e) {
             log.error("Job {} line {}: unexpected error", jobId, listing.rowNumber(), e);
-            return List.of(new RowError("UNEXPECTED", "unexpected error (" + e.getClass().getSimpleName() + ")", true));
+            return new RowResult(List.of(new RowError("UNEXPECTED", "unexpected error (" + e.getClass().getSimpleName() + ")",
+                    true)), 1);
         }
     }
 
