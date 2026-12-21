@@ -149,7 +149,7 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | 4. Ingestion retry controls, freshness monitoring | Verified locally | see slice 4 below |
 | 5. Price alerts with duplicate-safe delivery | Verified locally | see slice 5 below |
 | 6. Index tuning with EXPLAIN ANALYZE | Verified locally | see slice 6 below and docs/performance |
-| 7. Docker hardening, architecture diagram, docs | Not started | |
+| 7. Docker hardening, architecture diagram, docs | Verified locally | see slice 7 below |
 
 ### Slice 1 completed
 - PostgreSQL tests moved to Testcontainers (`*IT`, run by `verify`); `NEXORA_IT_DB` removed (D19).
@@ -218,5 +218,17 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | Import of 1,500 new rows | 30.4 s before, 19.5 s after |
 | Listing title search (median of 30) | 146.8 ms before, 7.3 ms after |
 
+### Slice 7 completed
+- `Dockerfile` for the whole app, Compose profile `app`, CI job that builds and starts the image (D25).
+- Architecture diagram, README and limitations brought up to date.
+
+| Check (cloud container) | Result |
+|---|---|
+| `mvn clean verify` (backend) | BUILD SUCCESS. 433 tests (376 unit/web, 57 PostgreSQL), 0 failures, 0 skipped, 46 s |
+| `docker compose --profile app up --wait` | database and app healthy |
+| Process and filesystem | user `nexora`, `CapEff` 0, writing to `/app` refused, ports on 127.0.0.1 only |
+| Memory after a 1,500-row import | app 333 of 512 MB, database 55 of 256 MB |
+| Playwright against the container | log in, open a product, set an alert: no console errors |
+
 ### Next task
-Slice 7: Docker hardening, architecture diagram and documentation.
+Phase 2 is complete. Not decided yet: deployment and Redis, both only with the owner's approval.

@@ -223,3 +223,13 @@ Format: context, decision, alternatives, consequences.
   Elasticsearch (another service to run and keep in sync).
 - **Consequences:** 19 MB of extra indexes; the listings table and its earlier indexes were 26 MB. Import speed did not change measurably. The database
   user must be allowed to run `CREATE EXTENSION pg_trgm`; the owner of the database is.
+
+## D25. One hardened container serves the API and the page (2026-12-21, Phase 2)
+- **Context:** The app should start with one command on an 8 GB laptop, with safe defaults.
+- **Decision:** A multi-stage `Dockerfile` builds the React files into the Spring Boot application, which serves them. The browser sees
+  one origin, so the session cookie and CSRF header work as in development. The container runs as an unprivileged user with a read-only
+  filesystem, no Linux capabilities, `no-new-privileges` and a 512 MB limit. Published ports listen on 127.0.0.1 only. The app is
+  in the Compose profile `app`, so `docker compose up -d db` still starts only the database. CI builds and starts the image.
+- **Alternatives:** nginx in front (one more container and configuration file; useful later for HTTPS and caching); Spring Boot
+  buildpacks (less to maintain, but slower and larger, and no frontend step).
+- **Consequences:** A frontend change needs a new application image. Tests do not run in the image build but in CI.

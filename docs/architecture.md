@@ -1,10 +1,46 @@
 # Architecture
 
+## Overview
+
+```mermaid
+flowchart LR
+  browser["Browser<br/>React + TypeScript"]
+  csv["CSV file<br/>uploaded by an admin"]
+
+  subgraph app["Spring Boot application (one process)"]
+    security["identity<br/>session login, roles, CSRF"]
+    subgraph write["Price pipeline"]
+      ingestion["ingestion<br/>validate, deduplicate, retry"]
+      matching["matching<br/>rules + review queue"]
+      alerts["alerts<br/>one notification per drop"]
+    end
+    subgraph read["Shopping"]
+      catalog["catalog + pricing<br/>search, offers, history"]
+      optimization["lists + optimization<br/>cheapest explained plan"]
+    end
+    audit["audit"]
+  end
+
+  db[("PostgreSQL 16<br/>Flyway schema")]
+
+  csv --> browser
+  browser -->|"/api/v1, session cookie"| security
+  security --> ingestion
+  security --> catalog
+  security --> optimization
+  ingestion --> matching
+  ingestion --> alerts
+  matching --> alerts
+  matching --> audit
+  write -->|"one transaction per row"| db
+  read --> db
+```
+
 ## Components
 
 ```text
-React + TS (Vite, :5173)
-      |  /api/* proxied in dev
+React + TS (development: Vite on :5173 proxies /api; container: served by Spring Boot itself)
+      |
       v
 Spring Boot modular monolith (:8080)
   catalog   -> api (CatalogController, DTOs) -> service (CatalogService) -> domain (entities, repositories)

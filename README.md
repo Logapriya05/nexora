@@ -1,13 +1,13 @@
 # NEXORA: Price Intelligence & Shopping Optimization
 
 NEXORA tracks the same product across several sellers, keeps a timestamped price history,
-and (from Day 3) explains the cheapest way to buy a shopping list. The engineering focus is
+and explains the cheapest way to buy a shopping list. The engineering focus is
 backend correctness: safe ingestion, product identity that never merges different variants,
 decimal-safe money, and explainable results.
 
-> **Status: 3-day MVP complete, Phase 2 hardening in progress** (progress table in [DAILY_LOG.md](DAILY_LOG.md)). Catalog, CSV ingestion, conservative matching with a review queue,
+> **Status: 3-day MVP and Phase 2 complete** (progress table in [DAILY_LOG.md](DAILY_LOG.md)). Catalog, CSV ingestion, conservative matching with a review queue,
 > price history with freshness, shopping lists and an explainable optimizer (greedy baseline, single-store and bounded
-> exhaustive multi-store plans) work end to end. Login with roles and in-app price alerts are built; Redis and the remaining Phase 2 items are not.
+> exhaustive multi-store plans) work end to end. Login with roles, in-app price alerts and import retries are built. It has not been deployed, and it has no Redis cache.
 > See [docs/known-limitations.md](docs/known-limitations.md).
 
 All brands, stores and prices in the seed data are **synthetic** and labelled as such.
@@ -19,9 +19,10 @@ All brands, stores and prices in the seed data are **synthetic** and labelled as
 | Backend | Java 21, Spring Boot 3.5, Maven (wrapper included), Spring Data JPA, Bean Validation, Spring Security (session cookie), Actuator |
 | Database | PostgreSQL 16, schema managed by Flyway (`ddl-auto=validate`) |
 | Frontend | React 19 + TypeScript, Vite |
-| Local infra | Docker Compose (PostgreSQL only) |
+| Local infra | Docker Compose: PostgreSQL, and optionally the whole app in one container |
+| CI | GitHub Actions: tests on real PostgreSQL, frontend checks, image build and start |
 
-Architecture: a modular monolith. See [docs/architecture.md](docs/architecture.md).
+Architecture: a modular monolith. See the diagram in [docs/architecture.md](docs/architecture.md).
 
 ## Prerequisites
 
@@ -29,7 +30,19 @@ Architecture: a modular monolith. See [docs/architecture.md](docs/architecture.m
 - Node.js 20.19+ or 22.12+ (Vite 8 requirement)
 - Docker Desktop (WSL2 backend on Windows), or a local PostgreSQL 16
 
-## Run locally
+## Run everything in Docker
+
+Needs only Docker Desktop. The first build downloads its dependencies and takes a few minutes.
+
+```powershell
+copy .env.example .env          # set NEXORA_DB_PASSWORD, and NEXORA_DEMO_PASSWORD (8+ characters) for the demo accounts
+docker compose --profile app up -d --build --wait
+```
+
+Open http://localhost:8080. Stop with `docker compose --profile app stop`. The database keeps the password of its first start, so
+changing `NEXORA_DB_PASSWORD` later has no effect on an existing volume.
+
+## Run for development
 
 Commands are shown for Windows PowerShell; on macOS/Linux use `./mvnw` instead of `.\mvnw.cmd`.
 

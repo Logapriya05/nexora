@@ -1,0 +1,12 @@
+# Only what the image build needs; everything else (including .env) stays out of the build context.
+*
+!backend/.mvn
+!backend/mvnw
+!backend/pom.xml
+!backend/src
+backend/src/test
+!frontend
+frontend/node_modules
+frontend/dist
+frontend/*.local
+frontend/.env*
