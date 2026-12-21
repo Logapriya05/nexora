@@ -1,0 +1,22 @@
+package com.nexora.support;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+
+/**
+ * Full application against a throwaway PostgreSQL container with all migrations and the demo seed.
+ * Every class using this annotation has the same configuration, so Spring caches one context and
+ * the whole run needs one container. Name such classes {@code *IT}: they run in {@code mvn verify}.
+ */
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresContainerConfig.class)
+public @interface PostgresIntegrationTest {
+}

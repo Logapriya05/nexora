@@ -138,3 +138,29 @@ calculate comparison → explanation displayed (API and UI).
 ### Next task
 Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in every build, then measure API latency
 (EXPLAIN ANALYZE + a small benchmark) before deciding on Redis.
+
+## Phase 2 — 2026-12-21
+
+| Work package | Status | Evidence / remaining issue |
+|---|---|---|
+| 1. Testcontainers integration tests, GitHub Actions CI | Verified locally | see below; CI result is on the pull request |
+| 2. Login, roles, ownership checks | Not started | |
+| 3. Admin review queue actions, audit trail | Not started | |
+| 4. Ingestion retry controls, freshness monitoring | Not started | |
+| 5. Price alerts with duplicate-safe delivery | Not started | |
+| 6. Index tuning with EXPLAIN ANALYZE | Not started | |
+| 7. Docker hardening, architecture diagram, docs | Not started | |
+
+### Slice 1 completed
+- PostgreSQL tests moved to Testcontainers (`*IT`, run by `verify`); `NEXORA_IT_DB` removed (D19).
+- New integration tests: migrations without seed, Day 1 database upgraded out of order, full rollback of a failed row then
+  retry, three concurrent imports of one file, approve + audit + second decision refused, infeasible optimization run.
+- CI workflow: backend `verify`, frontend lint and build.
+
+| Command | Result |
+|---|---|
+| `mvn clean verify` (backend) | BUILD SUCCESS. 388 tests (368 unit/web, 20 PostgreSQL), 0 failures, 0 skipped, 27 s |
+| `npm run lint`, `npm run build` (frontend) | OK |
+
+### Next task
+Slice 2: login, roles and ownership checks.

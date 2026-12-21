@@ -33,12 +33,11 @@ Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
 
 ## Deferred to Phase 2
 - Authentication, roles and ownership checks. Day 1 uses a single seeded demo user.
-- Testcontainers. PostgreSQL integration tests are opt-in with `NEXORA_IT_DB=true`.
 - Redis cache-aside (product detail / comparison summaries) once a measured hot read justifies it, with outage fallback.
 - Text search uses `LIKE '%term%'`, which cannot use an index. Fine for the seed size; needs `pg_trgm` or
   full-text search and measured query plans at scale.
 - Multi-currency. Prices are stored with a currency code, but the lowest-price summary assumes one currency.
-- CI (GitHub Actions), deployment, rate limiting.
+- Deployment, rate limiting.
 - Price alerts and follow/unfollow (spec section E) are not built.
 - Throughput and API benchmark numbers have not been measured yet.
 
@@ -47,3 +46,5 @@ Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
   (1 and 15 December 2026), so seed offers show as AGING and then STALE. That is intentional.
 - `samples/demo-prices.csv` is synthetic too and is meant for source 2 (`Demo CSV Feed (synthetic)`, type MOCK),
   so its listings are labelled synthetic. Its timestamps are 14 to 21 December 2026.
+- The seeded coupons are valid until 30 June 2027. After that the seeded optimizer totals, and the integration tests that
+  assert them, change.

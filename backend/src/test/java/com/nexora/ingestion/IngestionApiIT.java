@@ -9,15 +9,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nexora.support.PostgresIntegrationTest;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -26,12 +31,9 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * CSV import end to end against PostgreSQL with the demo seed. Each test registers its own
  * source and deletes everything it created afterwards, so the seed-based catalog tests are unaffected.
- * Runs only when NEXORA_IT_DB=true.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@EnabledIfEnvironmentVariable(named = "NEXORA_IT_DB", matches = "true")
-class IngestionApiIntegrationTest {
+@PostgresIntegrationTest
+class IngestionApiIT {
 
     private static final String CSV = """
             external_id,store_name,title,brand,model,price,currency,availability,observed_at
@@ -106,9 +108,7 @@ class IngestionApiIntegrationTest {
         assertThat(second.get("listingsCreated").asInt()).isZero();
         assertThat(second.get("observationsCreated").asInt()).isZero();
         assertThat(second.get("recordsDuplicate").asInt()).isEqualTo(4);
-        Integer observations = jdbc.queryForObject("select count(*) from price_observations o join listings l on l.id = o.listing_id"
-                + " join source_products sp on sp.id = l.source_product_id where sp.source_id = ?", Integer.class, sourceId);
-        assertThat(observations).isEqualTo(4);
+        assertThat(countObservations()).isEqualTo(4);
     }
 
     @Test
@@ -151,5 +151,96 @@ class IngestionApiIntegrationTest {
         mvc.perform(get("/api/v1/listings/" + listingId("T-1") + "/price-history")
                         .param("from", "2024-01-01T00:00:00Z").param("to", "2026-12-20T00:00:00Z"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void approvedMatchIsLinkedAuditedAndCannotBeDecidedTwice() throws Exception {
+        importCsv();
+        long listing = listingId("T-2");
+        String approve = "{\"action\":\"APPROVE\",\"productId\":1,\"note\":\"checked\"}";
+        mvc.perform(post("/api/v1/admin/match-reviews/" + listing + "/decision")
+                        .contentType(MediaType.APPLICATION_JSON).content(approve))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.decision").value("APPROVED"));
+        mvc.perform(get("/api/v1/listings/" + listing))
+                .andExpect(jsonPath("$.matchStatus").value("MATCHED"))
+                .andExpect(jsonPath("$.productId").value(1));
+        mvc.perform(post("/api/v1/admin/match-reviews/" + listing + "/decision")
+                        .contentType(MediaType.APPLICATION_JSON).content(approve))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForList("select decision from match_decisions where listing_id = ? order by id",
+                String.class, listing)).containsExactly("NEEDS_REVIEW", "APPROVED");
+    }
+
+    /**
+     * The match decision is the last write of a row's transaction. A trigger makes the database refuse it for T-3,
+     * so everything written before it for that row must disappear, while the other rows stay committed.
+     */
+    @Test
+    void failedRowRollsBackCompletelyAndARerunOnlyAddsWhatWasMissing() throws Exception {
+        jdbc.execute("""
+                create function it_refuse_t3() returns trigger language plpgsql as $$
+                begin
+                    if exists (select 1 from listings where id = new.listing_id and title like '%512GB%') then
+                        raise exception 'refused by test' using errcode = 'check_violation';
+                    end if;
+                    return new;
+                end $$""");
+        try {
+            jdbc.execute("create trigger it_refuse_t3 before insert on match_decisions"
+                    + " for each row execute function it_refuse_t3()");
+            JsonNode first = importCsv();
+            assertThat(first.get("status").asText()).isEqualTo("PARTIALLY_FAILED");
+            assertThat(first.get("recordsFailed").asInt()).isEqualTo(2);
+            assertThat(first.get("listingsCreated").asInt()).isEqualTo(2);
+            assertThat(jdbc.queryForList("select error_code from ingestion_errors where job_id = ? and retryable",
+                    String.class, first.get("id").asLong())).containsExactly("DB_CONSTRAINT");
+            assertThat(externalIds()).containsExactly("T-1", "T-2");
+            assertThat(countObservations()).isEqualTo(3);
+        } finally {
+            jdbc.execute("drop function it_refuse_t3() cascade");
+        }
+
+        JsonNode retry = importCsv();
+        assertThat(retry.get("listingsCreated").asInt()).isEqualTo(1);
+        assertThat(retry.get("observationsCreated").asInt()).isEqualTo(1);
+        assertThat(retry.get("recordsDuplicate").asInt()).isEqualTo(3);
+        assertThat(externalIds()).containsExactly("T-1", "T-2", "T-3");
+        assertThat(countObservations()).isEqualTo(4);
+    }
+
+    /** Unique keys, not luck, keep parallel imports of one file from duplicating anything. */
+    @Test
+    void concurrentImportsOfTheSameFileNeverDuplicate() throws Exception {
+        int parallel = 3;
+        CountDownLatch go = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(parallel)) {
+            List<Future<JsonNode>> jobs = new ArrayList<>();
+            for (int i = 0; i < parallel; i++) {
+                jobs.add(pool.submit(() -> {
+                    go.await();
+                    return importCsv();
+                }));
+            }
+            go.countDown();
+            for (Future<JsonNode> job : jobs) {
+                assertThat(job.get(30, TimeUnit.SECONDS).get("recordsSeen").asInt()).isEqualTo(5);
+            }
+        }
+        // A row that lost the race is reported as retryable; the promised re-run must settle it.
+        importCsv();
+        assertThat(externalIds()).containsExactly("T-1", "T-2", "T-3");
+        assertThat(countObservations()).isEqualTo(4);
+        assertThat(jdbc.queryForObject("select count(*) from stores where source_id = ?", Integer.class, sourceId)).isEqualTo(1);
+    }
+
+    private List<String> externalIds() {
+        return jdbc.queryForList("select sp.external_product_id from listings l join source_products sp"
+                + " on sp.id = l.source_product_id where sp.source_id = ? order by 1", String.class, sourceId);
+    }
+
+    private int countObservations() {
+        return jdbc.queryForObject("select count(*) from price_observations o join listings l on l.id = o.listing_id"
+                + " join source_products sp on sp.id = l.source_product_id where sp.source_id = ?", Integer.class, sourceId);
     }
 }

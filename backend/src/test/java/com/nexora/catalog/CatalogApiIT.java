@@ -9,22 +9,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.nexora.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Full stack against a real PostgreSQL with Flyway migrations and the demo seed applied.
- * Runs only when NEXORA_IT_DB=true (start the database with `docker compose up -d db` first).
- * Testcontainers replaces this opt-in switch in Phase 2.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@EnabledIfEnvironmentVariable(named = "NEXORA_IT_DB", matches = "true")
-class CatalogApiIntegrationTest {
+@PostgresIntegrationTest
+class CatalogApiIT {
 
     @Autowired
     MockMvc mvc;
