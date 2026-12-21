@@ -1,0 +1,30 @@
+package com.nexora.identity.service;
+
+import com.nexora.identity.domain.UserAccount;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.userdetails.User;
+
+/** The logged-in user kept in the session. Spring erases the password hash after authentication. */
+public class AccountPrincipal extends User {
+
+    private static final long serialVersionUID = 1L;
+
+    private final long id;
+    private final String displayName;
+
+    AccountPrincipal(UserAccount account) {
+        super(account.getEmail(), account.getPasswordHash(), account.isActive(), true, true, true,
+                AuthorityUtils.createAuthorityList(
+                        account.getRoles().stream().map(role -> "ROLE_" + role.name()).toList()));
+        this.id = account.getId();
+        this.displayName = account.getDisplayName();
+    }
+
+    public long getId() {
+        return id;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+}

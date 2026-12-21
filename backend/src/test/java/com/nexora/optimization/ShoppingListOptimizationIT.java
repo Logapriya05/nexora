@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -27,6 +28,7 @@ import org.springframework.test.web.servlet.ResultActions;
  * Lists created here are deleted afterwards (runs cascade).
  */
 @PostgresIntegrationTest
+@WithUserDetails("demo@nexora.local")
 class ShoppingListOptimizationIT {
 
     @Autowired

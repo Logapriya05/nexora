@@ -10,6 +10,28 @@ curl http://localhost:8080/actuator/health
 {"status":"UP"}
 ```
 
+## Authentication
+Lists, `/admin` and metrics need a session. Every POST, PATCH and DELETE also needs the CSRF cookie repeated as a header.
+In bash, this sets up `api`, a curl that does both; use it instead of `curl` for the protected examples below:
+```bash
+csrf() { awk '$6=="XSRF-TOKEN"{print $7}' cookies.txt; }
+api() { curl -s -b cookies.txt -c cookies.txt -H "X-XSRF-TOKEN: $(csrf)" "$@"; }
+
+curl -s -c cookies.txt http://localhost:8080/api/v1/auth/session          # {"user":null}
+api -H 'Content-Type: application/json' -d "{\"email\":\"admin@nexora.local\",\"password\":\"$NEXORA_DEMO_PASSWORD\"}" \
+  http://localhost:8080/api/v1/auth/login
+api -F sourceId=2 -F file=@samples/demo-prices.csv http://localhost:8080/api/v1/admin/ingestion-jobs
+```
+```json
+{"id":3,"email":"admin@nexora.local","displayName":"Demo Admin","roles":["ADMIN","USER"]}
+```
+Without a session (401); with a session but without the role, or without the CSRF header, the status is 403:
+```json
+{"type":"https://nexora.local/problems/unauthorized","title":"Unauthorized","status":401,
+ "detail":"Log in to use this endpoint","instance":"/api/v1/shopping-lists"}
+```
+Another user's list or run is a 404, so ids do not reveal what exists.
+
 ## Search products
 ```bash
 curl "http://localhost:8080/api/v1/products?category=electronics&size=3"

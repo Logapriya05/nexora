@@ -2,6 +2,13 @@
 
 Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
 
+## Login limits (Phase 2)
+- No rate limit or lockout on login and registration yet, so passwords can be guessed at the speed of BCrypt.
+- No email verification, password change or reset, and no screen or API to manage users: roles are granted with SQL.
+- Registration answers 409 for a used email, which reveals that the account exists.
+- Sessions live in the server's memory: a restart logs everyone out, and a second instance would need a shared store.
+- The store/data-partner role from the spec does not exist because there is no partner feed yet.
+
 ## Day 3 scope limits (lists and optimizer)
 - Store cost rules and coupons are read-only: they come from the V102 seed (three demo stores). There is no API to
   maintain them. Stores created by CSV imports have no rules, so they are priced with zero order-level charges and
@@ -14,8 +21,6 @@ Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
   dearer listing in the same store (which could matter at a threshold). The recommendation always includes the exact
   multi-store result when it ran.
 - Delivery constraints (region, delivery date) are not modelled; trade-offs shown are cost, number of stores and freshness.
-- Lists belong to the seeded demo user (no login). Ownership is enforced in every query, so this becomes real
-  once authentication exists.
 - Redis was not added: no read is hot enough to justify it yet (DECISIONS.md D18).
 
 ## Day 2 scope limits
@@ -27,12 +32,10 @@ Honest list of what is missing or partial. Updated as of Day 3 (2026-12-21).
   into new canonical products automatically; creating products is not exposed in the API yet.
 - The review queue is API-only; the UI shows match status and lets you filter by it, but has no approve/reject buttons.
 - A reviewer's REJECTED listing is matched again only if its title or identity attributes change in a later import.
-- Admin endpoints (`/api/v1/admin/**`) are unauthenticated. Reviews are attributed to the seeded demo user.
 - Only `INR` prices are accepted.
 - The product search "lowest price" still includes AGING/STALE offers; offers carry a freshness badge instead.
 
 ## Deferred to Phase 2
-- Authentication, roles and ownership checks. Day 1 uses a single seeded demo user.
 - Redis cache-aside (product detail / comparison summaries) once a measured hot read justifies it, with outage fallback.
 - Text search uses `LIKE '%term%'`, which cannot use an index. Fine for the seed size; needs `pg_trgm` or
   full-text search and measured query plans at scale.

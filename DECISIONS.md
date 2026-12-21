@@ -39,7 +39,7 @@ Format: context, decision, alternatives, consequences.
 - **Consequences:** Uncertain listings are stored, not dropped and not guessed. The seed includes one
   (`Novatek X2 Smartphone Black`, no storage size) to demonstrate this.
 
-## D6. Day 1 uses a seeded demo user instead of authentication (2026-12-21)
+## D6. Day 1 uses a seeded demo user instead of authentication (2026-12-21) (superseded by D20)
 - **Context:** The spec allows "users (or a demo-user approach)" for Day 1; catalog reads are public.
 - **Decision:** `users` table with one seeded demo user. No Spring Security yet.
 - **Alternatives:** JWT auth now (time taken from the core ingestion/matching work).
@@ -160,3 +160,18 @@ Format: context, decision, alternatives, consequences.
 - **Alternatives:** H2 (does not support this schema: JSONB, partial PostgreSQL behaviour); skip when Docker is missing
   (CI could go green without running them).
 - **Consequences:** `verify` fails without Docker, on purpose. Redis is not in the test setup because the app has no Redis (D18).
+
+## D20. Session cookie, not JWT; roles re-read on every request; replaces D6 (2026-12-21, Phase 2)
+- **Context:** The spec asks for login, roles and server-side ownership checks. There is one backend and one browser client on
+  the same origin. The owner chose session cookies over JWT.
+- **Decision:** Spring Security with an HttpOnly, SameSite=Lax session cookie and BCrypt. CSRF uses the cookie-to-header
+  pattern (`XSRF-TOKEN` / `X-XSRF-TOKEN`), also on login. The session id changes at login. `AccountRefreshFilter` reloads the
+  account per logged-in request, so a removed role or disabled account takes effect immediately. Services take the user id
+  only from `CurrentUser`. Another user's list is 404, not 403. Paths without a rule need a login.
+- **Roles:** `user_roles` with a check constraint (USER, REVIEWER, ADMIN) and a Java enum. No separate `roles` table as the spec
+  sketches: roles only mean something when code checks them, so rows added at runtime would do nothing.
+- **Demo accounts:** seeded without a password; `NEXORA_DEMO_PASSWORD` enables them, so the repository has no working login.
+- **Alternatives:** JWT (no server state, useful with several services or mobile clients; needs expiry, refresh and a
+  revocation list to match the immediate logout above, and safe token storage in the browser).
+- **Consequences:** One extra primary-key query per logged-in request. Sessions are in memory, so scaling out needs a
+  shared session store.

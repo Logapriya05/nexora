@@ -4,7 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.ResourceNotFoundException;
-import com.nexora.common.config.DemoUser;
+import com.nexora.identity.service.CurrentUser;
 import com.nexora.lists.domain.ShoppingList;
 import com.nexora.lists.domain.ShoppingListItem;
 import com.nexora.lists.service.ShoppingListService;
@@ -77,7 +77,7 @@ public class OptimizationService {
     private final StoreCouponRepository coupons;
     private final OptimizationRunRepository runs;
     private final FreshnessPolicy freshness;
-    private final DemoUser demoUser;
+    private final CurrentUser currentUser;
     private final OptimizationProperties properties;
     private final ObjectMapper json;
     private final MeterRegistry meters;
@@ -86,7 +86,7 @@ public class OptimizationService {
 
     public OptimizationService(ShoppingListService lists, ListingRepository listings, StoreCostRuleRepository costRules,
                                StoreCouponRepository coupons, OptimizationRunRepository runs, FreshnessPolicy freshness,
-                               DemoUser demoUser, OptimizationProperties properties, ObjectMapper json,
+                               CurrentUser currentUser, OptimizationProperties properties, ObjectMapper json,
                                MeterRegistry meters, Clock clock) {
         this.lists = lists;
         this.listings = listings;
@@ -94,7 +94,7 @@ public class OptimizationService {
         this.coupons = coupons;
         this.runs = runs;
         this.freshness = freshness;
-        this.demoUser = demoUser;
+        this.currentUser = currentUser;
         this.properties = properties;
         this.json = json;
         this.meters = meters;
@@ -179,7 +179,7 @@ public class OptimizationService {
 
     @Transactional(readOnly = true)
     public OptimizationRunDto getRun(long runId) {
-        OptimizationRun run = runs.findByIdAndUserId(runId, demoUser.requireId())
+        OptimizationRun run = runs.findByIdAndUserId(runId, currentUser.requireId())
                 .orElseThrow(() -> new ResourceNotFoundException("Optimization run", runId));
         try {
             return json.readValue(run.getResultJson(), OptimizationRunDto.class);

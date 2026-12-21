@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "Shopping lists", description = "Lists of canonical products for the current (demo) user")
+@Tag(name = "Shopping lists", description = "Lists of canonical products for the logged-in user")
 @RestController
 @RequestMapping("/api/v1/shopping-lists")
 public class ShoppingListController {

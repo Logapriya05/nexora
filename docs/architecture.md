@@ -1,4 +1,4 @@
-# Architecture (Day 3)
+# Architecture
 
 ## Components
 
@@ -19,7 +19,9 @@ Spring Boot modular monolith (:8080)
   optimization -> engine [pure: EffectiveCostCalculator, Coupon, ShoppingOptimizer] -> service (OptimizationService:
                loads offers + store rules, runs the engine, stores the run, metrics, logs) -> api (OptimizationController)
                domain (StoreCostRule, StoreCoupon, OptimizationRun, OptimizationResult)
-  common    -> PageResponse, Problem Details exception handler, RequestIdFilter, Clock, DemoUser
+  identity  -> domain (UserAccount, Role) -> service (AccountService, AccountPrincipal, CurrentUser, DemoAccountInitializer)
+               -> api (AuthController, SecurityConfig, AccountRefreshFilter)
+  common    -> PageResponse, Problem Details exception handler, RequestIdFilter, Clock
       |
       v
 PostgreSQL 16 (schema by Flyway)
@@ -36,6 +38,7 @@ sources ── stores ── listings ── price_observations ── ingestion
    └── source_products ─┘ (1:1, unique (source_id, external_product_id) = idempotency key)
                         listings ── match_decisions (append-only audit: score, rule version, reasons, reviewer)
 
+users ── user_roles (USER, REVIEWER, ADMIN)
 users ── shopping_lists ── shopping_list_items ── canonical_products
      └── optimization_runs (result_json: full explained response) ── optimization_results ── (stores, listings)
 stores ── store_cost_rules (delivery fee, free-delivery threshold, order fee, minimum order)
@@ -47,6 +50,17 @@ Key rules enforced by the database:
 - `UNIQUE (listing_id, observed_at)`: the same observation cannot be stored twice; also the index for history queries.
 - `CHECK (match_status <> 'MATCHED' OR canonical_product_id IS NOT NULL)`.
 - `CHECK` on money columns `>= 0`, quantities `> 0`, and enumerated status values.
+
+## Login and authorization
+```text
+POST /api/v1/auth/login -> CsrfFilter (cookie value = X-XSRF-TOKEN header) -> AuthController
+  AuthenticationManager -> AccountService.loadUserByUsername -> BCrypt check
+  new session id + new CSRF token -> AccountPrincipal saved in the HTTP session -> JSESSIONID (HttpOnly, SameSite=Lax)
+
+later requests: session -> AccountRefreshFilter (re-reads status and roles, one PK query) -> URL rules in SecurityConfig
+  -> controller -> service uses CurrentUser.requireId() -> findByIdAndUserId -> 404 for someone else's list or run
+```
+Unlisted paths need a login by default. 401 and 403 are Problem Details from `GlobalExceptionHandler`. See DECISIONS.md D20.
 
 ## Request flow: `GET /api/v1/products?category=electronics`
 1. `CatalogController` binds and validates params (`size` 1–50, `page` >= 0). Invalid input → 400 Problem Details.

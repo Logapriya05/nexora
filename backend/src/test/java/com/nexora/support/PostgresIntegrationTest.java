@@ -15,8 +15,10 @@ import org.springframework.context.annotation.Import;
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+@SpringBootTest(properties = "nexora.auth.demo-password=" + PostgresIntegrationTest.DEMO_PASSWORD)
 @AutoConfigureMockMvc
 @Import(PostgresContainerConfig.class)
 public @interface PostgresIntegrationTest {
+
+    String DEMO_PASSWORD = "it-demo-password";
 }
