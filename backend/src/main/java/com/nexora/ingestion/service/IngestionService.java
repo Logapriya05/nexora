@@ -225,7 +225,7 @@ public class IngestionService {
         return job;
     }
 
-    /** nexora.ingestion.duration (per job, by status) and nexora.ingestion.rows (by outcome). */
+    /** Per job, by status: nexora.ingestion.duration. Totals: nexora.ingestion.rows by outcome, and new price observations. */
     private void recordMetrics(IngestionJob job, JobCounters counters, long startedNanos) {
         Timer.builder("nexora.ingestion.duration").description("Wall time of one import job")
                 .tag("status", String.valueOf(job.getStatus()))
@@ -233,6 +233,7 @@ public class IngestionService {
         meters.counter("nexora.ingestion.rows", "outcome", "succeeded").increment(counters.succeeded());
         meters.counter("nexora.ingestion.rows", "outcome", "failed").increment(counters.failed());
         meters.counter("nexora.ingestion.rows", "outcome", "duplicate").increment(counters.duplicate());
+        meters.counter("nexora.ingestion.observations").increment(counters.observationsCreated());
     }
 
     /** A row's errors (none means it was committed or was an exact duplicate) and how often it was tried. */

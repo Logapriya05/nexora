@@ -75,7 +75,6 @@ export function ProductDetailPanel({
               <th>Store</th>
               <th>Availability</th>
               <th className="num">Price</th>
-              <th className="num">Shipping</th>
               <th>Observed</th>
               <th />
             </tr>
@@ -89,8 +88,12 @@ export function ProductDetailPanel({
                   <div className="muted">{l.title}</div>
                 </td>
                 <td>{l.availability.replace(/_/g, ' ').toLowerCase()}</td>
-                <td className="num">{formatMoney(l.price, l.currency)}</td>
-                <td className="num">{formatMoney(l.shippingCost, l.currency)}</td>
+                <td className="num">
+                  {formatMoney(l.price, l.currency)}
+                  <div className="muted">
+                    {l.shippingCost === 0 ? 'free shipping' : `${formatMoney(l.price + l.shippingCost, l.currency)} with shipping`}
+                  </div>
+                </td>
                 <td>
                   {new Date(l.lastObservedAt).toLocaleDateString('en-IN')}
                   <FreshnessBadge freshness={l.freshness} />

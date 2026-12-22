@@ -5,9 +5,10 @@ and explains the cheapest way to buy a shopping list. The engineering focus is
 backend correctness: safe ingestion, product identity that never merges different variants,
 decimal-safe money, and explainable results.
 
-> **Status: 3-day MVP and Phase 2 complete** (progress table in [DAILY_LOG.md](DAILY_LOG.md)). Catalog, CSV ingestion, conservative matching with a review queue,
+> **Status: complete against the build spec, checked point by point in [docs/spec-check.md](docs/spec-check.md).** Catalog, CSV and network ingestion, conservative matching with a review queue,
 > price history with freshness, shopping lists and an explainable optimizer (greedy baseline, single-store and bounded
-> exhaustive multi-store plans) work end to end. Login with roles, in-app price alerts and import retries are built. It has not been deployed, and it has no Redis cache.
+> exhaustive multi-store plans) work end to end. Login with roles, in-app price alerts, partner feeds, rate limits and import retries are built. It has not been deployed. Redis is
+> left out on purpose, because no read was slow enough to need it.
 > See [docs/known-limitations.md](docs/known-limitations.md).
 
 All brands, stores and prices in the seed data are **synthetic** and labelled as such.
@@ -162,7 +163,7 @@ frontend build on every pull request and on `main`.
 | GET | `/api/v1/price-alerts/deliveries`, `/deliveries/unread` | Notifications, newest first; unread count |
 | POST | `/api/v1/price-alerts/deliveries/read` | Mark as read up to a notification: `{"upToId":7}` |
 | GET | `/v3/api-docs`, `/swagger-ui.html` | OpenAPI 3 document and Swagger UI |
-| GET | `/actuator/metrics/{name}` | e.g. `nexora.optimization.duration`, `nexora.ingestion.duration`, `nexora.ingestion.rows`, `nexora.ingestion.retries`, `nexora.listings.stale`, `nexora.matching.review.backlog`, `http.server.requests` |
+| GET | `/actuator/metrics/{name}` | Counts and durations, listed in [docs/api-examples.md](docs/api-examples.md#metrics) |
 
 Login, searches, imports, alerts and optimization runs are limited per minute (429 with `Retry-After`); the limits are in
 `.env.example`.
@@ -195,6 +196,9 @@ fields such as `runId`, `listId`, `jobId`, `durationMs`, set `NEXORA_LOG_FORMAT=
 
 ## Screenshots
 
+![Partner uploading a feed](docs/screenshots/partner-feeds.png)
+![Creating a product from a listing without a match](docs/screenshots/new-product.png)
+![Users and roles](docs/screenshots/users.png)
 ![Shopping list comparison with explained multi-store plan](docs/screenshots/day3-optimization.png)
 
 ![Price alerts and notifications](docs/screenshots/phase2-alerts.png)
@@ -206,5 +210,6 @@ fields such as `runId`, `listId`, `jobId`, `durationMs`, set `NEXORA_LOG_FORMAT=
 
 - [DAILY_LOG.md](DAILY_LOG.md): what was done each day, with real command results
 - [DECISIONS.md](DECISIONS.md): architecture decisions and trade-offs
-- [docs/performance/README.md](docs/performance/README.md): index tuning with measured results
+- [docs/performance/README.md](docs/performance/README.md): index tuning and a load test, with measured results
+- [docs/spec-check.md](docs/spec-check.md): every requirement of the build spec and where to see it
 - [docs/known-limitations.md](docs/known-limitations.md)
