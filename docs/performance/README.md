@@ -1,6 +1,6 @@
 # Performance
 
-Index tuning first, then a [load test](#load-test).
+Index tuning first, then a [load test](#load-test) and the [home page](#home-page).
 
 Measured on 2026-12-21 in the cloud development container, not on a laptop or server. PostgreSQL 16 ran in Docker with the limits of
 `docker-compose.yml` (64 MB shared buffers, 256 MB memory). Compare the columns with each other; absolute times will differ
@@ -110,6 +110,30 @@ java docs/performance/LoadTest.java http://localhost:8080 50 15 <demo password>
 ```
 It creates one shopping list and many optimization runs, so use the throwaway database below.
 
+## Home page
+
+Measured on 2026-12-22 in the cloud container, before any fix. The start page was added after the measurements above and was
+never measured with 1,000,000 price observations. Same data and database limits as above, on a freshly built database,
+384 MB of heap. Two runs of [SpeedTest.java](SpeedTest.java), 30 requests per page after 5 warm-up requests, one at a time:
+
+| Page | Median, run 1 | Median, run 2 | p95, run 1 | p95, run 2 |
+|---|---|---|---|---|
+| **Home page** | **396 ms** | **607 ms** | **584 ms** | **864 ms** |
+| All products by price | 159 ms | 168 ms | 175 ms | 204 ms |
+| Listings by title | 81 ms | 86 ms | 93 ms | 102 ms |
+| The other nine | 6 to 19 ms | 7 to 16 ms | 10 to 23 ms | 10 to 31 ms |
+
+Ten visitors on the home page at once: median 1.8 and 1.9 s, p95 2.8 and 2.1 s.
+
+The home page differs a lot between runs, so only a clear improvement counts. Its three queries
+([home-queries.sql](home-queries.sql)), second of two runs:
+
+| Query | Time | Why |
+|---|---|---|
+| Biggest price drops | 695 ms | reads the last 30 days of about 15,000 offers; their 149,390 prices each lie in a different place of the table |
+| Totals | 144 ms | counts every price observation |
+| Categories | 8 ms | |
+
 ## Repeat it
 
 ```bash
@@ -118,5 +142,8 @@ docker run -d --rm --name nexora-perf -m 256m -e POSTGRES_DB=nexora -e POSTGRES_
   -p 5434:5432 postgres:16-alpine postgres -c shared_buffers=64MB -c max_connections=30
 docker exec -i nexora-perf psql -U nexora -d nexora < docs/performance/dataset.sql    # about 30 s
 docker exec -i nexora-perf psql -U nexora -d nexora < docs/performance/queries.sql
+docker exec -i nexora-perf psql -U nexora -d nexora < docs/performance/home-queries.sql
+# backend with NEXORA_DB_URL=jdbc:postgresql://localhost:5434/nexora and the rate limits off; about 40 s
+java docs/performance/SpeedTest.java http://localhost:8080
 ```
 For the "before" plans, drop the four V8 indexes first.
