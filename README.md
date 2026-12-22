@@ -85,6 +85,10 @@ wherever the site is served over HTTPS.
 Import the sample CSV: log in as `admin@nexora.local`, open **Import CSV**, keep the synthetic CSV demo source and choose
 `samples/demo-prices.csv`. The curl version is in [docs/api-examples.md](docs/api-examples.md#authentication).
 
+The **Sources** tab has a second source, a synthetic seller API that this application serves itself. **Fetch now** reads it over HTTP
+in the background; every third request is answered with 429, so the retry can be seen in the metric `nexora.ingestion.retries`.
+Fetched offers add a fourth store, so the example totals below change. Set `NEXORA_FETCH_INTERVAL=PT1H` to fetch every hour.
+
 Stop: `Ctrl+C` in the backend and frontend terminals, then `docker compose stop db`.
 `docker compose down -v` also deletes the database volume (all data).
 
@@ -122,8 +126,9 @@ frontend build on every pull request and on `main`.
 | GET | `/api/v1/listings/{id}/price-history?from=&to=` | Observations (default last 90 days, max 366 days / 1,000 points), lowest, highest, change, drops |
 | GET | `/api/v1/sources`, `/api/v1/stores` | Reference data for filters and imports |
 | POST | `/api/v1/admin/sources` | Register a source (`name`, `sourceType`, `termsReference`) |
-| POST | `/api/v1/admin/ingestion-jobs` | Import a CSV (multipart `sourceId`, `file`); returns the finished job |
-| POST | `/api/v1/admin/ingestion-jobs/{id}/retry` | Run a failed job's stored file again as a new job; 409 if a retry cannot help |
+| POST | `/api/v1/admin/ingestion-jobs` | Import a CSV (multipart `sourceId`, `file`); returns the finished job, or with `async=true` a queued one (202) |
+| POST | `/api/v1/admin/ingestion-jobs` | JSON `{"sourceId":4}`: queue reading a source over the network (202) |
+| POST | `/api/v1/admin/ingestion-jobs/{id}/retry` | Run a failed job again as a new job (stored file, or a new fetch); 409 if a retry cannot help |
 | PATCH | `/api/v1/admin/sources/{id}` | Pause or resume imports: `{"status":"PAUSED"}` or `{"status":"ACTIVE"}` |
 | GET | `/api/v1/admin/sources/health` | Per source: fresh, aging and stale listings, newest price, last import |
 | GET | `/api/v1/admin/ingestion-jobs`, `/{id}`, `/{id}/errors` | Job history, status and row errors |
@@ -143,7 +148,7 @@ frontend build on every pull request and on `main`.
 | GET | `/api/v1/price-alerts/deliveries`, `/deliveries/unread` | Notifications, newest first; unread count |
 | POST | `/api/v1/price-alerts/deliveries/read` | Mark as read up to a notification: `{"upToId":7}` |
 | GET | `/v3/api-docs`, `/swagger-ui.html` | OpenAPI 3 document and Swagger UI |
-| GET | `/actuator/metrics/{name}` | e.g. `nexora.optimization.duration`, `nexora.ingestion.duration`, `nexora.ingestion.rows`, `nexora.listings.stale`, `nexora.matching.review.backlog`, `http.server.requests` |
+| GET | `/actuator/metrics/{name}` | e.g. `nexora.optimization.duration`, `nexora.ingestion.duration`, `nexora.ingestion.rows`, `nexora.ingestion.retries`, `nexora.listings.stale`, `nexora.matching.review.backlog`, `http.server.requests` |
 
 CSV columns and rules: [docs/csv-format.md](docs/csv-format.md). `/admin/match-reviews` needs REVIEWER or ADMIN; every other `/admin` path and `/actuator/metrics` need ADMIN.
 

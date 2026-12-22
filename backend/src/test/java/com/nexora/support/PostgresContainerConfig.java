@@ -1,10 +1,12 @@
 package com.nexora.support;
 
 import jakarta.servlet.http.Cookie;
+import java.io.IOException;
 import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcBuilderCustomizer;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.testcontainers.containers.PostgreSQLContainer;
 
@@ -19,6 +21,17 @@ public class PostgresContainerConfig {
     @ServiceConnection
     PostgreSQLContainer<?> postgres() {
         return new PostgreSQLContainer<>(IMAGE);
+    }
+
+    /** The mock seller's address for the import worker; these tests run no web server of their own. */
+    @Bean(destroyMethod = "stop")
+    FakeSellerServer fakeSellerServer() throws IOException {
+        return new FakeSellerServer();
+    }
+
+    @Bean
+    DynamicPropertyRegistrar fakeSellerUrl(FakeSellerServer server) {
+        return registry -> registry.add("nexora.mock-seller.base-url", server::url);
     }
 
     /**

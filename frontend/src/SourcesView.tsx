@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchSourceHealth, formatDateTime, setSourceStatus, type SourceHealth } from './api'
+import { fetchFromSource, fetchSourceHealth, formatDateTime, isUnfinished, setSourceStatus, type SourceHealth } from './api'
 import { FreshnessBadge } from './FreshnessBadge'
 
 /** How current each source's prices are, and a switch to pause imports from it. */
@@ -19,11 +19,19 @@ export function SourcesView() {
     return () => controller.abort()
   }, [version])
 
-  async function toggle(source: SourceHealth) {
+  // A fetch runs in the background, so ask again while one is unfinished.
+  const waiting = sources?.some((s) => s.lastJobStatus !== null && isUnfinished({ status: s.lastJobStatus })) ?? false
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setInterval(() => setVersion((v) => v + 1), 1500)
+    return () => clearInterval(timer)
+  }, [waiting])
+
+  async function run(source: SourceHealth, action: () => Promise<unknown>) {
     setBusyId(source.id)
     setError(null)
     try {
-      await setSourceStatus(source.id, source.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE')
+      await action()
       setVersion((v) => v + 1)
     } catch (e) {
       setError((e as Error).message)
@@ -34,7 +42,8 @@ export function SourcesView() {
 
   return (
     <main className="results">
-      <p className="muted">Fresh: seen in the last 24 hours. Aging: up to 7 days. Stale: older, so the price may have changed.</p>
+      <p className="muted">Fresh: seen in the last 24 hours. Aging: up to 7 days. Stale: older, so the price may have changed.
+        Fetch now reads a source over the network; the result is also listed under Import CSV.</p>
       {error && (
         <p className="status error" role="alert">
           {error}
@@ -94,15 +103,27 @@ export function SourcesView() {
                   {s.status === 'DISABLED' ? (
                     'disabled'
                   ) : (
+                    <div className="actions">
+                    {s.fetchable && s.status === 'ACTIVE' && (
+                      <button
+                        type="button"
+                        disabled={busyId !== null || (s.lastJobStatus !== null && isUnfinished({ status: s.lastJobStatus }))}
+                        aria-label={`Fetch now from ${s.name}`}
+                        onClick={() => run(s, () => fetchFromSource(s.id))}
+                      >
+                        Fetch now
+                      </button>
+                    )}
                     <button
                       type="button"
                       className={s.status === 'ACTIVE' ? 'secondary' : undefined}
                       disabled={busyId !== null}
                       aria-label={`${s.status === 'ACTIVE' ? 'Pause' : 'Resume'} ${s.name}`}
-                      onClick={() => toggle(s)}
+                      onClick={() => run(s, () => setSourceStatus(s.id, s.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE'))}
                     >
                       {s.status === 'ACTIVE' ? 'Pause' : 'Resume'}
                     </button>
+                    </div>
                   )}
                 </td>
               </tr>

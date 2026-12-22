@@ -32,13 +32,13 @@ Honest list of what is missing or partial. Updated at the end of Phase 2 (2026-1
 - Redis was not added: no read is hot enough to justify it yet (DECISIONS.md D18).
 
 ## Day 2 scope limits
-- Imports run synchronously inside the HTTP request (max 5,000 rows / 5 MB). No background worker, and a running job cannot be
-  paused; pausing a source only stops new imports and retries. About 80 new rows per second against 20,000 products in the cloud
-  container ([measurements](performance/README.md)), so a full file takes about a minute. Each row is its own transaction.
+- Imports are limited to 5,000 rows / 5 MB. The background worker runs one job at a time, so a large file delays the jobs behind it.
+  A running job cannot be paused; pausing a source stops new imports and keeps its queued jobs waiting. About 80 new rows per
+  second against 20,000 products in the cloud container ([measurements](performance/README.md)). Each row is its own transaction.
 - Interrupted jobs are detected at startup, which assumes a single application instance.
-- Only database races and lock failures are retried automatically. There is no network source yet that could time out.
 - The stored file of a job that is never retried stays in the database (up to 5 MB each); there is no clean-up.
-- Only CSV has an adapter. Partner feeds and public APIs would implement `SourceRecordAdapter` (Phase 2).
+- The only network source is a synthetic seller API served by this application itself. A real one needs its own `SourceFetcher`
+  and terms that allow the use.
 - Matching is rule-based (`rules-v1`) with a small hard-coded brand alias list. Unmatched listings are never turned
   into new canonical products automatically; creating products is not exposed in the API yet.
 - A review decision cannot be undone from the app: an approved or rejected listing leaves the queue for good.

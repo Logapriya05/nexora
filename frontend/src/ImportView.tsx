@@ -4,6 +4,7 @@ import {
   fetchJobs,
   fetchSources,
   formatDateTime,
+  isUnfinished,
   retryJob,
   uploadCsv,
   type IngestionError,
@@ -22,7 +23,8 @@ export function ImportView() {
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [jobs, setJobs] = useState<IngestionJob[]>([])
   const [jobsVersion, setJobsVersion] = useState(0)
-  const [selected, setSelected] = useState<IngestionJob | null>(null)
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const selected = jobs.find((j) => j.id === selectedId) ?? null
 
   useEffect(() => {
     const controller = new AbortController()
@@ -42,9 +44,23 @@ export function ImportView() {
     const controller = new AbortController()
     fetchJobs(controller.signal)
       .then((page) => setJobs(page.content))
-      .catch(() => setJobs([]))
+      .catch(() => {}) // keep the last known state; the next change or poll tries again
     return () => controller.abort()
   }, [jobsVersion])
+
+  // Imports run in the background, so ask again while one is unfinished.
+  const waiting = jobs.some(isUnfinished)
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setInterval(() => setJobsVersion((v) => v + 1), 1500)
+    return () => clearInterval(timer)
+  }, [waiting])
+
+  function show(job: IngestionJob) {
+    setJobs((current) => [job, ...current.filter((j) => j.id !== job.id)])
+    setSelectedId(job.id)
+    setJobsVersion((v) => v + 1)
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -52,9 +68,7 @@ export function ImportView() {
     setUploading(true)
     setUploadError(null)
     try {
-      const job = await uploadCsv(Number(sourceId), file)
-      setSelected(job)
-      setJobsVersion((v) => v + 1)
+      show(await uploadCsv(Number(sourceId), file))
     } catch (err) {
       setUploadError((err as Error).message)
     } finally {
@@ -76,7 +90,7 @@ export function ImportView() {
           </select>
           <input aria-label="CSV file" type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           <button type="submit" disabled={!file || !sourceId || uploading}>
-            {uploading ? 'Importing…' : 'Import'}
+            {uploading ? 'Uploading…' : 'Import'}
           </button>
         </form>
         <p className="muted">
@@ -105,7 +119,7 @@ export function ImportView() {
             </thead>
             <tbody>
               {jobs.map((j) => (
-                <tr key={j.id} className={j.id === selected?.id ? 'selected' : undefined} onClick={() => setSelected(j)}>
+                <tr key={j.id} className={j.id === selected?.id ? 'selected' : undefined} onClick={() => setSelectedId(j.id)}>
                   <td>
                     #{j.id} <span className="muted">{j.fileName ?? ''}</span>
                   </td>
@@ -126,12 +140,9 @@ export function ImportView() {
           <p className="status">Import a file or select a job to see its result.</p>
         ) : (
           <JobDetail
-            key={selected.id}
+            key={`${selected.id}-${selected.status}`}
             job={selected}
-            onRetried={(job) => {
-              setSelected(job)
-              setJobsVersion((v) => v + 1)
-            }}
+            onRetried={show}
           />
         )}
       </aside>
@@ -172,13 +183,18 @@ function JobDetail({ job, onRetried }: { job: IngestionJob; onRetried: (job: Ing
         {job.fileName} · {job.status.replace(/_/g, ' ').toLowerCase()}
         {job.retryOfJobId !== null && ` · attempt ${job.attempt}, retry of #${job.retryOfJobId}`}
       </p>
+      {isUnfinished(job) && (
+        <p className="status" role="status">
+          {job.status === 'PENDING' ? 'Waiting for the import worker…' : 'Importing…'}
+        </p>
+      )}
       {job.failureReason && <p className="status error">{job.failureReason}</p>}
       {job.retryable && (
         <p>
           <button type="button" disabled={retrying} onClick={retry}>
             {retrying ? 'Retrying…' : 'Retry this import'}
           </button>{' '}
-          <span className="muted">Runs the stored file again. Rows already saved are not duplicated.</span>
+          <span className="muted">{job.kind === 'FETCH' ? 'Reads the source again.' : 'Runs the stored file again.'} Prices already saved are not duplicated.</span>
         </p>
       )}
       {retryError && (

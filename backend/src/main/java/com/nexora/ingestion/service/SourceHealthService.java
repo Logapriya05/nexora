@@ -18,13 +18,14 @@ public class SourceHealthService {
 
     /** freshness is that of the newest price; null when the source has no listings. */
     public record SourceHealthDto(Long id, String name, String sourceType, String status, boolean synthetic,
+                                  boolean fetchable,
                                   long listings, long fresh, long aging, long stale,
                                   Instant lastObservedAt, Freshness freshness,
                                   Long lastJobId, String lastJobStatus, Instant lastJobStartedAt) {
     }
 
     private static final String SQL = """
-            select s.id, s.name, s.source_type, s.status,
+            select s.id, s.name, s.source_type, s.status, s.fetcher is not null as fetchable,
                    coalesce(l.total, 0) as total, coalesce(l.fresh, 0) as fresh, coalesce(l.stale, 0) as stale,
                    l.last_observed_at, j.id as job_id, j.status as job_status, j.started_at as job_started_at
             from sources s
@@ -68,7 +69,7 @@ public class SourceHealthService {
         Instant lastObserved = instant(rs, "last_observed_at");
         String type = rs.getString("source_type");
         return new SourceHealthDto(rs.getLong("id"), rs.getString("name"), type, rs.getString("status"),
-                "MOCK".equals(type), total, fresh, total - fresh - stale, stale,
+                "MOCK".equals(type), rs.getBoolean("fetchable"), total, fresh, total - fresh - stale, stale,
                 lastObserved, lastObserved == null ? null : freshness.classify(lastObserved),
                 rs.getObject("job_id", Long.class), rs.getString("job_status"), instant(rs, "job_started_at"));
     }

@@ -31,6 +31,10 @@ public class Source {
     @Column(name = "terms_reference")
     private String termsReference;
 
+    /** Key of the SourceFetcher that reads this source; null if it only receives files. */
+    @Column
+    private String fetcher;
+
     protected Source() {
     }
 
@@ -58,6 +62,7 @@ public class Source {
     public SourceType getSourceType() { return sourceType; }
     public String getStatus() { return status; }
     public String getTermsReference() { return termsReference; }
+    public String getFetcher() { return fetcher; }
 
     public boolean isSynthetic() {
         return sourceType == SourceType.MOCK;

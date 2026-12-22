@@ -26,13 +26,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Sources (where data comes from) and stores (sellers). Small reference data, so no paging. */
+/** Sources (where data comes from; fetchable ones are read over the network) and stores (sellers). Small reference data, so no paging. */
 @RestController
 @RequestMapping("/api/v1")
 public class SourceController {
 
     public record SourceDto(Long id, String name, String sourceType, String status, boolean synthetic,
-                            String termsReference) {
+                            String termsReference, boolean fetchable) {
     }
 
     public record StoreDto(Long id, String name, String region, Long sourceId, String sourceName,
@@ -113,6 +113,6 @@ public class SourceController {
 
     private static SourceDto toDto(Source s) {
         return new SourceDto(s.getId(), s.getName(), s.getSourceType().name(), s.getStatus(), s.isSynthetic(),
-                s.getTermsReference());
+                s.getTermsReference(), s.getFetcher() != null);
     }
 }

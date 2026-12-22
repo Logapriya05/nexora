@@ -243,6 +243,15 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | Playwright against the running jar and Vite | filter, sort, follow, unfollow: as expected, no console errors |
 | New queries on 100,000 listings (median of 20) | filters 15 to 17 ms, price sort 154 ms, product price history 10 ms |
 
+### Gap 2: second source, network retries, background jobs
+- Mock seller API and its fetcher, job queue and worker, optional schedule, queued uploads in the UI, retry metric (V10, V104, D27).
+
+| Command | Result |
+|---|---|
+| `mvn verify` (backend) | 471 tests (385 unit/web, 86 PostgreSQL). 7 failed because of mistakes in the new test code; fixed and those two classes passed on a second and third run |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| Playwright against the running jar and Vite | Fetch now: 9 listings (a repeat of the run shows 1 in the retry metric, from the 429); queued CSV import: 11 rows saved, 4 rejected; no console errors |
+
 ### Next task
-Second data source (mock seller API) with network retries and background jobs, then partner feeds, admin screens, rate limits,
-metrics and a concurrent load test. Not decided yet: deployment and Redis, both only with the owner's approval.
+Partner feeds, admin screens, rate limits, metrics and a concurrent load test. Not decided yet: deployment and Redis, both only with
+the owner's approval.

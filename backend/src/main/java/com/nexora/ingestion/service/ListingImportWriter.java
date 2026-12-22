@@ -51,8 +51,9 @@ class ListingImportWriter {
         this.alerts = alerts;
     }
 
+    /** @param origin how the record arrived ("csv", a fetcher key), kept as provenance */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public Outcome write(long jobId, long sourceId, NormalizedListing record) {
+    public Outcome write(long jobId, long sourceId, String origin, NormalizedListing record) {
         Source source = sources.getReferenceById(sourceId);
         ListingSnapshot snapshot = record.snapshot();
         SourceProduct sourceProduct = sourceProducts
@@ -96,7 +97,7 @@ class ListingImportWriter {
         observations.save(new PriceObservation(listing, snapshot.price(), snapshot.currency(),
                 snapshot.observedAt(), jobId));
         sourceProduct.recordSeen(snapshot.observedAt(), record.sourceUpdatedAt(), jobId,
-                "csv:job/" + jobId + "/line/" + record.rowNumber());
+                origin + ":job/" + jobId + "/line/" + record.rowNumber());
         if (rematch) {
             matching.matchAutomatically(listing);
         }

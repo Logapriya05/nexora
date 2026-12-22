@@ -120,6 +120,8 @@ export interface Source {
 export interface IngestionJob {
   id: number
   sourceId: number
+  /** FETCH jobs read the source over the network; FILE jobs an uploaded file. */
+  kind: 'FILE' | 'FETCH'
   status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'PARTIALLY_FAILED' | 'FAILED'
   fileName: string | null
   startedAt: string
@@ -138,6 +140,7 @@ export interface IngestionJob {
 
 /** freshness is that of the newest price; null when the source has no listings. */
 export interface SourceHealth extends Source {
+  fetchable: boolean
   listings: number
   fresh: number
   aging: number
@@ -359,15 +362,26 @@ export function fetchJobErrors(jobId: number, signal?: AbortSignal) {
   return getJson<Page<IngestionError>>(`/api/v1/admin/ingestion-jobs/${jobId}/errors?size=200`, signal)
 }
 
+export function isUnfinished(job: { status: IngestionJob['status'] }) {
+  return job.status === 'PENDING' || job.status === 'RUNNING'
+}
+
+/** Queues reading a source over the network. */
+export function fetchFromSource(sourceId: number) {
+  return sendJson<IngestionJob>('POST', '/api/v1/admin/ingestion-jobs', { sourceId })
+}
+
+/** Queues the import; the returned job is still PENDING. */
 export function uploadCsv(sourceId: number, file: File) {
   const body = new FormData()
   body.set('sourceId', String(sourceId))
   body.set('file', file)
+  body.set('async', 'true')
   return getJson<IngestionJob>('/api/v1/admin/ingestion-jobs', undefined, { method: 'POST', body })
 }
 
 export function retryJob(jobId: number) {
-  return sendJson<IngestionJob>('POST', `/api/v1/admin/ingestion-jobs/${jobId}/retry`)
+  return sendJson<IngestionJob>('POST', `/api/v1/admin/ingestion-jobs/${jobId}/retry?async=true`)
 }
 
 export function fetchSourceHealth(signal?: AbortSignal) {

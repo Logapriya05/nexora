@@ -44,7 +44,7 @@ React + TS (development: Vite on :5173 proxies /api; container: served by Spring
       v
 Spring Boot modular monolith (:8080)
   catalog   -> api (CatalogController, DTOs) -> service (CatalogService) -> domain (entities, repositories)
-  ingestion -> adapter (SourceRecordAdapter, CsvSourceAdapter) -> service (IngestionService,
+  ingestion -> adapter (SourceRecordAdapter, CsvSourceAdapter; SourceFetcher, MockSellerFetcher) -> IngestionWorker (queue) -> service (IngestionService,
                ListingRecordNormalizer, ObservationPolicy, ListingImportWriter, IngestionJobRecorder) -> domain (jobs, errors)
   matching  -> service (ProductNormalizer, ProductMatcher [pure], MatchingService) -> domain (MatchDecision)
                api (MatchReviewController: review queue + decisions)
@@ -61,6 +61,7 @@ Spring Boot modular monolith (:8080)
   alerts    -> domain (PriceAlert, AlertCondition) -> service (AlertEvaluator: called by ingestion and matching; AlertService)
                -> api (AlertController)
   follows   -> service (FollowService) -> api (FollowController)
+  mockseller -> MockSellerController (synthetic seller API, read by the worker over HTTP)
   common    -> PageResponse, Problem Details exception handler, RequestIdFilter, Clock
       |
       v

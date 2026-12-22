@@ -74,6 +74,11 @@ nexora:
     max-rows: ${NEXORA_INGESTION_MAX_ROWS:5000}
     allowed-currencies: INR
     max-clock-skew: 5m
+    # How often fetchable sources are read without anyone asking, e.g. PT1H. 0 = only on request.
+    fetch-interval: ${NEXORA_FETCH_INTERVAL:0}
+  mock-seller:
+    # Synthetic seller API served by this application itself; the import reads it over HTTP like any other.
+    base-url: ${NEXORA_MOCK_SELLER_URL:http://localhost:${server.port}/mock-seller/v1}
   matching:
     auto-threshold: 0.85
     review-threshold: 0.50

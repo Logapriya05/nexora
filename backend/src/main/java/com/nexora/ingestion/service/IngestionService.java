@@ -3,14 +3,18 @@ package com.nexora.ingestion.service;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.ResourceNotFoundException;
 import com.nexora.ingestion.adapter.CsvSourceAdapter;
+import com.nexora.ingestion.adapter.SourceFetcher;
 import com.nexora.ingestion.adapter.SourceFormatException;
 import com.nexora.ingestion.adapter.SourceRecord;
 import com.nexora.ingestion.adapter.SourceRecordAdapter;
+import com.nexora.ingestion.adapter.SourceUnavailableException;
 import com.nexora.ingestion.domain.IngestionError;
 import com.nexora.ingestion.domain.IngestionErrorRepository;
 import com.nexora.ingestion.domain.IngestionJob;
 import com.nexora.ingestion.domain.IngestionJobRepository;
+import com.nexora.ingestion.domain.IngestionStatus;
 import com.nexora.ingestion.domain.JobCounters;
+import com.nexora.ingestion.domain.JobKind;
 import com.nexora.source.domain.Source;
 import com.nexora.source.domain.SourceRepository;
 import java.io.ByteArrayInputStream;
@@ -21,6 +25,9 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.util.concurrent.ThreadLocalRandom;
@@ -35,7 +42,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Runs an import synchronously: create job, read through the adapter, validate and normalize
+ * Runs an import, in the request or from the queue: create job, read through the adapter or fetcher, validate and normalize
  * each record, write each valid record in its own transaction, then record counts and errors.
  *
  * <p>Deliberately NOT one big transaction: one bad row must not roll back thousands of good ones
@@ -54,12 +61,16 @@ public class IngestionService {
     private final ListingImportWriter writer;
     private final SourceRecordAdapter csvAdapter;
     private final ListingRecordNormalizer normalizer;
-    private final RowRetry rowRetry;
+    private final TransientRetry rowRetry;
+    private final TransientRetry fetchRetry;
+    private final Map<String, SourceFetcher> fetchers;
+    private final int maxRows;
     private final MeterRegistry meters;
 
     public IngestionService(SourceRepository sources, IngestionJobRepository jobs, IngestionErrorRepository errors,
                             IngestionJobRecorder recorder, ListingImportWriter writer,
-                            IngestionProperties properties, Clock clock, MeterRegistry meters) {
+                            IngestionProperties properties, List<SourceFetcher> fetchers, Clock clock,
+                            MeterRegistry meters) {
         this.meters = meters;
         this.sources = sources;
         this.jobs = jobs;
@@ -67,53 +78,135 @@ public class IngestionService {
         this.recorder = recorder;
         this.writer = writer;
         this.csvAdapter = new CsvSourceAdapter(properties.maxRows());
-        this.rowRetry = new RowRetry(properties.rowMaxAttempts(), properties.rowRetryDelay().toMillis(),
-                () -> ThreadLocalRandom.current().nextDouble(), Thread::sleep);
+        this.maxRows = properties.maxRows();
+        this.fetchers = fetchers.stream().collect(Collectors.toMap(SourceFetcher::key, Function.identity()));
+        this.rowRetry = new TransientRetry(TransientRetry::isTransientDatabaseFailure, properties.rowMaxAttempts(),
+                properties.rowRetryDelay().toMillis(), Long.MAX_VALUE, () -> ThreadLocalRandom.current().nextDouble(),
+                Thread::sleep, meters.counter("nexora.ingestion.retries", "of", "row")::increment);
+        this.fetchRetry = new TransientRetry(SourceUnavailableException.class::isInstance, properties.fetchMaxAttempts(),
+                properties.fetchRetryDelay().toMillis(), properties.fetchMaxDelay().toMillis(),
+                () -> ThreadLocalRandom.current().nextDouble(), Thread::sleep,
+                meters.counter("nexora.ingestion.retries", "of", "fetch")::increment);
         this.normalizer = new ListingRecordNormalizer(properties.allowedCurrencies(), properties.maxClockSkew(), clock);
     }
 
-    public IngestionJob importCsv(long sourceId, String fileName, byte[] content) {
+    /** @param queued true: returns the PENDING job at once and the worker imports the file */
+    public IngestionJob importCsv(long sourceId, String fileName, byte[] content, boolean queued) {
         requireActive(sourceId);
-        return run(recorder.start(sourceId, fileName, sha256(content), content), sourceId, content);
+        IngestionJob job = recorder.start(sourceId, fileName, sha256(content), content, queued);
+        return queued ? job : runFile(job.getId(), sourceId, content);
+    }
+
+    /** Queues reading a source over the network. */
+    public IngestionJob queueFetch(long sourceId) {
+        Source source = requireActive(sourceId);
+        if (source.getFetcher() == null) {
+            throw new ConflictException("Source " + sourceId + " has no API to fetch from; import a file instead");
+        }
+        return recorder.queueFetch(sourceId, source.getFetcher());
     }
 
     /**
-     * Runs a failed job's stored file again as a new job. The whole file is replayed: rows that were already saved
-     * count as duplicates, so only the missing ones are written.
+     * Runs a failed job again as a new job: a stored file is replayed, a source is fetched again (always queued).
+     * Rows that were already saved count as duplicates, so only the missing ones are written.
      */
-    public IngestionJob retry(long jobId) {
+    public IngestionJob retry(long jobId, boolean queued) {
         long sourceId = getJob(jobId).getSourceId();
         requireActive(sourceId);
-        IngestionJobRecorder.Retry retry = recorder.startRetry(jobId);
-        return run(retry.jobId(), sourceId, retry.content());
+        IngestionJob next = recorder.startRetry(jobId, queued);
+        return next.getStatus() == IngestionStatus.PENDING ? next
+                : runFile(next.getId(), sourceId, recorder.payload(next.getId()));
     }
 
-    private void requireActive(long sourceId) {
+    /** Called by the worker for a job it has claimed. */
+    void runClaimed(long jobId) {
+        IngestionJob job = getJob(jobId);
+        if (job.getKind() == JobKind.FETCH) {
+            runFetch(jobId, sources.findById(job.getSourceId()).orElseThrow());
+        } else {
+            runFile(jobId, job.getSourceId(), recorder.payload(jobId));
+        }
+    }
+
+    private Source requireActive(long sourceId) {
         Source source = sources.findById(sourceId).orElseThrow(() -> new ResourceNotFoundException("Source", sourceId));
         if (!source.isActive()) {
             throw new ConflictException("Source " + sourceId + " is " + source.getStatus() + "; imports are disabled");
         }
+        return source;
     }
 
-    private IngestionJob run(long jobId, long sourceId, byte[] content) {
+    private IngestionJob runFile(long jobId, long sourceId, byte[] content) {
         long started = System.nanoTime();
-        List<SourceRecord> records;
         try {
-            records = csvAdapter.read(new ByteArrayInputStream(content));
+            return save(jobId, sourceId, csvAdapter.format(), csvAdapter.read(new ByteArrayInputStream(content)), started);
         } catch (SourceFormatException | IOException e) {
-            log.atWarn().addKeyValue("jobId", jobId).addKeyValue("sourceId", sourceId)
-                    .log("Ingestion job failed: {}", e.getMessage());
-            IngestionJob failed = recorder.fail(jobId, e.getMessage());
-            recordMetrics(failed, new JobCounters(), started);
-            return failed;
+            return failed(jobId, sourceId, "INVALID_FILE", e.getMessage(), false, 1, started);
         }
+    }
 
+    /** Reads every page before saving anything, so a source that fails halfway leaves no half-updated prices. */
+    private IngestionJob runFetch(long jobId, Source source) {
+        long started = System.nanoTime();
+        SourceFetcher fetcher = fetchers.get(source.getFetcher());
+        if (fetcher == null) {
+            return failed(jobId, source.getId(), "INVALID_SOURCE", "Unknown fetcher " + source.getFetcher(), false, 1, started);
+        }
+        List<SourceRecord> records = new ArrayList<>();
+        try {
+            SourceFetcher.Page page;
+            int number = 0;
+            do {
+                page = fetchPage(fetcher, number++);
+                for (SourceRecord r : page.records()) {
+                    records.add(new SourceRecord(records.size() + 1, r.recordKey(), r.fields(), r.parseError()));
+                }
+                if (records.size() > maxRows) {
+                    throw new SourceFormatException("The source has more than " + maxRows + " records");
+                }
+                if (page.records().isEmpty() && !page.last()) {
+                    throw new SourceFormatException("The source sent an empty page that is not the last one");
+                }
+            } while (!page.last());
+        } catch (SourceFormatException e) {
+            return failed(jobId, source.getId(), "INVALID_RESPONSE", e.getMessage(), false, 1, started);
+        } catch (TransientRetry.ExhaustedException e) {
+            return failed(jobId, source.getId(), "SOURCE_UNAVAILABLE", "Gave up after " + e.attempts() + " attempts: "
+                    + e.getCause().getMessage(), true, e.attempts(), started);
+        }
+        return save(jobId, source.getId(), fetcher.key(), records, started);
+    }
+
+    private SourceFetcher.Page fetchPage(SourceFetcher fetcher, int page) throws SourceFormatException {
+        // The retry only takes suppliers, so a permanent failure is carried out as a value.
+        Object result = fetchRetry.call(() -> {
+            try {
+                return fetcher.fetch(page);
+            } catch (SourceFormatException e) {
+                return e;
+            }
+        });
+        if (result instanceof SourceFormatException e) {
+            throw e;
+        }
+        return (SourceFetcher.Page) result;
+    }
+
+    private IngestionJob failed(long jobId, long sourceId, String code, String reason, boolean retryable, int attempts,
+                                long startedNanos) {
+        log.atWarn().addKeyValue("jobId", jobId).addKeyValue("sourceId", sourceId).log("Ingestion job failed: {}", reason);
+        IngestionJob job = recorder.fail(jobId, code, reason, retryable, attempts);
+        recordMetrics(job, new JobCounters(), startedNanos);
+        return job;
+    }
+
+    private IngestionJob save(long jobId, long sourceId, String origin, List<SourceRecord> records, long started) {
         JobCounters counters = new JobCounters();
         List<IngestionError> rowErrors = new ArrayList<>();
         for (SourceRecord record : records) {
             RowResult result = switch (normalizer.normalize(record)) {
                 case ListingRecordNormalizer.Rejected rejected -> new RowResult(rejected.errors(), 1);
-                case ListingRecordNormalizer.Accepted accepted -> write(jobId, sourceId, accepted.listing(), counters);
+                case ListingRecordNormalizer.Accepted accepted -> write(jobId, sourceId, origin, accepted.listing(), counters);
             };
             if (!result.errors().isEmpty()) {
                 counters.failure();
@@ -146,14 +239,14 @@ public class IngestionService {
     private record RowResult(List<RowError> errors, int attempts) {
     }
 
-    private RowResult write(long jobId, long sourceId, NormalizedListing listing, JobCounters counters) {
+    private RowResult write(long jobId, long sourceId, String origin, NormalizedListing listing, JobCounters counters) {
         try {
-            ListingImportWriter.Outcome outcome = rowRetry.call(() -> writer.write(jobId, sourceId, listing));
+            ListingImportWriter.Outcome outcome = rowRetry.call(() -> writer.write(jobId, sourceId, origin, listing));
             counters.success(outcome.listingCreated(), outcome.observationCreated());
             return new RowResult(List.of(), 1);
         } catch (RowRejectedException e) {
             return new RowResult(List.of(e.error()), 1);
-        } catch (RowRetry.ExhaustedException e) {
+        } catch (TransientRetry.ExhaustedException e) {
             log.warn("Job {} line {}: still failing after {} attempts", jobId, listing.rowNumber(), e.attempts(), e.getCause());
             return new RowResult(List.of(new RowError("DB_TEMPORARY",
                     "the database was busy or another import was writing the same record; retry the job", true)), e.attempts());

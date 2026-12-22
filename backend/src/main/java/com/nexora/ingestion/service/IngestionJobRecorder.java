@@ -10,10 +10,15 @@ import com.nexora.ingestion.domain.IngestionJob;
 import com.nexora.ingestion.domain.IngestionJobRepository;
 import com.nexora.ingestion.domain.IngestionStatus;
 import com.nexora.ingestion.domain.JobCounters;
+import com.nexora.ingestion.domain.JobKind;
+import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -42,32 +47,79 @@ class IngestionJobRecorder {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public long start(long sourceId, String fileName, String sha256, byte[] content) {
-        long jobId = jobs.save(new IngestionJob(sourceId, fileName, sha256, clock.instant())).getId();
+    public IngestionJob start(long sourceId, String fileName, String sha256, byte[] content, boolean queued) {
+        IngestionJob job = new IngestionJob(sourceId, fileName, sha256, clock.instant());
+        long jobId = jobs.save(queued ? job.queue() : job).getId();
         jdbc.update("insert into ingestion_payloads (job_id, content) values (?, ?)", jobId, content);
         audit.record(AuditAction.IMPORT_STARTED, jobId,
                 Map.of("sourceId", sourceId, "fileName", fileName, "sha256", sha256));
-        return jobId;
+        return job;
     }
 
-    record Retry(long jobId, byte[] content) {
-    }
-
-    /** Creates the next attempt and hands it the stored file. The row lock makes a second click get 409. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public Retry startRetry(long previousJobId) {
+    public IngestionJob queueFetch(long sourceId, String fetcher) {
+        IngestionJob job = saveFetch(IngestionJob.fetch(sourceId, fetcher, clock.instant()));
+        audit.record(AuditAction.IMPORT_STARTED, job.getId(), Map.of("sourceId", sourceId, "fetcher", fetcher));
+        return job;
+    }
+
+    /** The partial unique index decides, so two clicks or two instances cannot both queue a fetch. */
+    private IngestionJob saveFetch(IngestionJob job) {
+        try {
+            return jobs.saveAndFlush(job);
+        } catch (DataIntegrityViolationException e) {
+            throw new ConflictException("Source " + job.getSourceId() + " is already being fetched; wait for that job to finish");
+        }
+    }
+
+    /** No audit row: nobody asked for these. */
+    @Transactional
+    public int queueDueFetches(Duration interval) {
+        Instant now = clock.instant();
+        return jdbc.update("""
+                insert into ingestion_jobs (source_id, status, kind, file_name, started_at)
+                select s.id, 'PENDING', 'FETCH', s.fetcher, ?
+                from sources s
+                where s.fetcher is not null and s.status = 'ACTIVE'
+                  and not exists (select 1 from ingestion_jobs j
+                                  where j.source_id = s.id and j.kind = 'FETCH' and j.started_at > ?)
+                on conflict do nothing
+                """, Timestamp.from(now), Timestamp.from(now.minus(interval)));
+    }
+
+    /** Marks the next queued job RUNNING, which makes it this worker's. */
+    @Transactional
+    public OptionalLong claimNext() {
+        return jobs.lockNextPending().map(job -> {
+            job.start(clock.instant());
+            return OptionalLong.of(job.getId());
+        }).orElseGet(OptionalLong::empty);
+    }
+
+    public byte[] payload(long jobId) {
+        return jdbc.queryForObject("select content from ingestion_payloads where job_id = ?", byte[].class, jobId);
+    }
+
+    /** Creates the next attempt and hands it the stored file, if there is one. The row lock makes a second click get 409. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public IngestionJob startRetry(long previousJobId, boolean queued) {
         IngestionJob previous = jobs.findByIdForUpdate(previousJobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ingestion job", previousJobId));
         if (!previous.isRetryable()) {
             throw new ConflictException("Job " + previousJobId + " cannot be retried: it was already retried, is still "
                     + "running, or has no errors that a retry could fix. Correct the file and import it again");
         }
-        long jobId = jobs.save(previous.retry(clock.instant())).getId();
+        IngestionJob next = previous.retry(clock.instant());
+        if (next.getKind() == JobKind.FETCH) {
+            saveFetch(next);
+        } else {
+            jobs.save(queued ? next.queue() : next);
+        }
+        long jobId = next.getId();
         jdbc.update("update ingestion_payloads set job_id = ? where job_id = ?", jobId, previousJobId);
-        byte[] content = jdbc.queryForObject("select content from ingestion_payloads where job_id = ?", byte[].class, jobId);
         audit.record(AuditAction.IMPORT_RETRIED, jobId,
                 Map.of("sourceId", previous.getSourceId(), "retryOfJobId", previousJobId));
-        return new Retry(jobId, content);
+        return next;
     }
 
     /** See {@link InterruptedJobRecovery}. Jobs from before payloads were stored cannot be retried. */
@@ -77,12 +129,12 @@ class IngestionJobRecorder {
         for (IngestionJob job : running) {
             String reason = "The server stopped while this import was running. Rows already saved are kept";
             job.fail(reason, clock.instant());
-            boolean hasFile = jdbc.queryForObject("select exists (select 1 from ingestion_payloads where job_id = ?)",
+            boolean canRunAgain = job.getKind() == JobKind.FETCH || jdbc.queryForObject("select exists (select 1 from ingestion_payloads where job_id = ?)",
                     Boolean.class, job.getId());
-            if (hasFile) {
+            if (canRunAgain) {
                 job.allowRetry();
             }
-            errors.save(new IngestionError(job.getId(), 0, null, "INTERRUPTED", reason, hasFile, 1));
+            errors.save(new IngestionError(job.getId(), 0, null, "INTERRUPTED", reason, canRunAgain, 1));
         }
         return running.size();
     }
@@ -92,11 +144,15 @@ class IngestionJobRecorder {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public IngestionJob fail(long jobId, String reason) {
+    public IngestionJob fail(long jobId, String code, String reason, boolean retryable, int attempts) {
         IngestionJob job = jobs.findById(jobId).orElseThrow();
         job.fail(reason, clock.instant());
-        errors.save(new IngestionError(jobId, 0, null, "INVALID_FILE", reason, false, 1));
-        deletePayload(jobId);
+        errors.save(new IngestionError(jobId, 0, null, code, reason, retryable, attempts));
+        if (retryable) {
+            job.allowRetry();
+        } else {
+            deletePayload(jobId);
+        }
         return job;
     }
 
