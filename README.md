@@ -43,6 +43,10 @@ docker compose --profile app up -d --build --wait
 Open http://localhost:8080. Stop with `docker compose --profile app stop`. The database keeps the password of its first start, so
 changing `NEXORA_DB_PASSWORD` later has no effect on an existing volume.
 
+## Put it online
+
+[docs/deployment.md](docs/deployment.md): free hosting on Render with a Neon database, and what to expect from it.
+
 ## Run for development
 
 Commands are shown for Windows PowerShell; on macOS/Linux use `./mvnw` instead of `.\mvnw.cmd`.

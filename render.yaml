@@ -1,0 +1,33 @@
+# Free hosting: the Docker image on Render, the database on Neon. Steps: docs/deployment.md
+services:
+  - type: web
+    name: nexora
+    runtime: docker
+    plan: free
+    region: singapore # cannot be changed later; choose the same place for the Neon database
+    branch: main
+    autoDeployTrigger: checksPass # a merge goes online only after the GitHub checks pass
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: PORT # tells Render where the application listens
+        value: "8080"
+      - key: NEXORA_SERVER_PORT
+        value: "8080"
+      - key: NEXORA_COOKIE_SECURE # Render serves the site over HTTPS
+        value: "true"
+      - key: NEXORA_FORWARD_HEADERS # Render's proxy is in front, see DECISIONS.md D30
+        value: NATIVE
+      # The free plan has a tenth of a processor. Only the quick compiler: starts sooner, uses less memory, slower at its peak.
+      - key: JAVA_OPTS
+        value: -XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError -XX:TieredStopAtLevel=1
+      - key: NEXORA_DB_POOL_SIZE
+        value: "3"
+      # Render asks for these when the service is created. They never belong in this file.
+      - key: NEXORA_DB_URL
+        sync: false
+      - key: NEXORA_DB_USER
+        sync: false
+      - key: NEXORA_DB_PASSWORD
+        sync: false
+      - key: NEXORA_DEMO_PASSWORD
+        sync: false

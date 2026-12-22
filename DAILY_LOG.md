@@ -288,5 +288,13 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | `npm run lint`, `npm run build` (frontend) | OK |
 | `java docs/performance/LoadTest.java`, 50 users, 100,000 listings | 525 requests/s, 95% within 204 ms, no failures ([details](docs/performance/README.md#load-test)) |
 
+### Free hosting
+- `render.yaml`, `docs/deployment.md`, faster start of the container (D31).
+
+| Check | Result |
+|---|---|
+| Start with 0.1 CPU and 512 MB | 265 s before, 90 s after; 101 s in the finished image |
+| Last stage of the image, built and started here read-only and without root | healthy, class archive in use |
+
 ### Next task
-Deployment, only with the owner's approval.
+The owner creates the accounts and the service; then check the live site.
