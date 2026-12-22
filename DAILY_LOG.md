@@ -373,3 +373,17 @@ None open.
 | The workflow's script against new prices, prices of the day before and an unreachable site | passes, fails, fails |
 
 Not checked yet: reading data.gov.in from Render, which needs the key there.
+
+### Gaps found with the implementation checklist
+- Checked against a list of 242 points; 25 were only partly done. Built since: cancelling a waiting import, correcting a decided match, stored and repeated alert checks,
+  coupons for certain products, length and generation as attributes, "Try again" on pages that could not load, and an honest text when the best price is not from today.
+- Structure: no circles between modules except `catalog` and `pricing` (DECISIONS.md D37). Checkstyle and test coverage in the build. New: docs/data-model.md, docs/testing.md.
+- `QueryCountIT` found a real fault: the product search loaded the categories of a page one by one. They now come with the page.
+- Not changed: the slow query of the start page with a million prices, which has its own task. Redis stays out.
+
+| Command or check | Result |
+|---|---|
+| `./mvnw verify` | 555 tests pass (424 + 131); 94 % of lines, 84 % of branches |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| New version started over a database of the version before, then a day of new prices imported | 4 migrations applied; 515 offers imported, none went to review |
+| axe-core (WCAG 2 A and AA) on 26 views, at 1440 and 390 pixels | no violations, no sideways scrolling |

@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nexora.alerts.service.AlertEvaluator;
+import com.nexora.alerts.service.AlertFailureService;
 import com.nexora.support.PostgresIntegrationTest;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
@@ -64,6 +65,9 @@ class PriceAlertIT {
 
     @Autowired
     AlertEvaluator evaluator;
+
+    @Autowired
+    AlertFailureService failures;
 
     @Autowired
     PlatformTransactionManager transactions;
@@ -162,9 +166,38 @@ class PriceAlertIT {
         assertThat(jdbc.queryForObject("select l.current_price::text from listings l join source_products sp"
                 + " on sp.id = l.source_product_id where sp.source_id = ?", String.class, sourceId)).isEqualTo("850.00");
         assertThat(deliveredPrices(alert)).isEmpty();
+        mvc.perform(get("/api/v1/admin/alert-failures"))
+                .andExpect(jsonPath("$[0].productId").value(productId))
+                .andExpect(jsonPath("$[0].status").value("PENDING"))
+                .andExpect(jsonPath("$[0].reason").isNotEmpty());
 
-        importRows(row("A", "840.00", "IN_STOCK", 2)); // the next price change catches up
-        assertThat(deliveredPrices(alert)).containsExactly("840.00");
+        failures.retryLastTriedBefore(Instant.now()); // what the schedule does a minute later
+        assertThat(deliveredPrices(alert)).containsExactly("850.00");
+        assertThat(failureStatus()).isEqualTo("RESOLVED");
+        assertThat(failures.retryLastTriedBefore(Instant.now())).isZero();
+    }
+
+    @Test
+    void aCheckThatKeepsFailingIsGivenUp() throws Exception {
+        importRows(row("A", "850.00", "IN_STOCK", 1));
+        createAlert("PRICE_BELOW", "900.00");
+        jdbc.update("delete from alert_deliveries where alert_id in (select id from price_alerts where canonical_product_id = ?)", productId);
+        jdbc.update("update price_alerts set triggered = false where canonical_product_id = ?", productId);
+        jdbc.update("insert into alert_failures (canonical_product_id, reason, attempts, failed_at, last_attempt_at)"
+                + " values (?, 'test', 4, now(), now())", productId);
+        jdbc.execute("create function refuse_state() returns trigger language plpgsql as"
+                + " $$ begin raise exception 'alerts are broken'; end $$");
+        jdbc.execute("create trigger refuse_state before insert on alert_deliveries execute function refuse_state()");
+        try {
+            assertThat(failures.retryLastTriedBefore(Instant.now().plusSeconds(1))).isZero();
+        } finally {
+            jdbc.execute("drop function refuse_state() cascade");
+        }
+        assertThat(failureStatus()).isEqualTo("GAVE_UP");
+    }
+
+    private String failureStatus() {
+        return jdbc.queryForObject("select status from alert_failures where canonical_product_id = ?", String.class, productId);
     }
 
     @Test

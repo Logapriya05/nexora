@@ -1,6 +1,7 @@
-package com.nexora.matching.service;
+package com.nexora.normalization;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,7 +16,8 @@ import java.util.regex.Pattern;
 
 /**
  * Turns seller text into comparable values: brand, model, title tokens and the
- * identity-defining attributes (storage, colour, net weight, volume, pack count, form factor).
+ * identity-defining attributes (storage, colour, net weight, volume, pack count, form factor,
+ * length, generation).
  * Pure functions with no Spring or database dependency, so they are unit-tested directly.
  * Ingestion uses this for incoming rows; matching uses the same rules on canonical products.
  */
@@ -27,6 +29,9 @@ public final class ProductNormalizer {
     public static final String VOLUME_ML = "volume_ml";
     public static final String PACK_COUNT = "pack_count";
     public static final String FORM_FACTOR = "form_factor";
+    /** Screens, pans, knives: one length, whatever unit the seller uses. */
+    public static final String LENGTH_MM = "length_mm";
+    public static final String GENERATION = "generation";
 
     /** Known spellings of the same brand. Keys and values are already normalized text. */
     private static final Map<String, String> BRAND_ALIASES = Map.of(
@@ -47,6 +52,11 @@ public final class ProductNormalizer {
     private static final Pattern PACK = Pattern.compile("\\bpack of (\\d{1,3})\\b|\\b(\\d{1,3})\\s?(?:pack|pcs|pieces)\\b");
     private static final Pattern IN_EAR = Pattern.compile("\\b(in ear|earbuds?|tws)\\b");
     private static final Pattern OVER_EAR = Pattern.compile("\\b(over ear|on ear)\\b");
+    private static final Pattern LENGTH = Pattern.compile("\\b(\\d+(?:\\.\\d+)?)\\s?(inch|inches|cm)\\b");
+    // "USB 3.2 Gen 2" is a port, not a generation of the product.
+    private static final Pattern GENERATION_NUMBER = Pattern.compile(
+            "\\b(\\d{1,2})(?:st|nd|rd|th) gen(?:eration)?\\b|(?<!\\d\\.\\d )\\bgen(?:eration)?\\s?(\\d{1,2})\\b");
+    private static final BigDecimal MM_PER_INCH = new BigDecimal("25.4");
     private static final Pattern UNIT_GLUE = Pattern.compile("(\\d)\\s+(gb|tb|kg|g|ml|l|ltr)\\b");
 
     private ProductNormalizer() {
@@ -110,6 +120,8 @@ public final class ProductNormalizer {
         collectPack(text, fromTitle);
         collectColor(text, fromTitle);
         collectFormFactor(text, fromTitle);
+        collectLength(text, fromTitle);
+        collectGeneration(text, fromTitle);
 
         Map<String, String> explicit = new TreeMap<>();
         List<String> problems = new ArrayList<>();
@@ -220,6 +232,30 @@ public final class ProductNormalizer {
         }
         if (OVER_EAR.matcher(text).find()) {
             add(out, FORM_FACTOR, "over-ear");
+        }
+    }
+
+    /** Two lengths ("20 cm x 30 cm") do not identify one size, so they are left out instead of guessed. */
+    private static void collectLength(String text, Map<String, Set<String>> out) {
+        Set<String> found = new LinkedHashSet<>();
+        Matcher m = LENGTH.matcher(text);
+        while (m.find()) {
+            BigDecimal perUnit = "cm".equals(m.group(2)) ? BigDecimal.TEN : MM_PER_INCH;
+            found.add(new BigDecimal(m.group(1)).multiply(perUnit).setScale(0, RoundingMode.HALF_UP).toPlainString());
+        }
+        if (found.size() == 1) {
+            add(out, LENGTH_MM, found.iterator().next());
+        }
+    }
+
+    private static void collectGeneration(String text, Map<String, Set<String>> out) {
+        Set<String> found = new LinkedHashSet<>();
+        Matcher m = GENERATION_NUMBER.matcher(text);
+        while (m.find()) {
+            found.add(Integer.toString(Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(2))));
+        }
+        if (found.size() == 1) {
+            add(out, GENERATION, found.iterator().next());
         }
     }
 

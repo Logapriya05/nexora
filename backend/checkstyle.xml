@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!-- Small on purpose: rules that catch mistakes or dead code, no formatting taste. Runs in every build. -->
+<module name="Checker">
+    <property name="severity" value="error"/>
+    <module name="FileTabCharacter"/>
+    <module name="TreeWalker">
+        <module name="AvoidStarImport">
+            <property name="allowStaticMemberImports" value="true"/>
+        </module>
+        <module name="UnusedImports"/>
+        <module name="RedundantImport"/>
+        <module name="EqualsHashCode"/>
+        <module name="StringLiteralEquality"/>
+        <module name="FallThrough"/>
+        <module name="EmptyStatement"/>
+        <module name="EmptyCatchBlock"/>
+        <module name="NeedBraces"/>
+        <module name="ModifierOrder"/>
+        <module name="OneStatementPerLine"/>
+        <module name="MultipleVariableDeclarations"/>
+        <module name="UpperEll"/>
+        <!-- Logging goes through SLF4J. -->
+        <module name="RegexpSinglelineJava">
+            <property name="format" value="System\.(out|err)\.|\.printStackTrace\("/>
+            <property name="message" value="Use a logger."/>
+        </module>
+        <module name="IllegalInstantiation">
+            <property name="classes" value="java.lang.Boolean, java.lang.Integer, java.lang.Long"/>
+        </module>
+    </module>
+</module>

@@ -15,6 +15,7 @@ import com.nexora.common.api.ResourceNotFoundException;
 import com.nexora.matching.domain.MatchDecision;
 import com.nexora.matching.domain.MatchDecisionRepository;
 import com.nexora.matching.domain.MatchDecisionType;
+import com.nexora.normalization.ProductNormalizer;
 import com.nexora.pricing.domain.Listing;
 import com.nexora.pricing.domain.ListingRepository;
 import com.nexora.pricing.domain.MatchStatus;
@@ -42,7 +43,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 public class MatchingService {
 
-    public enum ReviewAction { APPROVE, REJECT }
+    public enum ReviewAction { APPROVE, REJECT, REASSIGN }
 
     /** Other waiting listings of the brand that are matched again when a product is created. */
     static final int REMATCH_LIMIT = 200;
@@ -139,7 +140,7 @@ public class MatchingService {
      */
     @Transactional
     public MatchDecision review(Long listingId, ReviewAction action, Long productId, Long reviewerId, String note) {
-        Listing listing = lockUndecided(listingId);
+        Listing listing = action == ReviewAction.REASSIGN ? lockDecided(listingId) : lockUndecided(listingId);
         String reason = note == null || note.isBlank() ? "manual review" : "manual review: " + note.trim();
         if (action == ReviewAction.REJECT) {
             listing.holdForReview(MatchStatus.REJECTED);
@@ -148,7 +149,7 @@ public class MatchingService {
                     reason, reviewerId, clock.instant()));
         }
         if (productId == null) {
-            throw new InvalidRequestException("productId is required to approve a match");
+            throw new InvalidRequestException("productId is required to link a listing to a product");
         }
         CanonicalProduct product = products.findWithDetailsById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", productId));
@@ -156,12 +157,29 @@ public class MatchingService {
         if (!conflicts.isEmpty()) {
             throw new ConflictException("Listing and product are different variants: " + String.join(", ", conflicts));
         }
+        if (action == ReviewAction.REASSIGN) {
+            return reassign(listing, product, reviewerId, reason);
+        }
         listing.matchTo(product);
         alerts.offersChanged(List.of(productId)); // the product may just have got a cheaper offer
         audit.record(AuditAction.MATCH_APPROVED, listingId,
                 Map.of("title", listing.getTitle(), "productId", productId, "reason", reason));
         return decisions.save(new MatchDecision(listingId, productId, null, "manual", MatchDecisionType.APPROVED,
                 reason, reviewerId, clock.instant()));
+    }
+
+    /** Corrects a wrong decision, automatic or manual. Price history belongs to the listing, so it moves along. */
+    private MatchDecision reassign(Listing listing, CanonicalProduct product, Long reviewerId, String reason) {
+        CanonicalProduct previous = listing.getCanonicalProduct();
+        if (previous != null && previous.getId().equals(product.getId())) {
+            throw new ConflictException("Listing " + listing.getId() + " is already linked to product " + product.getId());
+        }
+        listing.matchTo(product);
+        alerts.offersChanged(previous == null ? List.of(product.getId()) : List.of(previous.getId(), product.getId()));
+        audit.record(AuditAction.MATCH_REASSIGNED, listing.getId(), Map.of("title", listing.getTitle(),
+                "fromProductId", previous == null ? "none" : previous.getId(), "productId", product.getId(), "reason", reason));
+        return decisions.save(new MatchDecision(listing.getId(), product.getId(), null, "manual",
+                MatchDecisionType.REASSIGNED, reason, reviewerId, clock.instant()));
     }
 
     /**
@@ -214,9 +232,21 @@ public class MatchingService {
         return products.findCandidatesByBrand(spellings, ProductStatus.ACTIVE);
     }
 
+    private Listing lock(Long listingId) {
+        return listings.findByIdForUpdate(listingId).orElseThrow(() -> new ResourceNotFoundException("Listing", listingId));
+    }
+
+    private Listing lockDecided(Long listingId) {
+        Listing listing = lock(listingId);
+        if (listing.getMatchStatus() != MatchStatus.MATCHED && listing.getMatchStatus() != MatchStatus.REJECTED) {
+            throw new ConflictException("Listing " + listingId + " is " + listing.getMatchStatus()
+                    + "; approve or reject it instead of reassigning it");
+        }
+        return listing;
+    }
+
     private Listing lockUndecided(Long listingId) {
-        Listing listing = listings.findByIdForUpdate(listingId)
-                .orElseThrow(() -> new ResourceNotFoundException("Listing", listingId));
+        Listing listing = lock(listingId);
         if (listing.getMatchStatus() != MatchStatus.NEEDS_REVIEW && listing.getMatchStatus() != MatchStatus.PENDING) {
             throw new ConflictException("Listing " + listingId + " is " + listing.getMatchStatus()
                     + "; only PENDING or NEEDS_REVIEW listings can be reviewed");

@@ -18,12 +18,18 @@ flowchart LR
       catalog["catalog + pricing<br/>search, offers, history"]
       optimization["lists + optimization<br/>cheapest explained plan"]
     end
+    mandi["mandi<br/>daily wholesale prices"]
     audit["audit"]
   end
 
   db[("PostgreSQL 16<br/>Flyway schema")]
 
+  gov["data.gov.in<br/>official API"]
+
   csv --> browser
+  gov -->|"every evening"| mandi
+  security --> mandi
+  mandi --> db
   browser -->|"/api/v1, session cookie"| security
   security --> ingestion
   security --> catalog
@@ -46,20 +52,21 @@ Spring Boot modular monolith (:8080)
   catalog   -> api (CatalogController, DTOs) -> service (CatalogService) -> domain (entities, repositories)
   ingestion -> adapter (SourceRecordAdapter, CsvSourceAdapter; SourceFetcher, MockSellerFetcher) -> IngestionWorker (queue) -> service (IngestionService,
                ListingRecordNormalizer, ObservationPolicy, ListingImportWriter, IngestionJobRecorder) -> domain (jobs, errors)
-  matching  -> service (ProductNormalizer, ProductMatcher [pure], MatchingService) -> domain (MatchDecision)
+  normalization -> ProductNormalizer [pure]: brand, model and attributes from text; used by matching, ingestion, catalog and showcase
+  matching  -> service (ProductMatcher [pure], MatchingService, ReviewQueueService) -> domain (MatchDecision)
                api (MatchReviewController: review queue + decisions)
   pricing   -> domain (Listing, PriceObservation) -> service (PricingService, FreshnessPolicy, PriceChange,
                PriceHistorySummary) -> api (PricingController)
-  source    -> domain (Source, Store, SourceProduct) -> api (SourceController)
+  source    -> domain (Source, Store, SourceProduct) -> service (SourceService) -> api (SourceController)
   lists     -> domain (ShoppingList, ShoppingListItem) -> service (ShoppingListService) -> api (ShoppingListController)
   optimization -> engine [pure: EffectiveCostCalculator, Coupon, ShoppingOptimizer] -> service (OptimizationService:
                loads offers + store rules, runs the engine, stores the run, metrics, logs) -> api (OptimizationController)
                domain (StoreCostRule, StoreCoupon, OptimizationRun, OptimizationResult)
   identity  -> domain (UserAccount, Role) -> service (AccountService, AccountPrincipal, CurrentUser, DemoAccountInitializer,
                UserAdminService) -> api (AuthController, UserAdminController, ProfileController, SecurityConfig, AccountRefreshFilter)
-  audit     -> domain (AuditEvent, AuditAction) -> service (AuditService, joins the caller's transaction) -> api (AuditController)
-  alerts    -> domain (PriceAlert, AlertCondition) -> service (AlertEvaluator: called by ingestion and matching; AlertService)
-               -> api (AlertController)
+  audit     -> domain (AuditEvent, AuditAction) -> service (AuditService, joins the caller's transaction; AuditTrail reads; AuditActor, implemented by identity) -> api (AuditController)
+  alerts    -> domain (PriceAlert, AlertCondition) -> service (AlertEvaluator: called by ingestion and matching; AlertService;
+               AlertFailureService: stores and repeats failed checks) -> api (AlertController, AlertFailureController)
   catalog also has CategoryAdminService -> CategoryAdminController; products are created by matching (MatchingService.createProduct)
   follows   -> service (FollowService) -> api (FollowController)
   mockseller -> MockSellerController (synthetic seller API, read by the worker over HTTP)
@@ -70,34 +77,12 @@ Spring Boot modular monolith (:8080)
 PostgreSQL 16 (schema by Flyway)
 ```
 
+Modules do not depend on each other in circles; `ArchitectureTest` reads the imports and fails the build otherwise. One exception is known:
+`catalog` and `pricing` use each other, because catalog pages show prices and a price belongs to a catalog product.
+
 
 ## Data model
-
-```text
-categories (self-referencing parent_id)
-   └── canonical_products ── product_attributes   (identity: brand, model, storage, colour, pack size...)
-             ▲ (nullable until matched)
-sources ── stores ── listings ── price_observations ── ingestion_jobs ── ingestion_errors, ingestion_payloads
-   └── source_products ─┘ (1:1, unique (source_id, external_product_id) = idempotency key)
-                        listings ── match_decisions (append-only audit: score, rule version, reasons, reviewer)
-
-users ── user_roles (USER, PARTNER, REVIEWER, ADMIN)
-users ── user_preferences (0 or 1: optimization defaults)
-users ── sources (owner_id: the partner who uploads its feeds, or NULL)
-users ── audit_events (action, entity type + id, metadata; append-only)
-users ── shopping_lists ── shopping_list_items ── canonical_products
-     └── optimization_runs (result_json: full explained response) ── optimization_results ── (stores, listings)
-users ── price_alerts (product, condition, triggered) ── alert_deliveries ── price_observations
-stores ── store_cost_rules (delivery fee, free-delivery threshold, order fee, minimum order)
-      └── store_coupons (FLAT / PERCENT, max discount, min subtotal, validity window)
-```
-
-Key rules enforced by the database:
-- `UNIQUE (source_id, external_product_id)`: the same source record cannot become two products.
-- `UNIQUE (listing_id, observed_at)`: the same observation cannot be stored twice; also the index for history queries.
-- `UNIQUE (alert_id, observation_id)`: one price observation notifies an alert at most once.
-- `CHECK (match_status <> 'MATCHED' OR canonical_product_id IS NOT NULL)`.
-- `CHECK` on money columns `>= 0`, quantities `> 0`, and enumerated status values.
+Diagrams of all tables and the rules the database enforces: [data-model.md](data-model.md).
 
 ## Login and authorization
 ```text
@@ -139,6 +124,10 @@ FAILED with an `INVALID_FILE` error; invalid row → permanent row error; same k
 import → that row's transaction is tried up to 3 times with backoff and jitter (`TransientRetry`); crash mid-file → committed rows
 are kept, `InterruptedJobRecovery` marks the job FAILED at the next start.
 
+## Cancelling a job: `POST /api/v1/admin/ingestion-jobs/{id}/cancel`
+Only while it is `PENDING`. The row lock decides against the worker: one of the two gets the job, the other sees that it is gone (409).
+The allowed changes of status are in `IngestionStatus.canBecome`; a finished job never changes again.
+
 ## Retrying a job: `POST /api/v1/admin/ingestion-jobs/{id}/retry`
 The uploaded file is stored in `ingestion_payloads` when the job starts and deleted when it ends without retryable errors.
 A retry locks the old job, creates a new one (`retry_of_job_id`, `attempt` + 1), moves the file to it and replays the
@@ -153,19 +142,21 @@ import row (ListingImportWriter) or approved review (MatchingService.review)   [
        price <= target and not yet triggered -> insert alert_deliveries, triggered = true
        price > target or no usable offer     -> triggered = false
 ```
-If this fails during an import, the row is rolled back and written once more without alerts, so the price is kept (D32).
+If this fails during an import, the row is rolled back and written once more without alerts, so the price is kept (D32). The failure is stored in
+`alert_failures` and the check is repeated every minute, up to five times (D35).
 Creating or changing an alert takes the same product lock, then evaluates it once. See DECISIONS.md D23.
 
 ## Source freshness
 `GET /api/v1/admin/sources/health` is one SQL query: listings per source grouped into fresh, aging and stale with the same
 `FreshnessPolicy` windows as the product pages, plus the last job. Two gauges read the database when they are requested.
 
-## Matching (`rules-v1`)
+## Matching (`rules-v2`)
 Candidates: ACTIVE products with the same normalized brand (one query, attributes fetched with it). Any identity
-attribute that differs (storage, weight, volume, colour, pack count, form factor) excludes a candidate. Score =
+attribute that differs (storage, weight, volume, colour, pack count, form factor, length, generation) excludes a candidate. Score =
 0.30 brand + 0.35 model (exact, or 0.7 credit if the model tokens appear in the title) + 0.20 share of the product's
 attributes present on the listing + 0.15 title-token Jaccard. Auto-match needs ≥ 0.85, the model, no missing/extra
-attribute and no rival within 0.05. See DECISIONS.md D12.
+attribute and no rival within 0.05. See DECISIONS.md D12. A reviewer can move a matched or rejected listing to another product later;
+the old decision stays and a `REASSIGNED` one is added.
 
 ## Request flow: `GET /api/v1/listings/{id}/price-history`
 Bounded window (default 90 days, max 366), `count` query first (max 1,000 points, else 400), then one ordered
@@ -180,7 +171,7 @@ OptimizationController (validates maxStores 1-5) -> OptimizationService.optimize
   1. ShoppingListService.requireOwned(listId)       list + items + products, scoped to the user (404 otherwise)
   2. ListingRepository.findMatchedByProductIdIn      one query: MATCHED listings with store and source
      drop OUT_OF_STOCK / non-INR; FreshnessPolicy tags FRESH / AGING / STALE
-  3. store_cost_rules + store_coupons for the stores that appear (two queries)
+  3. store_cost_rules + store_coupons with their products for the stores that appear (two queries)
   4. ShoppingOptimizer.optimize (pure, clock passed in)
        BASELINE      cheapest offer per item -> group by store -> EffectiveCostCalculator per order
        SINGLE_STORE  each store carrying every item, priced as one order; reasons for the rest

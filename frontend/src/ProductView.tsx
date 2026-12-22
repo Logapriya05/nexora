@@ -15,6 +15,7 @@ import { FreshnessBadge } from './FreshnessBadge'
 import { PriceChart } from './PriceChart'
 import { ProductImage } from './ProductImage'
 import { hrefTo } from './route'
+import { LoadError } from './LoadError'
 
 type State =
   | { state: 'loading' }
@@ -61,11 +62,7 @@ export function ProductView({
 
   if (view.state === 'loading') return <p className="status">Loading product…</p>
   if (view.state === 'error')
-    return (
-      <p className="status error" role="alert">
-        {view.message}
-      </p>
-    )
+    return <LoadError message={view.message} />
 
   const { product, listings } = view
   // A discontinued offer is no choice any more; its history stays in Listings.
@@ -100,7 +97,8 @@ export function ProductView({
                 )}
               </p>
               <p>
-                Best price today, at <strong>{best.storeName}</strong>.
+                {best.freshness === 'FRESH' ? 'Best price today' : 'Best known price'}, at <strong>{best.storeName}</strong>.
+                {best.freshness !== 'FRESH' && ` Last seen on ${formatDateTime(best.lastObservedAt)}, so check it at the store.`}
                 {saving > 0 && ` ${formatMoney(saving, best.currency)} less than the dearest store.`}
               </p>
             </>
@@ -171,11 +169,7 @@ export function ProductView({
               <option value={90}>Last 90 days</option>
             </select>
           </div>
-          {historyError && (
-            <p className="status error" role="alert">
-              {historyError}
-            </p>
-          )}
+          {historyError && <LoadError message={historyError} />}
           {!history && !historyError && <p className="status">Loading price history…</p>}
           {history && sellers.length === 0 && <p className="status">No prices recorded in this period.</p>}
           {sellers.length > 0 && <PriceChart sellers={sellers} highlighted={highlighted} />}

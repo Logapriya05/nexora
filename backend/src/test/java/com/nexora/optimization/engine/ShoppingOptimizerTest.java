@@ -136,6 +136,11 @@ class ShoppingOptimizerTest {
                         : percent("P" + s, String.valueOf(1 + random.nextInt(20)), random.nextBoolean()
                                 ? money(random, 5, 60) : null, money(random, 50, 400)));
             }
+            if (random.nextBoolean()) {
+                Coupon c = flat("L" + s, money(random, 10, 80), money(random, 20, 200));
+                coupons.add(new Coupon(c.code(), c.type(), c.value(), c.maxDiscount(), c.minSubtotal(), c.validFrom(),
+                        c.validTo(), true, java.util.Set.of(1L + random.nextInt(products))));
+            }
             terms.put(s, new StoreTerms(s, "Store " + s, inr(money(random, 0, 60)),
                     random.nextBoolean() ? inr(money(random, 100, 600)) : null, inr(money(random, 0, 20)),
                     random.nextInt(3) == 0 ? inr(money(random, 50, 300)) : null, coupons, true));

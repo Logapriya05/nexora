@@ -36,8 +36,15 @@ class ListingImportWriter {
     static final class AlertFailedException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        AlertFailedException(RuntimeException cause) {
+        private final transient Set<Long> productIds;
+
+        AlertFailedException(Set<Long> productIds, RuntimeException cause) {
             super(cause);
+            this.productIds = productIds;
+        }
+
+        Set<Long> productIds() {
+            return productIds;
         }
     }
 
@@ -119,7 +126,7 @@ class ListingImportWriter {
             try {
                 alerts.offersChanged(affectedProducts);
             } catch (RuntimeException e) {
-                throw new AlertFailedException(e);
+                throw new AlertFailedException(affectedProducts, e);
             }
         }
         return new Outcome(action == ObservationPolicy.Action.CREATE_LISTING, true);

@@ -1,14 +1,19 @@
 package com.nexora.optimization.domain;
 
 import com.nexora.optimization.engine.DiscountType;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "store_coupons")
@@ -48,6 +53,12 @@ public class StoreCoupon {
     @Column(nullable = false)
     private boolean active;
 
+    /** Empty: the coupon counts for the whole order. */
+    @ElementCollection
+    @CollectionTable(name = "store_coupon_products", joinColumns = @JoinColumn(name = "coupon_id"))
+    @Column(name = "canonical_product_id", nullable = false)
+    private Set<Long> productIds = new HashSet<>();
+
     protected StoreCoupon() {
     }
 
@@ -62,4 +73,5 @@ public class StoreCoupon {
     public Instant getValidFrom() { return validFrom; }
     public Instant getValidTo() { return validTo; }
     public boolean isActive() { return active; }
+    public Set<Long> getProductIds() { return productIds; }
 }

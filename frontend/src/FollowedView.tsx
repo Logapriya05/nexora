@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { fetchFollowed, formatMoney, setFollowed, type FollowedProduct } from './api'
 import { ProductImage } from './ProductImage'
 import { hrefTo } from './route'
+import { LoadError } from './LoadError'
 
 /** Products the user follows, with their current lowest price. */
 export function FollowedView() {
@@ -40,11 +41,7 @@ export function FollowedView() {
       <section className="results">
         <h2>Followed products</h2>
         <p className="muted">To be notified about a price, open a product and set a price alert.</p>
-        {error && (
-          <p className="status error" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <LoadError message={error} canRetry={products === null} />}
         {!products && !error && <p className="status">Loading…</p>}
         {products?.length === 0 && (
           <p className="status">You follow no products yet. Open one in the catalog and choose Follow.</p>

@@ -19,7 +19,8 @@ Honest list of what is missing or partial. Updated on 2026-12-22.
   user changes tabs, not live.
 - An alert compares the item price only, without shipping, delivery fees or coupons.
 - After notifying, an alert stays quiet while the price is at or below the target, even if it drops further.
-- If checking alerts fails, the price is saved and the alert is checked again at the product's next price change, not before.
+- If checking alerts fails, the price is saved and the check is repeated every minute, five times at most, and at the product's next price
+  change. Administrators can list the failures through the API; there is no page for them.
 - Alerts are checked when an offer changes, not by a timer. An offer that only becomes stale with time is noticed at the
   product's next price change.
 
@@ -28,7 +29,8 @@ Honest list of what is missing or partial. Updated on 2026-12-22.
   maintain them. Stores created by CSV imports have no rules, so they are priced with zero order-level charges and
   every plan using them carries a warning.
 - Stock quantity is not modelled: an IN_STOCK listing is assumed to have the requested quantity.
-- One coupon per order, store-wide, on the item subtotal. No product-specific coupons, bank offers or cashback.
+- One coupon per order, on the item subtotal of the whole order or of certain products. The demo data has no coupon for certain products. No bank
+  offers or cashback.
 - The multi-store search is exhaustive and bounded (default 50,000 assignments). Bigger lists get the baseline and
   single-store plans plus a SKIPPED multi-store plan; no heuristic or DP fallback yet.
 - The single-store plan takes each item's cheapest listing in that store; only the multi-store search considers a
@@ -39,16 +41,17 @@ Honest list of what is missing or partial. Updated on 2026-12-22.
 
 ## Day 2 scope limits
 - Imports are limited to 5,000 rows / 5 MB. The background worker runs one job at a time, so a large file delays the jobs behind it.
-  A running job cannot be paused; pausing a source stops new imports and keeps its queued jobs waiting. About 80 new rows per
+  A waiting job can be cancelled, a running one cannot be stopped; pausing a source stops new imports and keeps its queued jobs waiting. About 80 new rows per
   second against 20,000 products in the cloud container ([measurements](performance/README.md)). Each row is its own transaction.
 - Interrupted jobs are detected at startup, which assumes a single application instance.
 - The stored file of a job that is never retried stays in the database (up to 5 MB each); there is no clean-up.
 - The only network source is a synthetic seller API served by this application itself. A real one needs its own `SourceFetcher`
   and terms that allow the use.
-- Matching is rule-based (`rules-v1`) with a small hard-coded brand alias list. Units are read as gigabytes, grams, millilitres and pieces; clothing sizes and generations are not attributes. Unmatched listings are never turned
+- Matching is rule-based (`rules-v2`) with a small hard-coded brand alias list. Units are read as gigabytes, grams, millilitres, millimetres and pieces.
+  Clothing sizes are not attributes, and a title with two different lengths or generations gives none. Unmatched listings are never turned
   into new canonical products automatically; a reviewer creates them. After that up to 200 waiting listings of the brand are
   matched again. Products cannot be edited or merged, and categories cannot be moved or deleted, in the app.
-- A review decision cannot be undone from the app: an approved or rejected listing leaves the queue for good.
+- A decided listing can be moved to another product, but not put back into the queue. Its new product must agree in every attribute that both state.
 - The audit trail covers review decisions, source changes, import starts and role changes. Logins and changes made with SQL are not in it,
   and rows are append-only by application code, not by a database permission.
 - A reviewer's REJECTED listing is matched again only if its title or identity attributes change in a later import.

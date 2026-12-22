@@ -1,16 +1,12 @@
 package com.nexora.audit.domain;
 
-import com.nexora.identity.domain.UserAccount;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Map;
@@ -28,9 +24,9 @@ public class AuditEvent {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "actor_id")
-    private UserAccount actor;
+    /** A plain id, so this module does not depend on the one that manages accounts. */
+    @Column(name = "actor_id", nullable = false)
+    private Long actorId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -53,9 +49,9 @@ public class AuditEvent {
     protected AuditEvent() {
     }
 
-    public AuditEvent(UserAccount actor, AuditAction action, Long entityId, Map<String, Object> metadata,
+    public AuditEvent(Long actorId, AuditAction action, Long entityId, Map<String, Object> metadata,
                       Instant createdAt) {
-        this.actor = actor;
+        this.actorId = actorId;
         this.action = action;
         this.entityType = action.entityType();
         this.entityId = entityId;
@@ -64,7 +60,7 @@ public class AuditEvent {
     }
 
     public Long getId() { return id; }
-    public UserAccount getActor() { return actor; }
+    public Long getActorId() { return actorId; }
     public AuditAction getAction() { return action; }
     public AuditAction.EntityType getEntityType() { return entityType; }
     public Long getEntityId() { return entityId; }

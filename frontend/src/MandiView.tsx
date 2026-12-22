@@ -13,6 +13,7 @@ import {
   type Page,
 } from './api'
 import { goTo } from './route'
+import { LoadError } from './LoadError'
 
 const count = new Intl.NumberFormat('en-IN')
 const HISTORY_DAYS = 14
@@ -38,11 +39,7 @@ export function MandiView({ chosen }: { chosen: string }) {
   }, [state])
 
   if (error) {
-    return (
-      <p className="status error" role="alert">
-        {error}
-      </p>
-    )
+    return <LoadError message={error} />
   }
   if (!overview) return <p className="status">Loading mandi prices…</p>
   if (!overview.priceDate) {
@@ -178,11 +175,7 @@ function MandiDetail({ commodity, state }: { commodity: string; state: string })
     <section className="detail" aria-label={`${commodity}: markets`}>
       <h2>{commodity}</h2>
       <p className="muted">{state || 'All of India'}, rupees per kg</p>
-      {error && (
-        <p className="status error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <LoadError message={error} />}
       {!markets && !error && <p className="status">Loading…</p>}
       {markets?.totalElements === 0 && <p className="status">No market reported a price for it that day.</p>}
       {markets && markets.totalElements > 0 && (

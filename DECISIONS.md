@@ -346,3 +346,30 @@ Format: context, decision, alternatives, consequences.
 - **The key** can only be sent in the address, so exceptions of the HTTP client are replaced by own messages; a test checks that no log line contains it.
 - **Alternatives:** scraping agmarknet.gov.in (it answered our request with 403); simulating more (not real).
 - **Consequences:** a second kind of price that alerts and shopping lists do not know. The site depends on a personal key in Render.
+
+## D35. Failed alert checks are stored and repeated (2026-12-22)
+- **Context:** Under D32 a failed check left only a log line and a counter, and the user waited for the next price change.
+- **Decision:** Table `alert_failures`, one open row per product, with the reason, the number of attempts and the job. Every minute the check is repeated through the
+  same `AlertEvaluator`; after five attempts it is given up. Checking twice cannot notify twice, because of the unique key on deliveries.
+- **The reason is the kind of error only.** Database messages can contain data; the full error is in the log.
+- **Alternatives:** a message queue (another server for a rare event); repeating without a limit (a permanent fault would fill the log).
+- **Consequences:** if the database is down, the failure cannot be stored either; then D32 still holds.
+
+## D36. A decision can be corrected, not deleted (2026-12-22)
+- **Context:** A wrong match, automatic or manual, could only be repaired with SQL.
+- **Decision:** `REASSIGN` moves a matched or rejected listing to another product, with the same check against different variants. The old decision stays and a new one is
+  added, with an audit entry that names both products. The prices belong to the listing, so they move along. Alerts of both products are checked.
+- **Alternatives:** putting the listing back into the queue (it would leave the page until somebody decides again).
+
+## D37. Module borders are tested, with one exception (2026-12-22)
+- **Context:** `catalog` used the normalizer inside `matching`, `audit` and `identity` used each other, and rules about sources were in a controller.
+- **Decision:** The normalizer is its own package without dependencies. `audit` stores the id of a person and asks through its interface `AuditActor`, which `identity`
+  implements. `SourceService` has the rules. `ArchitectureTest` reads the imports and allows no new circle.
+- **Exception:** `catalog` and `pricing`. The price summaries on catalog pages would have to move first.
+- **Alternatives:** ArchUnit or Spring Modulith (a dependency for a test of 40 lines); separate Maven modules (more build files, same rule).
+
+## D38. Length and generation are identity attributes (2026-12-22)
+- **Context:** A 43 inch and a 55 inch television differ only in the model text.
+- **Decision:** `length_mm` and `generation`, read only when the title states exactly one. The rules are now `rules-v2`; decisions made before keep `rules-v1`.
+- **Existing data:** the simulated catalog adds the new attributes to its products at the start, before the next import. Tried on a copy with the old data: all 14 offers
+  concerned were matched again automatically, and none went to review.

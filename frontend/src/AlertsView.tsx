@@ -11,6 +11,7 @@ import {
   type Page,
   type PriceAlert,
 } from './api'
+import { LoadError } from './LoadError'
 
 function describe(a: PriceAlert): string {
   const target = formatMoney(a.targetPrice, a.currency)
@@ -78,11 +79,7 @@ export function AlertsView({ onChanged }: { onChanged: () => void }) {
   const newest = deliveries?.content[0]
   return (
     <main className="alerts">
-      {error && (
-        <p className="status error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <LoadError message={error} canRetry={alerts === null} />}
       {(!alerts || !deliveries) && !error && <p className="status">Loading…</p>}
 
       {deliveries && (

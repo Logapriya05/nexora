@@ -17,8 +17,8 @@ COPY backend/mvnw backend/pom.xml ./
 RUN ./mvnw -B -ntp dependency:go-offline
 COPY backend/src/ src/
 COPY --from=frontend /src/dist/ src/main/resources/static/
-# Tests run in CI (mvnw verify); they need Docker, which is not available inside an image build.
-RUN ./mvnw -B -ntp package -DskipTests \
+# Tests and Checkstyle run in CI (mvnw verify); the tests need Docker, which is not available inside an image build.
+RUN ./mvnw -B -ntp package -DskipTests -Dcheckstyle.skip \
  && java -Djarmode=tools -jar target/nexora-backend-*.jar extract --layers --application-filename app.jar --destination /layers
 
 FROM eclipse-temurin:21-jre-alpine

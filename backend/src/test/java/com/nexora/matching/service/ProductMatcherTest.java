@@ -6,6 +6,7 @@ import com.nexora.matching.service.ProductMatcher.Candidate;
 import com.nexora.matching.service.ProductMatcher.ListingIdentity;
 import com.nexora.matching.service.ProductMatcher.Outcome;
 import com.nexora.matching.service.ProductMatcher.Result;
+import com.nexora.normalization.ProductNormalizer;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

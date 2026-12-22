@@ -70,7 +70,8 @@ public class OptimizationService {
             "Prices are each listing's latest observed price; an IN_STOCK seller is assumed to have the requested quantity.",
             "Item shipping is per unit as reported by the source. Delivery and order fees are per store order.",
             "A store's minimum order value is checked against the item subtotal before discounts.",
-            "At most one coupon per order: the best eligible one. Coupons apply to the item subtotal only.",
+            "At most one coupon per order: the best eligible one. Coupons apply to the item subtotal only; "
+                    + "one limited to certain products counts only those.",
             "Excluded costs: optional services (express delivery, gift wrap, extended warranty), payment-method "
                     + "offers, cashback and taxes not included in the listed price.");
 
@@ -211,7 +212,7 @@ public class OptimizationService {
             if (CURRENCY.equals(c.getCurrency())) {
                 couponsByStore.computeIfAbsent(c.getStoreId(), k -> new ArrayList<>()).add(new Coupon(c.getCode(),
                         c.getDiscountType(), c.getDiscountValue(), c.getMaxDiscount(), c.getMinSubtotal(),
-                        c.getValidFrom(), c.getValidTo(), c.isActive()));
+                        c.getValidFrom(), c.getValidTo(), c.isActive(), c.getProductIds()));
             }
         }
         Map<Long, StoreTerms> terms = new HashMap<>();

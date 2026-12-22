@@ -1,8 +1,8 @@
 package com.nexora.ingestion.service;
 
 import com.nexora.ingestion.adapter.SourceRecord;
-import com.nexora.matching.service.ProductNormalizer;
-import com.nexora.matching.service.ProductNormalizer.AttributeExtraction;
+import com.nexora.normalization.ProductNormalizer.AttributeExtraction;
+import com.nexora.normalization.ProductNormalizer;
 import com.nexora.pricing.domain.Availability;
 import com.nexora.pricing.domain.ListingSnapshot;
 import java.math.BigDecimal;

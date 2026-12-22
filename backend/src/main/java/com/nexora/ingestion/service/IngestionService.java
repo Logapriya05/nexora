@@ -1,5 +1,6 @@
 package com.nexora.ingestion.service;
 
+import com.nexora.alerts.service.AlertFailureService;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.ResourceNotFoundException;
 import com.nexora.ingestion.adapter.CsvSourceAdapter;
@@ -66,11 +67,13 @@ public class IngestionService {
     private final Map<String, SourceFetcher> fetchers;
     private final int maxRows;
     private final MeterRegistry meters;
+    private final AlertFailureService alertFailures;
 
     public IngestionService(SourceRepository sources, IngestionJobRepository jobs, IngestionErrorRepository errors,
                             IngestionJobRecorder recorder, ListingImportWriter writer,
                             IngestionProperties properties, List<SourceFetcher> fetchers, Clock clock,
-                            MeterRegistry meters) {
+                            MeterRegistry meters, AlertFailureService alertFailures) {
+        this.alertFailures = alertFailures;
         this.meters = meters;
         this.sources = sources;
         this.jobs = jobs;
@@ -121,6 +124,11 @@ public class IngestionService {
         IngestionJob next = recorder.startRetry(jobId, queued);
         return next.getStatus() == IngestionStatus.PENDING ? next
                 : runFile(next.getId(), sourceId, recorder.payload(next.getId()));
+    }
+
+    /** Only while the job still waits in the queue. */
+    public IngestionJob cancel(long jobId) {
+        return recorder.cancel(jobId);
     }
 
     /** Called by the worker for a job it has claimed. */
@@ -279,6 +287,9 @@ public class IngestionService {
             ListingImportWriter.Outcome outcome =
                     rowRetry.call(() -> writer.write(jobId, sourceId, origin, listing, false));
             meters.counter("nexora.alerts.failures").increment();
+            ListingImportWriter.AlertFailedException failure = (ListingImportWriter.AlertFailedException)
+                    (e instanceof ListingImportWriter.AlertFailedException ? e : e.getCause());
+            alertFailures.record(failure.productIds(), jobId, failure.getCause());
             log.error("Job {} line {}: price saved, but its alerts could not be checked", jobId, listing.rowNumber(), e);
             return outcome;
         }

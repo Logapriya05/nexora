@@ -11,6 +11,7 @@ import {
 } from './api'
 import { FreshnessBadge } from './FreshnessBadge'
 import { PriceHistoryPanel } from './PriceHistoryPanel'
+import { LoadError } from './LoadError'
 
 type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T }
 type Tagged<T> = { forFilters: ListingFilters; load: Load<T> }
@@ -126,11 +127,7 @@ export function ListingsView() {
       <main className="layout">
         <section className="results">
           {results.state === 'loading' && <p className="status">Loading listings…</p>}
-          {results.state === 'error' && (
-            <p className="status error" role="alert">
-              {results.message}
-            </p>
-          )}
+          {results.state === 'error' && <LoadError message={results.message} />}
           {results.state === 'ready' && results.data.content.length === 0 && (
             <p className="status">No listings match these filters.</p>
           )}

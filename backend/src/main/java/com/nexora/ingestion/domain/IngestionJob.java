@@ -96,15 +96,30 @@ public class IngestionJob {
         return job.queue();
     }
 
-    /** Leaves the work to the background worker. */
+    /** Leaves the work of a new job to the background worker. */
     public IngestionJob queue() {
+        if (id != null) {
+            throw new IllegalStateException("Only a new job can be queued");
+        }
         this.status = IngestionStatus.PENDING;
         return this;
     }
 
     public void start(Instant now) {
-        this.status = IngestionStatus.RUNNING;
+        moveTo(IngestionStatus.RUNNING);
         this.startedAt = now;
+    }
+
+    public void cancel(Instant now) {
+        moveTo(IngestionStatus.CANCELLED);
+        this.completedAt = now;
+    }
+
+    private void moveTo(IngestionStatus next) {
+        if (!status.canBecome(next)) {
+            throw new IllegalStateException("Job " + id + " is " + status + " and cannot become " + next);
+        }
+        this.status = next;
     }
 
     /** The next attempt: the same file again, or a new fetch. This job gives up its own retry. */
@@ -130,17 +145,17 @@ public class IngestionJob {
         this.observationsCreated = c.observationsCreated();
         this.completedAt = now;
         if (c.failed() == 0) {
-            this.status = IngestionStatus.COMPLETED;
+            moveTo(IngestionStatus.COMPLETED);
         } else if (c.succeeded() > 0) {
-            this.status = IngestionStatus.PARTIALLY_FAILED;
+            moveTo(IngestionStatus.PARTIALLY_FAILED);
         } else {
-            this.status = IngestionStatus.FAILED;
+            moveTo(IngestionStatus.FAILED);
             this.failureReason = "Every record failed validation or could not be saved";
         }
     }
 
     public void fail(String reason, Instant now) {
-        this.status = IngestionStatus.FAILED;
+        moveTo(IngestionStatus.FAILED);
         this.failureReason = reason.length() > 500 ? reason.substring(0, 497) + "..." : reason;
         this.completedAt = now;
     }

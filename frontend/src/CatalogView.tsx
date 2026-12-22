@@ -15,6 +15,7 @@ import {
 } from './api'
 import { ProductImage } from './ProductImage'
 import { hrefTo } from './route'
+import { LoadError } from './LoadError'
 
 // Each result remembers which search produced it; a result for an older search means "loading".
 type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T }
@@ -154,11 +155,7 @@ export function CatalogView({ category = '', query = '' }: { category?: string; 
 
       <main>
         {results.state === 'loading' && <p className="status">Loading products…</p>}
-        {results.state === 'error' && (
-          <p className="status error" role="alert">
-            {results.message}
-          </p>
-        )}
+        {results.state === 'error' && <LoadError message={results.message} />}
         {results.state === 'ready' && results.data.content.length === 0 && (
           <p className="status">No products match these filters. Clear them, or try a shorter word.</p>
         )}

@@ -26,6 +26,14 @@ class PriceCalculationsTest {
     }
 
     @Test
+    void unchangedPriceIsNoChange() {
+        PriceChange c = PriceChange.between(d("145.00"), d("145.00"));
+        assertThat(c.amount()).isEqualByComparingTo("0");
+        assertThat(c.percent()).isEqualByComparingTo("0");
+        assertThat(c.direction()).isEqualTo(PriceChange.Direction.UNCHANGED);
+    }
+
+    @Test
     void percentRoundsHalfUpOnce() {
         assertThat(PriceChange.between(d("145.00"), d("134.00")).percent()).isEqualTo(d("-7.59"));
         assertThat(PriceChange.between(d("200.00"), d("201.01")).percent()).isEqualTo(d("0.51"));

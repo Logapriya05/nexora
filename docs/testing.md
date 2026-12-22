@@ -1,0 +1,50 @@
+# Testing
+
+Measured on 2026-12-22 with `./mvnw verify` in the cloud container (Java 21, PostgreSQL 16 in Docker), 84 seconds.
+
+| Kind | Runs with | Tests | Result |
+|---|---|---|---|
+| Unit and web-layer tests | `mvnw test`, no Docker | 424 | all pass |
+| Integration tests (`*IT`): the whole application on a real PostgreSQL | `mvnw verify`, needs Docker | 131 | all pass |
+
+300 of the 424 are the same optimizer test with 300 random lists, compared with a brute-force search.
+
+## Coverage
+94 % of the lines and 84 % of the branches, both kinds of tests together (JaCoCo; report in `backend/target/site/jacoco` and in every CI run).
+There is no minimum that fails the build: the number shows where to look, and a test written only to raise it proves nothing.
+
+| Module | Lines | Branches |
+|---|---|---|
+| `alerts` | 95 % | 86 % |
+| `audit` | 100 % | 100 % |
+| `catalog` | 98 % | 87 % |
+| `common` | 99 % | 77 % |
+| `follows` | 100 % | 100 % |
+| `identity` | 98 % | 83 % |
+| `ingestion` | 93 % | 81 % |
+| `lists` | 91 % | 77 % |
+| `mandi` | 90 % | 72 % |
+| `matching` | 98 % | 86 % |
+| `mockseller` | 97 % | 62 % |
+| `normalization` | 99 % | 88 % |
+| `optimization` | 94 % | 92 % |
+| `pricing` | 83 % | 60 % |
+| `showcase` | 98 % | 95 % |
+| `source` | 91 % | 81 % |
+
+`pricing` is the lowest: not every combination of the listing search filters is tested.
+
+## What the less usual tests are for
+| Test | Guards against |
+|---|---|
+| `ArchitectureTest` | circles between modules, transactions in controllers |
+| `QueryCountIT` | a page that needs more queries when it has more rows |
+| `OpenApiIT` | API documentation that says something else about logging in than the application does |
+| `MigrationIT` | migrations that need the demo data or cannot run on a database with old data |
+| `ShoppingOptimizerTest.multiStoreEqualsBruteForceOnRandomSmallCases` | a plan that is not the cheapest |
+
+What happens when something breaks is tested too: [failure-drills.md](failure-drills.md).
+
+## Frontend
+`npm run lint` and `npm run build` (with type check) run in CI. There are no unit tests for the pages. CI starts the finished image and
+`scripts/smoke-test.mjs` goes through the main journey over HTTP. Pages were checked by hand with axe-core and Playwright; the results are in [DAILY_LOG.md](../DAILY_LOG.md).

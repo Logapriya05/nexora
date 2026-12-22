@@ -59,12 +59,18 @@ flowchart LR
       catalog["catalog + pricing<br/>search, offers, history"]
       optimization["lists + optimization<br/>cheapest explained plan"]
     end
+    mandi["mandi<br/>daily wholesale prices"]
     audit["audit"]
   end
 
   db[("PostgreSQL 16<br/>Flyway schema")]
 
+  gov["data.gov.in<br/>official API"]
+
   csv --> browser
+  gov -->|"every evening"| mandi
+  security --> mandi
+  mandi --> db
   browser -->|"/api/v1, session cookie"| security
   security --> ingestion
   security --> catalog
@@ -77,7 +83,7 @@ flowchart LR
   read --> db
 ```
 
-Modules, data model and request flows: [docs/architecture.md](docs/architecture.md).
+Modules and request flows: [docs/architecture.md](docs/architecture.md). All tables: [docs/data-model.md](docs/data-model.md).
 
 ## Prerequisites
 
@@ -178,6 +184,9 @@ $env:NEXORA_DEMO_PASSWORD="the-password-you-chose"
 node scripts/smoke-test.mjs http://localhost:8080
 ```
 
+Both commands first run Checkstyle ([checkstyle.xml](backend/checkstyle.xml): unused code, missing braces and similar mistakes). `verify` also writes the test
+coverage to `backend/target/site/jacoco/index.html`.
+
 Integration tests start their own throwaway PostgreSQL 16 container (Testcontainers) on a random port, so they never touch
 the `docker compose` database. GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs `verify`, the frontend lint and the
 frontend build on every pull request and on `main`, then starts the image and runs the smoke test against it.
@@ -210,6 +219,7 @@ frontend build on every pull request and on `main`, then starts the image and ru
 | POST | `/api/v1/admin/sources` | Register a source (`name`, `sourceType`, `termsReference`) |
 | POST | `/api/v1/admin/ingestion-jobs` | Import a CSV (multipart `sourceId`, `file`); returns the finished job, or with `async=true` a queued one (202) |
 | POST | `/api/v1/admin/ingestion-jobs` | JSON `{"sourceId":4}`: queue reading a source over the network (202) |
+| POST | `/api/v1/admin/ingestion-jobs/{id}/cancel` | Take a waiting job out of the queue; 409 once it has started |
 | POST | `/api/v1/admin/ingestion-jobs/{id}/retry` | Run a failed job again as a new job (stored file, or a new fetch); 409 if a retry cannot help |
 | PUT | `/api/v1/admin/sources/{id}/owner` | `{"userId":4}` lets that partner upload to the source; `null` removes the partner |
 | PATCH | `/api/v1/admin/sources/{id}` | Pause or resume imports: `{"status":"PAUSED"}` or `{"status":"ACTIVE"}` |
@@ -221,7 +231,8 @@ frontend build on every pull request and on `main`, then starts the image and ru
 | POST | `/api/v1/partner/feeds` | Upload a CSV (multipart `sourceId`, `file`); queued (202) |
 | GET | `/api/v1/partner/feeds`, `/{id}`, `/{id}/errors` | The partner's own feeds, status and row errors; 404 for anyone else's |
 | GET | `/api/v1/admin/match-reviews?status=NEEDS_REVIEW` | Review queue with suggested product, score and reasons |
-| POST | `/api/v1/admin/match-reviews/{listingId}/decision` | `{"action":"APPROVE","productId":1}` or `{"action":"REJECT"}` |
+| POST | `/api/v1/admin/match-reviews/{listingId}/decision` | `{"action":"APPROVE","productId":1}`, `{"action":"REJECT"}`, or `REASSIGN` with a `productId` for a listing that is already decided |
+| GET | `/api/v1/admin/alert-failures?limit=` | Alert checks that failed, with the reason and whether repeating them worked |
 | POST | `/api/v1/admin/match-reviews/{listingId}/product` | Create the product a listing has no match for (`categoryId`, `brand`, `model`, `title`) |
 | POST | `/api/v1/admin/categories` | Add a category (`name`, optional `parentId`) |
 | PATCH | `/api/v1/admin/categories/{id}` | Rename it: `{"name":"Phones"}`; the slug stays |
@@ -292,6 +303,7 @@ fields such as `runId`, `listId`, `jobId`, `durationMs`, set `NEXORA_LOG_FORMAT=
 
 - [DAILY_LOG.md](DAILY_LOG.md): what was done each day, with real command results
 - [DECISIONS.md](DECISIONS.md): architecture decisions and trade-offs
+- [docs/testing.md](docs/testing.md): what is tested, how, and how much of the code
 - [docs/performance/README.md](docs/performance/README.md): index tuning and a load test, with measured results
 - [docs/scope.md](docs/scope.md): users, journeys, definitions, and what is out of scope
 - [docs/data-sources.md](docs/data-sources.md): where the data comes from and why it may be used

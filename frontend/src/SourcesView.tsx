@@ -13,6 +13,7 @@ import {
   type UserAdmin,
 } from './api'
 import { FreshnessBadge } from './FreshnessBadge'
+import { LoadError } from './LoadError'
 
 /** How current each source's prices are, and a switch to pause imports from it. */
 export function SourcesView() {
@@ -66,11 +67,7 @@ export function SourcesView() {
     <main className="results">
       <p className="muted">Fresh: seen in the last 24 hours. Aging: up to 7 days. Stale: older, so the price may have changed.
         Fetch now reads a source over the network; the result is also listed under Import CSV.</p>
-      {error && (
-        <p className="status error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <LoadError message={error} canRetry={sources === null} />}
       {!sources && !error && <p className="status">Loading…</p>}
       {sources && (
         <table className="plain">

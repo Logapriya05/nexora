@@ -137,7 +137,7 @@ export interface IngestionJob {
   sourceId: number
   /** FETCH jobs read the source over the network; FILE jobs an uploaded file. */
   kind: 'FILE' | 'FETCH'
-  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'PARTIALLY_FAILED' | 'FAILED'
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'PARTIALLY_FAILED' | 'FAILED' | 'CANCELLED'
   fileName: string | null
   startedAt: string
   completedAt: string | null
@@ -495,6 +495,11 @@ export function uploadCsv(area: ImportArea, sourceId: number, file: File) {
   return getJson<IngestionJob>(jobsPath(area), undefined, { method: 'POST', body })
 }
 
+/** Only a job that is still waiting; 409 once the worker has started it. */
+export function cancelJob(jobId: number) {
+  return sendJson<IngestionJob>('POST', `/api/v1/admin/ingestion-jobs/${jobId}/cancel`)
+}
+
 export function retryJob(jobId: number) {
   return sendJson<IngestionJob>('POST', `/api/v1/admin/ingestion-jobs/${jobId}/retry?async=true`)
 }
@@ -617,7 +622,7 @@ export function fetchReviews(status: MatchStatus, page: number, signal?: AbortSi
   return getJson<Page<ReviewItem>>(`/api/v1/admin/match-reviews?status=${status}&page=${page}&size=${PAGE_SIZE}`, signal)
 }
 
-export function decideReview(listingId: number, action: 'APPROVE' | 'REJECT', productId: number | null, note: string) {
+export function decideReview(listingId: number, action: 'APPROVE' | 'REJECT' | 'REASSIGN', productId: number | null, note: string) {
   return sendJson<unknown>('POST', `/api/v1/admin/match-reviews/${listingId}/decision`, { action, productId, note })
 }
 

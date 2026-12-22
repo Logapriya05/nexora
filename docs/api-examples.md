@@ -131,6 +131,8 @@ api -X POST http://localhost:8080/api/v1/admin/ingestion-jobs/3/retry
 api -X PATCH -H 'Content-Type: application/json' -d '{"status":"PAUSED"}' http://localhost:8080/api/v1/admin/sources/2
 api http://localhost:8080/api/v1/admin/sources/health
 ```
+A job that is still waiting can be cancelled: `api -X POST http://localhost:8080/api/v1/admin/ingestion-jobs/7/cancel` (409 once it has started).
+
 A 1,500-row import killed after 163 rows, then retried:
 ```json
 {"id":4,"status":"COMPLETED","recordsSeen":1500,"recordsSucceeded":1500,"recordsDuplicate":163,
@@ -175,6 +177,9 @@ curl -X POST -H "Content-Type: application/json" -d '{"action":"APPROVE","produc
 {"id":10,"listingId":22,"productId":1,"decision":"APPROVED","ruleVersion":"manual","score":null,
  "reasons":"manual review: seller confirmed 128 GB","reviewerId":1,"decidedAt":"2026-12-21T18:42:07.489332394Z"}
 ```
+
+A wrong match, also an automatic one, is corrected with `{"action":"REASSIGN","productId":2}`: 409 if the listing is not decided yet or the product is a
+different variant. Matched and rejected listings are listed with `?status=MATCHED` and `?status=REJECTED`.
 
 ## Price history
 ```bash
@@ -292,6 +297,11 @@ POST /api/v1/price-alerts {"productId":1,"conditionType":"PERCENT_DROP","thresho
 # Same product and condition again              -> 409 "You already have this kind of alert for this product; ..."
 # PERCENT_DROP without a current in-stock price -> 409
 GET  /api/v1/price-alerts/deliveries/unread     -> {"unread":2} after an import at 19500.00
+```
+
+Alert checks that failed (ADMIN), newest first; `status` is `PENDING`, `RESOLVED` or `GAVE_UP`:
+```text
+GET /api/v1/admin/alert-failures?limit=20
 ```
 
 ## Metrics

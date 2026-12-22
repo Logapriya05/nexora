@@ -38,6 +38,10 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 @Configuration
 public class SecurityConfig {
 
+    /** GET requests that need no login. The API documentation is derived from this list too. */
+    static final String[] GUEST_READS = {"/api/v1/home", "/api/v1/categories", "/api/v1/product-attributes",
+            "/api/v1/products/**", "/api/v1/listings/**", "/api/v1/sources", "/api/v1/stores", "/api/v1/mandi-prices/**"};
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AccountService accounts, CsrfTokenRepository csrfTokens,
                                             SecurityContextRepository contexts, RateLimitProperties rateLimits,
@@ -51,9 +55,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/admin/match-reviews/**").hasAnyRole("REVIEWER", "ADMIN")
                         .requestMatchers("/api/v1/partner/**").hasRole("PARTNER")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/home", "/api/v1/categories", "/api/v1/product-attributes", "/api/v1/products/**",
-                                "/api/v1/listings/**", "/api/v1/sources", "/api/v1/stores",
-                                "/api/v1/mandi-prices/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, GUEST_READS).permitAll()
                         // Synthetic products of the demo seller, which the ingestion worker reads over HTTP.
                         .requestMatchers(HttpMethod.GET, "/mock-seller/v1/products").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()

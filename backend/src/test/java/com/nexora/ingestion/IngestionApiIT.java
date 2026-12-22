@@ -35,6 +35,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * CSV import end to end against PostgreSQL with the demo seed. Each test registers its own
@@ -68,6 +69,9 @@ class IngestionApiIT {
     @Autowired
     @Qualifier("interruptedJobRecovery")
     ApplicationRunner startupRecovery;
+
+    @Autowired
+    TransactionTemplate transaction;
 
     long sourceId;
 
@@ -261,6 +265,66 @@ class IngestionApiIT {
         assertThat(externalIds()).containsExactly("T-1", "T-2", "T-3");
         assertThat(countObservations()).isEqualTo(4);
         assertThat(jdbc.queryForObject("select count(*) from stores where source_id = ?", Integer.class, sourceId)).isEqualTo(1);
+    }
+
+    /** One transaction around insert and cancel, so that the worker cannot take the job in between. */
+    @Test
+    void aWaitingJobCanBeCancelledOnceAndNeverRuns() throws Exception {
+        Long job = transaction.execute(tx -> {
+            Long id = jdbc.queryForObject("insert into ingestion_jobs (source_id, status, file_name) values (?, 'PENDING', 'it.csv')"
+                    + " returning id", Long.class, sourceId);
+            jdbc.update("insert into ingestion_payloads (job_id, content) values (?, ?)", id, CSV.getBytes(StandardCharsets.UTF_8));
+            try {
+                mvc.perform(post("/api/v1/admin/ingestion-jobs/" + id + "/cancel"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.status").value("CANCELLED"))
+                        .andExpect(jsonPath("$.retryable").value(false));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return id;
+        });
+        mvc.perform(post("/api/v1/admin/ingestion-jobs/" + job + "/cancel")).andExpect(status().isConflict());
+        assertThat(storedFiles()).isZero();
+        assertThat(externalIds()).isEmpty();
+        assertThat(jdbc.queryForList("select action from audit_events where entity_type = 'INGESTION_JOB' and entity_id = ?",
+                String.class, job)).containsExactly("IMPORT_CANCELLED");
+
+        long finished = importCsv().get("id").asLong();
+        mvc.perform(post("/api/v1/admin/ingestion-jobs/" + finished + "/cancel")).andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/admin/ingestion-jobs/999999999/cancel")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aWrongMatchCanBeMovedToAnotherProduct() throws Exception {
+        importCsv();
+        long listing = listingId("T-2"); // no storage stated, so it fits both sizes
+        decide(listing, "REASSIGN", 1, 409); // not decided yet
+        decide(listing, "APPROVE", 1, 200);
+        decide(listing, "REASSIGN", 1, 409); // already there
+        decide(listing, "REASSIGN", 2, 200);
+        mvc.perform(get("/api/v1/listings/" + listing))
+                .andExpect(jsonPath("$.matchStatus").value("MATCHED"))
+                .andExpect(jsonPath("$.productId").value(2));
+        decide(listingId("T-1"), "REASSIGN", 1, 409); // 256 GB is not 128 GB
+        assertThat(jdbc.queryForList("select decision from match_decisions where listing_id = ? order by id",
+                String.class, listing)).containsExactly("NEEDS_REVIEW", "APPROVED", "REASSIGNED");
+        assertThat(jdbc.queryForObject("select metadata ->> 'fromProductId' from audit_events where action = 'MATCH_REASSIGNED'"
+                + " and entity_id = ?", String.class, listing)).isEqualTo("1");
+
+        long unmatched = listingId("T-3");
+        decide(unmatched, "REJECT", null, 200);
+        mvc.perform(get("/api/v1/admin/match-reviews").param("status", "REJECTED").param("size", "50"))
+                .andExpect(jsonPath("$.content[?(@.listingId == " + unmatched + ")]").exists());
+        importCsv(); // importing again never undoes a person's decision
+        mvc.perform(get("/api/v1/listings/" + listing)).andExpect(jsonPath("$.productId").value(2));
+        mvc.perform(get("/api/v1/listings/" + unmatched)).andExpect(jsonPath("$.matchStatus").value("REJECTED"));
+    }
+
+    private void decide(long listing, String action, Integer productId, int expectedStatus) throws Exception {
+        mvc.perform(post("/api/v1/admin/match-reviews/" + listing + "/decision").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"" + action + "\",\"productId\":" + productId + "}"))
+                .andExpect(status().is(expectedStatus));
     }
 
     @Test

@@ -77,6 +77,12 @@ public class IngestionController {
         return respond(ingestion.retry(jobId, async));
     }
 
+    @Operation(summary = "Take a waiting job out of the queue; 409 once it has started")
+    @PostMapping("/{jobId}/cancel")
+    public IngestionJobDto cancel(@PathVariable @Min(1) long jobId) {
+        return toDto(ingestion.cancel(jobId));
+    }
+
     /** Files that cannot be a CSV are refused before a job exists. What is inside is checked by the import. */
     static String checkedName(MultipartFile file) {
         if (file.isEmpty()) {

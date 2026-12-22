@@ -137,6 +137,20 @@ class IngestionJobRecorder {
         return next;
     }
 
+    /** The row lock decides against the worker: either it has claimed the job, or the job is cancelled. */
+    @Transactional
+    public IngestionJob cancel(long jobId) {
+        IngestionJob job = jobs.findByIdForUpdate(jobId)
+                .orElseThrow(() -> new ResourceNotFoundException("Ingestion job", jobId));
+        if (job.getStatus() != IngestionStatus.PENDING) {
+            throw new ConflictException("Job " + jobId + " is " + job.getStatus() + "; only a waiting job can be cancelled");
+        }
+        job.cancel(clock.instant());
+        deletePayload(jobId);
+        audit.record(AuditAction.IMPORT_CANCELLED, jobId, Map.of("sourceId", job.getSourceId()));
+        return job;
+    }
+
     /** See {@link InterruptedJobRecovery}. Jobs from before payloads were stored cannot be retried. */
     @Transactional
     public int failInterrupted(Instant startedBefore) {
