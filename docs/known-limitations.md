@@ -71,6 +71,8 @@ Honest list of what is missing or partial. Updated on 2026-12-22.
 - Metrics are read at `/actuator/metrics`. They restart at zero with the application, and there are no dashboards or alerts on them.
 
 ## Data
+- The daily prices of the live site are calculated, not collected. They follow plausible patterns but say nothing about real shops.
+- Demo accounts are limited per address like logins, and deleted after a day.
 - All seed brands, stores, URLs (`example.invalid`) and prices are synthetic. Seed timestamps are fixed
   (1 and 15 December 2026), so seed offers show as AGING and then STALE. That is intentional.
 - `samples/demo-prices.csv` is synthetic too and is meant for source 2 (`Demo CSV Feed (synthetic)`, type MOCK),

@@ -20,11 +20,11 @@ public class FollowService {
     /** lowestPrice is the cheapest matched in-stock offer, as in the catalog; null when there is none. */
     public record FollowedProductDto(Long productId, String brand, String model, String title, String status,
                                      long inStockOfferCount, BigDecimal lowestPrice, String currency,
-                                     long activeAlerts, Instant followedAt) {
+                                     long activeAlerts, Instant followedAt, String imageKey) {
     }
 
     private static final String LIST = """
-            select p.id, p.brand, p.model, p.normalized_title, p.status, f.created_at,
+            select p.id, p.brand, p.model, p.normalized_title, p.status, p.image_key, f.created_at,
                    coalesce(o.offers, 0) as offers, o.lowest, o.currency,
                    (select count(*) from price_alerts a
                     where a.user_id = f.user_id and a.canonical_product_id = p.id and a.active) as alerts
@@ -59,7 +59,7 @@ public class FollowService {
         return jdbc.query(LIST, (rs, i) -> new FollowedProductDto(rs.getLong("id"), rs.getString("brand"),
                 rs.getString("model"), rs.getString("normalized_title"), rs.getString("status"), rs.getLong("offers"),
                 rs.getBigDecimal("lowest"), rs.getString("currency"), rs.getLong("alerts"),
-                rs.getTimestamp("created_at").toInstant()), currentUser.requireId());
+                rs.getTimestamp("created_at").toInstant(), rs.getString("image_key")), currentUser.requireId());
     }
 
     /** Following again changes nothing, also at the limit. */

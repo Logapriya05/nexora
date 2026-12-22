@@ -9,6 +9,8 @@ Checked on 2026-12-22; free plans change, so read their pages again.
   a processor. Open the site a few minutes before you show it to somebody.
 - Everyone is logged out when it sleeps. Lists, alerts and prices stay in the database.
 - Do not keep it awake with a monitoring service: Neon's free plan covers about 400 hours a month at its smallest size, less than a whole month.
+- [daily-prices.yml](../.github/workflows/daily-prices.yml) opens the site at about 06:05 in India, so the new prices are there before the first
+  visitor. GitHub pauses such schedules after 60 days without a commit; missed days are filled in at the next visit.
 - There are no backups. Keep only demo data in it.
 
 ## 1. Database
@@ -31,7 +33,7 @@ Checked on 2026-12-22; free plans change, so read their pages again.
 
 3. The first start takes several minutes. Then `https://<name>.onrender.com/actuator/health` answers `{"status":"UP"}`.
 
-Visitors can browse without an account or register their own. For a demonstration of the admin screens, log in yourself.
+Visitors can browse without an account, press **Try the demo**, or register their own. For a demonstration of the admin screens, log in yourself.
 
 ## Check it
 

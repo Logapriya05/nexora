@@ -1,0 +1,160 @@
+# SIMULATED DATA. Brands, stores and prices are invented. Read only when nexora.showcase.enabled is true (DECISIONS.md D33).
+# category | brand | model | size or variant | extra words in seller titles | picture | usual price in INR | stores: G grocery, E electronics, H home;
+# * = every such store always has it, so one store can supply the whole list of the demo account
+fruits|Farm Fresh|Banana Robusta|12 pcs||banana|64|G*
+fruits|Farm Fresh|Banana Yelakki|500 g||banana|58|G
+fruits|Farm Fresh|Apple Shimla|1 kg||apple|189|G
+fruits|Farm Fresh|Apple Royal Gala|1 kg||apple|239|G
+fruits|Farm Fresh|Green Apple|1 kg||green-apple|259|G
+fruits|Farm Fresh|Mango Alphonso|1 kg||mango|449|G
+fruits|Farm Fresh|Mango Banganapalli|1 kg||mango|169|G
+fruits|Farm Fresh|Orange Nagpur|1 kg||orange|99|G
+fruits|Farm Fresh|Mosambi Sweet Lime|1 kg||lemon|89|G
+fruits|Farm Fresh|Grapes Thompson Seedless|500 g||grapes|79|G
+fruits|Farm Fresh|Grapes Black Seedless|500 g||grapes|95|G
+fruits|Farm Fresh|Watermelon Kiran|2 kg||watermelon|72|G
+fruits|Farm Fresh|Musk Melon|1 kg||melon|65|G
+fruits|Farm Fresh|Pineapple Queen|1 kg||pineapple|85|G
+fruits|Farm Fresh|Strawberry Mahabaleshwar|200 g||strawberry|99|G
+fruits|Farm Fresh|Blueberries|125 g||blueberries|249|G
+fruits|Farm Fresh|Kiwi Green|3 pcs||kiwi|109|G
+fruits|Farm Fresh|Pear Nashpati|500 g||pear|119|G
+fruits|Farm Fresh|Peach Himachal|500 g||peach|149|G
+fruits|Farm Fresh|Cherries Kashmir|250 g||cherries|229|G
+fruits|Farm Fresh|Avocado Hass|2 pcs||avocado|199|G
+fruits|Farm Fresh|Tender Coconut|2 pcs||coconut|98|G
+vegetables|Farm Fresh|Tomato Hybrid|1 kg||tomato|38|G*
+vegetables|Farm Fresh|Tomato Country|500 g||tomato|24|G
+vegetables|Farm Fresh|Onion Nashik|1 kg||onion|42|G*
+vegetables|Farm Fresh|Onion Sambar|500 g||onion|48|G
+vegetables|Farm Fresh|Potato Agra|1 kg||potato|34|G
+vegetables|Farm Fresh|Sweet Potato|500 g||sweet-potato|36|G
+vegetables|Farm Fresh|Carrot Ooty|500 g||carrot|39|G
+vegetables|Farm Fresh|Broccoli|300 g||broccoli|69|G
+vegetables|Farm Fresh|Cucumber|500 g||cucumber|26|G
+vegetables|Farm Fresh|Brinjal Purple|500 g||eggplant|32|G
+vegetables|Farm Fresh|Sweet Corn|2 pcs||corn|38|G
+vegetables|Farm Fresh|Capsicum Green|500 g||capsicum|46|G
+vegetables|Farm Fresh|Cabbage|1 kg||leafy-greens|35|G
+vegetables|Farm Fresh|Spinach Palak|250 g||leafy-greens|22|G
+vegetables|Farm Fresh|Button Mushroom|200 g||mushroom|52|G
+vegetables|Farm Fresh|Ginger|250 g||ginger|38|G
+vegetables|Farm Fresh|Garlic|250 g||garlic|62|G
+vegetables|Farm Fresh|Peas Shelled|500 g||peas|74|G
+vegetables|Farm Fresh|French Beans|500 g||peas|45|G
+vegetables|Farm Fresh|Chilli Green|100 g||chilli|12|G
+vegetables|Farm Fresh|Lemon|6 pcs||lemon|30|G
+staples|Harvest Gold|Basmati Rice 5kg||Bag|rice|629|G
+staples|Harvest Gold|Basmati Rice 1kg||Bag|rice|142|G
+staples|Harvest Gold|Sona Masoori Rice|5 kg||rice|389|G*
+staples|Harvest Gold|Ponni Boiled Rice|10 kg||rice|640|G
+staples|Annapoorna Mills|Whole Wheat Atta|5 kg||wheat|265|G
+staples|Annapoorna Mills|Whole Wheat Atta|10 kg||wheat|498|G
+staples|Annapoorna Mills|Rava Sooji|1 kg||wheat|58|G
+staples|Annapoorna Mills|Ragi Flour|1 kg||wheat|72|G
+staples|Dalwala|Toor Dal|1 kg||beans|168|G*
+staples|Dalwala|Moong Dal|1 kg||beans|139|G
+staples|Dalwala|Chana Dal|1 kg||beans|98|G
+staples|Dalwala|Rajma|500 g||beans|92|G
+staples|PureLeaf|Sunflower Oil 1L||Refined|oil|181|G*
+staples|PureLeaf|Groundnut Oil|1 l||oil|235|G
+staples|PureLeaf|Extra Virgin Olive Oil|500 ml||olive|549|G
+staples|Sea Crystal|Iodised Salt|1 kg||salt|26|G
+staples|Sea Crystal|Sugar|1 kg||candy|48|G
+staples|Spice Route|Turmeric Powder|200 g||jar|62|G
+staples|Spice Route|Black Pepper|100 g||jar|115|G
+staples|Spice Route|Sambar Powder|200 g||jar|84|G
+staples|Madhu Forest|Wild Honey|500 g||honey|239|G
+dairy-bakery|Gokul Farms|Toned Milk|1 l||milk|58|G*
+dairy-bakery|Gokul Farms|Full Cream Milk|500 ml||milk|36|G
+dairy-bakery|Gokul Farms|Farm Eggs|12 pcs||egg|94|G
+dairy-bakery|Gokul Farms|Farm Eggs|6 pcs||egg|51|G
+dairy-bakery|Gokul Farms|Salted Butter|500 g||butter|285|G
+dairy-bakery|Gokul Farms|Cow Ghee|1 l||jar|649|G
+dairy-bakery|Gokul Farms|Cheese Slices|200 g||cheese|148|G
+dairy-bakery|Gokul Farms|Fresh Paneer|200 g||cheese|92|G
+dairy-bakery|Oven Street|Sandwich Bread|400 g||bread|48|G
+dairy-bakery|Oven Street|Brown Wheat Bread|400 g||bread|56|G
+dairy-bakery|Oven Street|Butter Croissant|2 pcs||croissant|89|G
+snacks|Crunchway|Butter Cookies|300 g||cookie|75|G
+snacks|Crunchway|Digestive Biscuits|400 g||cookie|92|G
+snacks|Crunchway|Salted Peanuts|500 g||peanuts|118|G
+snacks|Crunchway|California Almonds|500 g||nuts|469|G
+snacks|Crunchway|Cashew Whole|500 g||nuts|529|G
+snacks|Crunchway|Classic Popcorn|150 g||popcorn|65|G
+snacks|Cocoa Lane|Dark Chocolate|100 g||chocolate|149|G
+snacks|Cocoa Lane|Milk Chocolate|100 g||chocolate|110|G
+snacks|Slurpy Bowl|Masala Noodles|420 g||noodles|84|G
+snacks|Slurpy Bowl|Penne Pasta|500 g||pasta|96|G
+snacks|Frosty Peak|Vanilla Ice Cream|700 ml||ice-cream|189|G
+beverages|Malabar Brew|Filter Coffee|500 g||coffee|289|G
+beverages|Malabar Brew|Instant Coffee|100 g||coffee|239|G
+beverages|Nilgiri Estate|Green Tea|100 g||tea|165|G
+beverages|Nilgiri Estate|Assam Tea|500 g||tea|245|G
+beverages|Citrus Grove|Orange Juice|1 l||juice|112|G
+beverages|Citrus Grove|Mixed Fruit Juice|1 l||juice|105|G
+beverages|Citrus Grove|Cola|750 ml||soda|42|G
+personal-care|Velvetine|Shampoo Daily Care|340 ml||lotion|239|H
+personal-care|Velvetine|Body Lotion|400 ml||lotion|325|H
+personal-care|Velvetine|Bathing Soap|pack of 4||soap|152|H
+personal-care|MintGuard|Toothpaste|200 g||toothbrush|118|H
+personal-care|MintGuard|Soft Toothbrush|pack of 3||toothbrush|99|H
+personal-care|KeenEdge|Shaving Razor|pack of 2||razor|179|H
+cleaning|Sparklo|Dishwash Liquid|750 ml||sponge|165|H
+cleaning|Sparklo|Scrub Sponge|pack of 6||sponge|85|H
+cleaning|Sparklo|Detergent Powder|2 kg||bubbles|249|H
+cleaning|Sparklo|Floor Cleaner|1 l||bubbles|189|H
+cleaning|Sparklo|Soft Broom|||broom|149|H
+cleaning|Cloudsoft|Toilet Roll|pack of 10||tissue|335|H
+kitchen|Rasoi Craft|Non Stick Fry Pan 24 cm|||pan|899|H
+kitchen|Rasoi Craft|Pressure Cooker|5 l||pan|1899|H
+kitchen|Rasoi Craft|Chef Knife 8 inch|||knife|449|H
+kitchen|Rasoi Craft|Steel Dinner Set 24 piece|||plate|1799|H
+kitchen|Rasoi Craft|Electric Kettle|1.5 l||teapot|1099|H
+kitchen|Rasoi Craft|Ceramic Teapot|800 ml||teapot|649|H
+kitchen|Lumio|LED Bulb 9W|pack of 4||bulb|329|H
+kitchen|Lumio|Extension Board 4 Socket|||plug|549|H
+smartphones|Novatek|X2|128 GB Black|Smartphone|phone|22999|E
+smartphones|Novatek|X2|256 GB Black|Smartphone|phone|27499|E
+smartphones|Novatek|X2 Pro|256 GB Silver|Smartphone|phone|38999|E
+smartphones|Zentro|Z5 Lite|128 GB Blue|Smartphone|phone|15499|E
+smartphones|Zentro|Z5 Lite|128 GB Green|Smartphone|phone|15499|E
+smartphones|Zentro|Z7|256 GB Black|Smartphone|phone|24999|E
+smartphones|Orbyt|Nova 9|128 GB Purple|Smartphone|phone|18999|E
+smartphones|Orbyt|Nova 9 Max|512 GB Black|Smartphone|phone|46999|E
+smartphones|Orbyt|Neo 3|64 GB White|Smartphone|phone|9999|E
+headphones|Auralis|Buds Pro|White|Earbuds|headphone|4499|E
+headphones|Auralis|Buds Lite|Black|Earbuds|headphone|1799|E
+headphones|Auralis|Q30|over ear Black|Headphones|headphone|7499|E
+headphones|Auralis|Q50 ANC|over ear Silver|Headphones|headphone|12999|E
+headphones|Boomkraft|Bass One|over ear Blue|Headphones|headphone|2499|E
+headphones|Boomkraft|Studio Mic|||microphone|3299|E
+headphones|Boomkraft|Rumble Speaker 20W|Black|Bluetooth|speaker|2999|E
+headphones|Boomkraft|Rumble Soundbar 120W|Black|Bluetooth|speaker|8999|E
+laptops|Kestrel|AirBook 14|512 GB Silver|16GB RAM Laptop|laptop|56990|E
+laptops|Kestrel|AirBook 14|1 TB Silver|16GB RAM Laptop|laptop|64990|E
+laptops|Kestrel|WorkMate 15|512 GB Grey|8GB RAM Laptop|laptop|42990|E
+laptops|Hexaforge|Raptor 16 Gaming|1 TB Black|32GB RAM Laptop|laptop|114990|E
+laptops|Hexaforge|Vision 27 QHD Monitor|||monitor|18999|E
+laptops|Hexaforge|Vision 24 FHD Monitor|||monitor|9499|E
+accessories|Hexaforge|TypeMaster Mechanical Keyboard|Black||keyboard|3499|E
+accessories|Hexaforge|Glide Wireless Mouse|Black||mouse|999|E
+accessories|Hexaforge|PlayPad Controller|White||gamepad|2799|E
+accessories|VoltEdge|Power Bank 20000 mAh|Black||battery|1799|E
+accessories|VoltEdge|Power Bank 10000 mAh|Blue||battery|1099|E
+accessories|VoltEdge|Fast Charger 65W|White||plug|1499|E
+accessories|VoltEdge|USB C Cable 2 m|Black||plug|399|E
+accessories|VoltEdge|Portable SSD|1 TB Black||disk|7499|E
+accessories|VoltEdge|Portable SSD|512 GB Black||disk|4799|E
+wearables|Orbyt|Watch Fit 2|Black|Smartwatch|watch|3999|E
+wearables|Orbyt|Watch Active Pro|Silver|Smartwatch|watch|11999|E
+wearables|Novatek|Band 6|Pink|Fitness Band|watch|2199|E
+tv-cameras|Vividra|43 inch 4K Smart TV|||tv|26999|E
+tv-cameras|Vividra|55 inch 4K Smart TV|||tv|39999|E
+tv-cameras|Vividra|32 inch HD Smart TV|||tv|13499|E
+tv-cameras|Lenscape|M50 Mirrorless Camera|Black||camera|58999|E
+tv-cameras|Lenscape|Action Cam 4K|||camera|14999|E
+sports|Strideo|Football Size 5|||football|649|H
+sports|Strideo|Badminton Racket Set|||badminton|899|H
+sports|Strideo|Cricket Bat English Willow|||cricket|4299|H
+sports|Strideo|Trail Backpack|Black||backpack|1299|H

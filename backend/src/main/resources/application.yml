@@ -79,6 +79,9 @@ nexora:
     imports: ${NEXORA_LIMIT_IMPORTS:20}
     alerts: ${NEXORA_LIMIT_ALERTS:30}
     optimize: ${NEXORA_LIMIT_OPTIMIZE:30}
+  showcase:
+    # A full simulated catalog with new prices every day, and a demo without signing up (DECISIONS.md D33).
+    enabled: ${NEXORA_SHOWCASE:false}
   ingestion:
     max-rows: ${NEXORA_INGESTION_MAX_ROWS:5000}
     allowed-currencies: INR

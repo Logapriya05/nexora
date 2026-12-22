@@ -1,15 +1,18 @@
 package com.nexora.identity.service;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.InvalidRequestException;
 import com.nexora.identity.domain.UserAccount;
 import com.nexora.identity.domain.UserAccountRepository;
 import com.nexora.identity.domain.UserPreferences;
 import com.nexora.identity.domain.UserPreferencesRepository;
-import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import java.util.Locale;
-import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -41,7 +44,7 @@ public class AccountService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String email) {
         return accounts.findByEmail(normalize(email))
-                .filter(account -> account.getPasswordHash() != null)
+                .filter(account -> account.getPasswordHash() != null && !account.isGuest())
                 .map(AccountPrincipal::new)
                 .orElseThrow(() -> new UsernameNotFoundException("No account with a password for this email"));
     }
@@ -67,6 +70,13 @@ public class AccountService implements UserDetailsService {
         }
     }
 
+    /** A throwaway account for one visitor of the demo. */
+    public AccountPrincipal createGuest(Duration lifetime) {
+        Instant now = clock.instant();
+        return new AccountPrincipal(accounts.save(UserAccount.guest(
+                "guest-" + UUID.randomUUID() + "@guest.invalid", "Demo shopper", now, now.plus(lifetime))));
+    }
+
     @Transactional
     public AccountPrincipal rename(long id, String displayName) {
         UserAccount account = accounts.findWithRolesById(id).orElseThrow();
@@ -78,6 +88,9 @@ public class AccountService implements UserDetailsService {
     public AccountPrincipal changePassword(long id, String currentPassword, String newPassword) {
         checkLength(newPassword);
         UserAccount account = accounts.findWithRolesById(id).orElseThrow();
+        if (account.isGuest()) {
+            throw new ConflictException("A demo account has no password; create an account of your own");
+        }
         if (!passwordEncoder.matches(currentPassword, account.getPasswordHash())) {
             throw new InvalidRequestException("The current password is not correct");
         }

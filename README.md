@@ -15,7 +15,7 @@ decimal-safe money, and explainable results.
 > left out on purpose, because no read was slow enough to need it.
 > See [docs/known-limitations.md](docs/known-limitations.md).
 
-All brands, stores and prices in the seed data are **synthetic** and labelled as such.
+All brands, stores and prices are **simulated**; the site says so on every page. Press **Try the demo** there to compare a ready shopping list without signing up.
 
 ## What it does
 
@@ -23,6 +23,7 @@ All brands, stores and prices in the seed data are **synthetic** and labelled as
 - Links each seller's listing to one product by brand, model and attributes. 128 GB and 256 GB are never merged; unclear cases go to a reviewer.
 - Keeps every observed price with its time and source, and marks old prices as aging or stale.
 - Compares a shopping list as one store, several stores or cheapest per item, with delivery, fees and coupons, and explains the result.
+- Shows today's biggest price drops, measured against what the same store asked over the last 30 days.
 - Notifies inside the app when a price falls below a target.
 
 [docs/demo.md](docs/demo.md) shows all of it in about four minutes.
@@ -122,6 +123,10 @@ npm install
 npm run dev
 ```
 
+Set `NEXORA_SHOWCASE=true` before starting the backend for the full catalog of the live site: 157 products in 8 simulated stores, 60 days
+of history, new prices every day at 06:00 in India, and **Try the demo**. It is off by default, so the walkthrough in
+[docs/demo.md](docs/demo.md) keeps its small, fixed numbers. Switching it on marks the offers of the small demo as discontinued.
+
 Different ports (for example when PostgreSQL or something else already uses 5432/8080): set
 `NEXORA_DB_PORT=5433` and `NEXORA_DB_URL=jdbc:postgresql://localhost:5433/nexora` for the database and backend,
 `NEXORA_SERVER_PORT=8081` for the backend, and `NEXORA_API_URL=http://localhost:8081` before `npm run dev`.
@@ -131,6 +136,7 @@ Different ports (for example when PostgreSQL or something else already uses 5432
 | Account | Roles | Can |
 |---|---|---|
 | guest | none | read the catalog, listings and price history |
+| **Try the demo** (with `NEXORA_SHOWCASE=true`) | USER | a private account with a filled list, deleted after a day |
 | `demo@nexora.local`, or anyone who registers | USER | own shopping lists, optimization runs, followed products and price alerts |
 | `partner@nexora.local` | USER, PARTNER | upload feeds into the sources assigned to them (**My feeds**) |
 | `reviewer@nexora.local` | USER, REVIEWER | match review queue, creating products for listings that have none |
@@ -182,6 +188,8 @@ frontend build on every pull request and on `main`, then starts the image and ru
 | GET | `/actuator/health` | Liveness/readiness (includes DB check) |
 | GET | `/api/v1/auth/session` | Logged-in user or `null`; sets the CSRF cookie |
 | POST | `/api/v1/auth/register`, `/login`, `/logout` | Create a USER account; start and end a session |
+| POST | `/api/v1/auth/demo` | Start a private demo account and log in; only with `NEXORA_SHOWCASE=true` |
+| GET | `/api/v1/home` | Start page: counts, biggest price drops, categories |
 | GET | `/api/v1/categories` | Category list (flat, with `parentId`) |
 | GET | `/api/v1/products?query=&category=&brand=&attribute=&storeId=&minPrice=&maxPrice=&availability=&freshness=&sort=&page=&size=` | Search with pagination (`size` 1–50). `attribute=storage_gb:128` can be repeated; `sort` is `NAME`, `PRICE_ASC` or `PRICE_DESC`. One offer must meet all offer filters; only in-stock offers count unless `availability` is given |
 | GET | `/api/v1/product-attributes` | Common attribute values for the filter |
@@ -263,8 +271,10 @@ fields such as `runId`, `listId`, `jobId`, `durationMs`, set `NEXORA_LOG_FORMAT=
 
 ## Screenshots
 
+![Start page with today's price drops](docs/screenshots/home.png)
+![Product page: every store and the price history](docs/screenshots/product.png)
 ![Shopping list comparison with explained multi-store plan](docs/screenshots/optimization.png)
-![Catalog with offers and price history](docs/screenshots/catalog.png)
+![Catalog](docs/screenshots/catalog.png)
 ![Review queue: the listing next to the suggested product](docs/screenshots/review.png)
 ![Importing the same CSV again: every row a duplicate, rejected rows explained](docs/screenshots/import-rerun.png)
 ![Listings and price history](docs/screenshots/listings-history.png)

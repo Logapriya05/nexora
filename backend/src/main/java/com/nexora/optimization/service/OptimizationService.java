@@ -2,6 +2,8 @@ package com.nexora.optimization.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nexora.catalog.domain.ProductAttribute;
+import com.nexora.catalog.service.PackSize;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.ResourceNotFoundException;
 import com.nexora.identity.domain.UserPreferences;
@@ -225,8 +227,8 @@ public class OptimizationService {
 
     private static Demand toDemand(ShoppingListItem item) {
         var p = item.getProduct();
-        String attributes = p.getAttributes().stream().map(a -> a.getNormalizedValue())
-                .collect(Collectors.joining(", "));
+        String attributes = PackSize.describe(p.getAttributes().stream()
+                .collect(Collectors.toMap(ProductAttribute::getAttributeKey, ProductAttribute::getNormalizedValue)));
         String name = p.getBrand() + " " + p.getModel() + (attributes.isEmpty() ? "" : " (" + attributes + ")");
         return new Demand(p.getId(), name, item.getQuantity());
     }

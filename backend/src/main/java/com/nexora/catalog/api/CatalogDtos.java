@@ -24,7 +24,15 @@ public final class CatalogDtos {
             String status,
             long inStockOfferCount,
             BigDecimal lowestPrice,
-            String currency) {
+            BigDecimal highestPrice,
+            String currency,
+            String variant,
+            String imageKey,
+            UnitPriceDto unitPrice) {
+    }
+
+    /** What one kg, litre or piece costs at the lowest price, so that pack sizes can be compared. */
+    public record UnitPriceDto(BigDecimal amount, String unit) {
     }
 
     public record AttributeDto(String key, String value) {
@@ -40,7 +48,11 @@ public final class CatalogDtos {
             List<AttributeDto> attributes,
             long inStockOfferCount,
             BigDecimal lowestPrice,
-            String currency) {
+            BigDecimal highestPrice,
+            String currency,
+            String variant,
+            String imageKey,
+            UnitPriceDto unitPrice) {
     }
 
     public record ListingDto(

@@ -6,6 +6,8 @@ import com.nexora.alerts.domain.PriceAlertRepository;
 import com.nexora.alerts.domain.PriceAlertRepository.BestOffer;
 import com.nexora.catalog.domain.CanonicalProduct;
 import com.nexora.catalog.domain.CanonicalProductRepository;
+import com.nexora.catalog.domain.ProductAttribute;
+import com.nexora.catalog.service.PackSize;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.InvalidRequestException;
 import com.nexora.common.api.PageResponse;
@@ -14,7 +16,10 @@ import com.nexora.identity.service.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -115,8 +120,9 @@ public class AlertService {
         long userId = currentUser.requireId();
         long total = jdbc.queryForObject("select count(*) from alert_deliveries d join price_alerts a on a.id = d.alert_id"
                 + " where a.user_id = ?", Long.class, userId);
+        Map<Long, String> titles = new HashMap<>();
         List<DeliveryDto> rows = jdbc.query("""
-                select d.id, d.alert_id, p.id as product_id, p.normalized_title, o.price, d.target_price, o.currency,
+                select d.id, d.alert_id, p.id as product_id, o.price, d.target_price, o.currency,
                        l.id as listing_id, s.name as store_name, o.observed_at, d.delivered_at, d.status
                 from alert_deliveries d
                 join price_alerts a on a.id = d.alert_id
@@ -128,7 +134,8 @@ public class AlertService {
                 order by d.id desc
                 limit ? offset ?
                 """, (rs, i) -> new DeliveryDto(rs.getLong("id"), rs.getLong("alert_id"), rs.getLong("product_id"),
-                rs.getString("normalized_title"), rs.getBigDecimal("price"), rs.getBigDecimal("target_price"),
+                titles.computeIfAbsent(rs.getLong("product_id"), id -> title(products.findById(id).orElseThrow())),
+                rs.getBigDecimal("price"), rs.getBigDecimal("target_price"),
                 rs.getString("currency"), rs.getLong("listing_id"), rs.getString("store_name"),
                 rs.getTimestamp("observed_at").toInstant(), rs.getTimestamp("delivered_at").toInstant(),
                 "READ".equals(rs.getString("status"))), userId, size, (long) page * size);
@@ -167,8 +174,15 @@ public class AlertService {
         return new ConflictException("You already have this kind of alert for this product; change its threshold instead");
     }
 
+    /** Brand, model and size or colour, because sizes of one model are different products. */
+    private static String title(CanonicalProduct p) {
+        String variant = PackSize.describe(p.getAttributes().stream()
+                .collect(Collectors.toMap(ProductAttribute::getAttributeKey, ProductAttribute::getNormalizedValue)));
+        return p.getBrand() + " " + p.getModel() + (variant.isEmpty() ? "" : ", " + variant);
+    }
+
     private static AlertDto toDto(PriceAlert a) {
-        return new AlertDto(a.getId(), a.getProduct().getId(), a.getProduct().getNormalizedTitle(),
+        return new AlertDto(a.getId(), a.getProduct().getId(), title(a.getProduct()),
                 a.getConditionType().name(), a.getThreshold(), a.getBaselinePrice(), a.targetPrice(), a.getCurrency(),
                 a.isActive(), a.isTriggered(), a.getCreatedAt());
     }

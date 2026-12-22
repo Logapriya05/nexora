@@ -34,6 +34,10 @@ public interface CanonicalProductRepository
             """)
     List<AttributeValue> findCommonAttributes(Pageable limit);
 
+    /** The attributes of one page of products in one query. */
+    @Query("select a from ProductAttribute a where a.product.id in :productIds order by a.attributeKey")
+    List<ProductAttribute> findAttributes(@Param("productIds") Collection<Long> productIds);
+
     /** Detail view: load category and attributes in one round trip instead of lazy N+1 loads. */
     @EntityGraph(attributePaths = {"category", "attributes"})
     Optional<CanonicalProduct> findWithDetailsById(Long id);

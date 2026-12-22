@@ -26,6 +26,12 @@ services:
         value: -XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError -XX:TieredStopAtLevel=1
       - key: NEXORA_DB_POOL_SIZE
         value: "3"
+      # The full catalog with prices simulated every day, and "Try the demo" (DECISIONS.md D33)
+      - key: NEXORA_SHOWCASE
+        value: "true"
+      # Lets a list of nine products in four stores still get the exact multi-store plan.
+      - key: NEXORA_OPTIMIZATION_MAX_COMBINATIONS
+        value: "300000"
       # Render asks for these when the service is created. They never belong in this file.
       - key: NEXORA_DB_URL
         sync: false

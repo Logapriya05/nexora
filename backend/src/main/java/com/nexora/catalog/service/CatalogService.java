@@ -9,13 +9,14 @@ import com.nexora.catalog.domain.CanonicalProduct;
 import com.nexora.catalog.domain.CanonicalProductRepository;
 import com.nexora.catalog.domain.Category;
 import com.nexora.catalog.domain.CategoryRepository;
+import com.nexora.catalog.domain.ProductAttribute;
 import com.nexora.common.api.InvalidRequestException;
 import com.nexora.common.api.PageResponse;
 import com.nexora.common.api.ResourceNotFoundException;
 import com.nexora.pricing.domain.Listing;
 import com.nexora.pricing.domain.ListingRepository;
-import com.nexora.pricing.service.FreshnessPolicy;
 import com.nexora.pricing.domain.OfferSummary;
+import com.nexora.pricing.service.FreshnessPolicy;
 import com.nexora.source.domain.Store;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -90,7 +91,13 @@ public class CatalogService {
 
         // Category is LAZY; the page is small (max 50) and categories sit in the
         // persistence context after the first load, so this costs a handful of lookups.
-        return PageResponse.from(result, p -> toSummary(p, offers.get(p.getId())));
+        Map<Long, Map<String, String>> attributes = result.isEmpty()
+                ? Map.of()
+                : products.findAttributes(result.map(CanonicalProduct::getId).getContent()).stream()
+                        .collect(Collectors.groupingBy(a -> a.getProduct().getId(),
+                                Collectors.toMap(ProductAttribute::getAttributeKey, ProductAttribute::getNormalizedValue)));
+        return PageResponse.from(result,
+                p -> toSummary(p, offers.get(p.getId()), attributes.getOrDefault(p.getId(), Map.of())));
     }
 
     public ProductDetailDto getProduct(Long productId) {
@@ -100,6 +107,7 @@ public class CatalogService {
         List<AttributeDto> attributes = product.getAttributes().stream()
                 .map(a -> new AttributeDto(a.getAttributeKey(), a.getNormalizedValue()))
                 .toList();
+        Map<String, String> identity = attributes.stream().collect(Collectors.toMap(AttributeDto::key, AttributeDto::value));
         return new ProductDetailDto(
                 product.getId(),
                 product.getBrand(),
@@ -110,7 +118,11 @@ public class CatalogService {
                 attributes,
                 offer == null ? 0 : offer.inStockOfferCount(),
                 offer == null ? null : offer.lowestPrice(),
-                offer == null ? null : offer.currency());
+                offer == null ? null : offer.highestPrice(),
+                offer == null ? null : offer.currency(),
+                PackSize.describe(identity),
+                product.getImageKey(),
+                offer == null ? null : PackSize.unitPrice(offer.lowestPrice(), identity));
     }
 
     public List<ListingDto> getListings(Long productId) {
@@ -167,7 +179,7 @@ public class CatalogService {
         return result;
     }
 
-    private static ProductSummaryDto toSummary(CanonicalProduct p, OfferSummary offer) {
+    private static ProductSummaryDto toSummary(CanonicalProduct p, OfferSummary offer, Map<String, String> attributes) {
         return new ProductSummaryDto(
                 p.getId(),
                 p.getBrand(),
@@ -177,7 +189,11 @@ public class CatalogService {
                 p.getStatus().name(),
                 offer == null ? 0 : offer.inStockOfferCount(),
                 offer == null ? null : offer.lowestPrice(),
-                offer == null ? null : offer.currency());
+                offer == null ? null : offer.highestPrice(),
+                offer == null ? null : offer.currency(),
+                PackSize.describe(attributes),
+                p.getImageKey(),
+                offer == null ? null : PackSize.unitPrice(offer.lowestPrice(), attributes));
     }
 
     static CategoryDto toDto(Category c) {

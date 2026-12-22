@@ -313,3 +313,19 @@ Format: context, decision, alternatives, consequences.
   separate transaction after the commit (a crash between the two loses the notification without a trace); a queue table for
   notifications (right for email or push, more than in-app delivery needs).
 - **Consequences:** A notification can be late, but never announces a price that was not saved.
+
+## D33. A simulated market and private demo accounts for the live site (2026-12-22)
+- **Context:** With 9 products and fixed old prices the live site looked unfinished, and the best part needed an account and some typing. No
+  source of real shop prices was found whose terms allow this use.
+- **Decision:** `NEXORA_SHOWCASE=true` adds 157 products, 8 stores and a source whose prices are calculated. A price is a pure function of offer and
+  day, so a day can be calculated again, or later, with the same result. Today's prices use the same import, matching and alerts as every other source.
+- **Past prices** (60 days at first, later the days the application slept through) are written directly into the history, all offers of a day in one
+  statement. An old price must not change the current one or notify anybody, and 31,000 single transactions would take too long on a tenth of a processor.
+- **Schedule:** the application looks at what is stored instead of trusting a timer, because free hosting may be asleep at 06:00.
+- **Demo accounts:** one per visitor instead of a shared one, so visitors cannot disturb each other. They have the USER role, no password, and are deleted
+  after a day. Starting one counts towards the login limit.
+- **Honesty:** one note at the top of every page replaces a "synthetic" badge on every row.
+- **Off by default,** so tests and the walkthrough keep a small data set with fixed numbers.
+- **Measured** with 0.1 CPU and 512 MB: start 89 s; first day imported and history filled 104 s after that; start page 0.2 s; starting a
+  demo account 2.1 s; comparing 8 items in 4 stores 1.3 to 3.7 s; 264 MB of memory.
+- **Consequences:** about 520 new prices a day. The live site allows 300,000 combinations in the multi-store search instead of 50,000.

@@ -62,7 +62,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpec
      */
     @Query("""
             select new com.nexora.pricing.domain.OfferSummary(
-                     l.canonicalProduct.id, count(l), min(l.currentPrice), max(l.currency))
+                     l.canonicalProduct.id, count(l), min(l.currentPrice), max(l.currentPrice), max(l.currency))
             from Listing l
             where l.canonicalProduct.id in :productIds
               and l.matchStatus = com.nexora.pricing.domain.MatchStatus.MATCHED

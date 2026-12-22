@@ -12,6 +12,7 @@ public class AccountPrincipal extends User {
     private final long id;
     private final String displayName;
     private final int credentialsVersion;
+    private final boolean guest;
 
     AccountPrincipal(UserAccount account) {
         super(account.getEmail(), account.getPasswordHash(), account.isActive(), true, true, true,
@@ -20,11 +21,17 @@ public class AccountPrincipal extends User {
         this.id = account.getId();
         this.displayName = account.getDisplayName();
         this.credentialsVersion = account.getCredentialsVersion();
+        this.guest = account.isGuest();
     }
 
     /** False once the password was changed after the other login. */
     public boolean hasSameCredentialsAs(AccountPrincipal other) {
         return credentialsVersion == other.credentialsVersion;
+    }
+
+    /** A demo guest: no password, deleted after a day. */
+    public boolean isGuest() {
+        return guest;
     }
 
     public long getId() {

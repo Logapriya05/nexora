@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { fetchFollowed, formatMoney, setFollowed, type FollowedProduct } from './api'
-import { ProductDetailPanel } from './ProductDetailPanel'
+import { ProductImage } from './ProductImage'
+import { hrefTo } from './route'
 
 /** Products the user follows, with their current lowest price. */
-export function FollowedView({ onAlertCreated }: { onAlertCreated: () => void }) {
+export function FollowedView() {
   const [products, setProducts] = useState<FollowedProduct[] | null>(null)
-  const [selectedId, setSelectedId] = useState<number | null>(null)
   const [version, setVersion] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -27,7 +27,6 @@ export function FollowedView({ onAlertCreated }: { onAlertCreated: () => void })
     setError(null)
     try {
       await setFollowed(productId, false)
-      if (selectedId === productId) setSelectedId(null)
       reload()
     } catch (e) {
       setError((e as Error).message)
@@ -37,7 +36,7 @@ export function FollowedView({ onAlertCreated }: { onAlertCreated: () => void })
   }
 
   return (
-    <main className="layout">
+    <main>
       <section className="results">
         <h2>Followed products</h2>
         <p className="muted">To be notified about a price, open a product and set a price alert.</p>
@@ -57,22 +56,25 @@ export function FollowedView({ onAlertCreated }: { onAlertCreated: () => void })
                 <th>Product</th>
                 <th className="num">Lowest price</th>
                 <th className="num">Alerts</th>
-                <th>Since</th>
+                <th className="wide-only">Since</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               {products.map((p) => (
-                <tr key={p.productId} className={p.productId === selectedId ? 'selected' : undefined}>
+                <tr key={p.productId}>
                   <td>
-                    <button type="button" className="link" onClick={() => setSelectedId(p.productId)}>
-                      {p.brand} {p.model}
-                    </button>
-                    <div className="muted">{p.title}</div>
+                    <a className="with-picture" href={hrefTo('product', p.productId)}>
+                      <ProductImage name={p.imageKey} size="small" />
+                      <span>
+                        <strong>{p.model}</strong>
+                        <span className="muted">{p.brand}</span>
+                      </span>
+                    </a>
                   </td>
                   <td className="num">{formatMoney(p.lowestPrice, p.currency)}</td>
                   <td className="num">{p.activeAlerts}</td>
-                  <td>{new Date(p.followedAt).toLocaleDateString('en-IN')}</td>
+                  <td className="wide-only">{new Date(p.followedAt).toLocaleDateString('en-IN')}</td>
                   <td>
                     <button type="button" className="link" disabled={busy} onClick={() => unfollow(p.productId)}>
                       Unfollow
@@ -84,21 +86,6 @@ export function FollowedView({ onAlertCreated }: { onAlertCreated: () => void })
           </table>
         )}
       </section>
-      <aside className="detail">
-        {selectedId === null ? (
-          <p className="status">Select a product to see its offers.</p>
-        ) : (
-          <ProductDetailPanel
-            key={selectedId}
-            productId={selectedId}
-            onFollowChanged={reload}
-            onAlertCreated={() => {
-              reload()
-              onAlertCreated()
-            }}
-          />
-        )}
-      </aside>
     </main>
   )
 }

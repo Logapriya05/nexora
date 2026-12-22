@@ -158,6 +158,7 @@ function PlanDetail({ plan, currency }: { plan: Plan; currency: string }) {
 }
 
 function CostRow({ label, amount, currency }: { label: string; amount: number; currency: string }) {
+  if (amount === 0) return null
   return (
     <tr>
       <td colSpan={4} className="muted">

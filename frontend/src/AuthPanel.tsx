@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { login, register, type User } from './api'
+import { DemoButton } from './DemoButton'
 import logo from './assets/logo.png'
 
 /** Log in, or create an account and log in with it. */
-export function AuthPanel({ onLogin }: { onLogin: (user: User) => void }) {
+export function AuthPanel({ demo, onLogin }: { demo: boolean; onLogin: (user: User) => void }) {
   const [creating, setCreating] = useState(false)
   const [email, setEmail] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -73,6 +74,12 @@ export function AuthPanel({ onLogin }: { onLogin: (user: User) => void }) {
       >
         {creating ? 'I already have an account' : 'Create an account'}
       </button>
+      {demo && (
+        <div className="auth-demo">
+          <p className="muted">Only looking around? Use a demo account, no sign-up needed.</p>
+          <DemoButton onStarted={onLogin} secondary />
+        </div>
+      )}
     </main>
   )
 }
