@@ -279,5 +279,14 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | `npm run lint`, `npm run build` (frontend) | OK |
 | Playwright against the running jar and Vite | rename, save preferences, change password, log in again, list starts with the saved choice, login answers 429 after repeated failures: no console errors |
 
+### Gap 6: metrics, load test, check against the spec
+- New metrics for matcher scores, new prices and waiting jobs; `LoadTest.java`; offers show the price with shipping; `docs/spec-check.md`.
+
+| Command | Result |
+|---|---|
+| `mvn verify` (backend) | BUILD SUCCESS. 502 tests (394 unit/web, 108 PostgreSQL), 0 failures |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| `java docs/performance/LoadTest.java`, 50 users, 100,000 listings | 525 requests/s, 95% within 204 ms, no failures ([details](docs/performance/README.md#load-test)) |
+
 ### Next task
-Metrics and a concurrent load test. Not decided yet: deployment and Redis, both only with the owner's approval.
+Deployment, only with the owner's approval.

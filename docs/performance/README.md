@@ -1,4 +1,6 @@
-# Index tuning (Phase 2, slice 6)
+# Performance
+
+Index tuning first, then a [load test](#load-test).
 
 Measured on 2026-12-21 in the cloud development container, not on a laptop or server. PostgreSQL 16 ran in Docker with the limits of
 `docker-compose.yml` (64 MB shared buffers, 256 MB memory). Compare the columns with each other; absolute times will differ
@@ -53,6 +55,42 @@ What is left is mostly the design: one transaction and about 13 statements per r
 With default settings the title search took 60 to 68 ms after an import, although the plan used the index. A GIN index first collects new
 entries in an unsorted pending list, and every search reads that list. With `fastupdate = off` the same search took 6.6 ms, and
 7.3 ms right after another 1,500-row import. The import took 19.5 s instead of 18.3 s, which is within the noise.
+
+## Load test
+
+Measured on 2026-12-22 in the cloud container (4 CPU cores, 16 GB), on the same data plus the rows of earlier imports. The database had the limits
+above, the application 384 MB of heap and 5 database connections, and the test ran on the same machine. Every user sends the next request as
+soon as the last one is answered, so 50 users here are busier than 50 people. A tenth of the requests are optimization runs, which also write.
+Rate limits were off.
+
+| Situation | Requests/s | p50 | p95 | p99 | Slowest | Failures |
+|---|---|---|---|---|---|---|
+| 10 users, 15 s | 407 | 21 ms | 49 ms | 69 ms | 241 ms | none |
+| 50 users, 15 s | 525 | 88 ms | 204 ms | 266 ms | 458 ms | none |
+| 50 users, 20 s, during a 1,200-row import | 450 | 101 ms | 245 ms | 330 ms | 537 ms | none |
+| 50 users, 15 s, 15 connections instead of 5 | 492 | 94 ms | 204 ms | 266 ms | 440 ms | none |
+
+At 50 users, by request:
+
+| Request | p50 | p95 | p99 |
+|---|---|---|---|
+| Product search | 86 ms | 200 ms | 279 ms |
+| Listing search | 87 ms | 207 ms | 261 ms |
+| Products by price | 87 ms | 202 ms | 262 ms |
+| Product with offers | 84 ms | 199 ms | 259 ms |
+| Price history | 90 ms | 203 ms | 264 ms |
+| Optimization run | 112 ms | 233 ms | 302 ms |
+
+- Five times as many users gave about 1.3 times the requests per second, and all kinds of request slowed down together: they wait for the
+  same machine, not for one slow query. More database connections did not help, so 5 stays the default.
+- The import finished in 26.1 s (46 rows/s) with the load, against 77 to 79 rows/s alone.
+- One run each. Differences around 10% mean nothing.
+
+```bash
+# backend started with NEXORA_LIMIT_LOGIN=0 NEXORA_LIMIT_SEARCH=0 NEXORA_LIMIT_OPTIMIZE=0 and NEXORA_DEMO_PASSWORD set
+java docs/performance/LoadTest.java http://localhost:8080 50 15 <demo password>
+```
+It creates one shopping list and many optimization runs, so use the throwaway database below.
 
 ## Repeat it
 

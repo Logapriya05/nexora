@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nexora.support.PostgresIntegrationTest;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,6 +58,9 @@ class IngestionApiIT {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    MeterRegistry meters;
 
     @Autowired
     ObjectMapper json;
@@ -312,6 +317,23 @@ class IngestionApiIT {
                 .andExpect(jsonPath(mine + ".lastJobStatus").value("PARTIALLY_FAILED"));
         mvc.perform(get("/actuator/metrics/nexora.listings.stale"))
                 .andExpect(jsonPath("$.measurements[0].value").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1.0)));
+    }
+
+    @Test
+    void importCountsMatcherDecisionsAndNewPrices() throws Exception {
+        double decisions = total("nexora.matching.decisions");
+        double prices = total("nexora.ingestion.observations");
+        importCsv();
+        importCsv(); // all duplicates: no new decision and no new price
+        assertThat(total("nexora.matching.decisions") - decisions).isEqualTo(jdbc.queryForObject("select count(*) from"
+                + " match_decisions d join listings l on l.id = d.listing_id join source_products p on p.id = l.source_product_id"
+                + " where p.source_id = ?", Double.class, sourceId)).isPositive();
+        assertThat(total("nexora.ingestion.observations") - prices).isEqualTo(countObservations());
+        assertThat(meters.get("nexora.ingestion.queue").gauge().value()).isNotNegative();
+    }
+
+    private double total(String counter) {
+        return meters.find(counter).counters().stream().mapToDouble(Counter::count).sum();
     }
 
     private JsonNode retry(long jobId, int expectedStatus) throws Exception {

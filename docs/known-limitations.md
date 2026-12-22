@@ -1,6 +1,6 @@
 # Known limitations
 
-Honest list of what is missing or partial. Updated at the end of Phase 2 (2026-12-21).
+Honest list of what is missing or partial. Updated on 2026-12-22.
 
 ## Login limits (Phase 2)
 - Rate limits are counted in memory by one instance and per address for guests, so many addresses together can still guess
@@ -59,12 +59,14 @@ Honest list of what is missing or partial. Updated at the end of Phase 2 (2026-1
 - Text search is substring matching (`pg_trgm` index): no ranking, spelling tolerance or word order. One and two letter terms
   cannot use the index. Sorting listings by title sorts the whole result.
 - Multi-currency. Prices are stored with a currency code, but the lowest-price summary assumes one currency.
-- Deployment, rate limiting. The Compose file is for one local machine: no HTTPS, no backups, one app instance.
+- Deployment. The Compose file is for one local machine: no HTTPS, no backups, one app instance.
 - Base images are pinned by tag, not by digest, and images are not scanned for vulnerabilities.
 - Following a product only bookmarks it; notifications need a price alert.
 - Sorting the catalog by price computes the lowest offer of every matching product: about 150 ms with 20,000 products, against
   about 15 ms by name.
-- API times were measured with one client at a time; behaviour under concurrent load has not been measured.
+- The load test ran on one machine that also ran the database and the test itself, for 15 to 20 seconds. It says nothing about
+  longer runs or real networks.
+- Metrics are read at `/actuator/metrics`. They restart at zero with the application, and there are no dashboards or alerts on them.
 
 ## Data
 - All seed brands, stores, URLs (`example.invalid`) and prices are synthetic. Seed timestamps are fixed

@@ -301,7 +301,22 @@ curl -s localhost:8080/actuator/metrics/nexora.optimization.duration
 # {"name":"nexora.optimization.duration","baseUnit":"seconds","measurements":[{"statistic":"COUNT","value":1.0},
 #  {"statistic":"TOTAL_TIME","value":0.106},{"statistic":"MAX","value":0.106}],"availableTags":[{"tag":"status","values":["COMPLETED"]}]}
 curl -s "localhost:8080/actuator/metrics/nexora.ingestion.rows?tag=outcome:succeeded"   # COUNT 11.0 after the sample import
+curl -s "localhost:8080/actuator/metrics/nexora.matching.decisions?tag=score:0.8-0.9"  # decisions with a score in that range
 ```
+
+| Question | Metric |
+|---|---|
+| Imports run, how long, how many failed | `nexora.ingestion.duration` by `status` (its COUNT is the number of jobs) |
+| Row failure rate | `nexora.ingestion.rows`: `outcome:failed` against all |
+| New prices saved | `nexora.ingestion.observations` |
+| Jobs waiting | `nexora.ingestion.queue` |
+| Retries | `nexora.ingestion.retries` by `of` (`row`, `fetch`) |
+| How sure the matcher is | `nexora.matching.decisions` by `outcome` and `score` (steps of 0.1) |
+| Listings waiting for a reviewer | `nexora.matching.review.backlog` |
+| Listings with an old price | `nexora.listings.stale` |
+| Optimization time | `nexora.optimization.duration` by `status` |
+| Refused by a rate limit | `nexora.rate.limited` by `limit` |
+| Request times | `http.server.requests` by `uri`, `status` |
 
 ## Fetch a source over the network
 

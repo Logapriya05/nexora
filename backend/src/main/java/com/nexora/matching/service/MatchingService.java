@@ -18,6 +18,9 @@ import com.nexora.matching.domain.MatchDecisionType;
 import com.nexora.pricing.domain.Listing;
 import com.nexora.pricing.domain.ListingRepository;
 import com.nexora.pricing.domain.MatchStatus;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.HashSet;
 import java.util.List;
@@ -28,6 +31,8 @@ import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Applies {@link ProductMatcher} to listings and records every decision in match_decisions.
@@ -55,11 +60,12 @@ public class MatchingService {
     private final ProductMatcher matcher;
     private final AuditService audit;
     private final AlertEvaluator alerts;
+    private final MeterRegistry meters;
     private final Clock clock;
 
     public MatchingService(CanonicalProductRepository products, CategoryRepository categories, ListingRepository listings,
                            MatchDecisionRepository decisions, MatchingProperties properties, AuditService audit,
-                           AlertEvaluator alerts, Clock clock) {
+                           AlertEvaluator alerts, MeterRegistry meters, Clock clock) {
         this.products = products;
         this.categories = categories;
         this.listings = listings;
@@ -67,6 +73,7 @@ public class MatchingService {
         this.matcher = new ProductMatcher(properties.autoThreshold(), properties.reviewThreshold());
         this.audit = audit;
         this.alerts = alerts;
+        this.meters = meters;
         this.clock = clock;
     }
 
@@ -97,8 +104,33 @@ public class MatchingService {
                 yield MatchDecisionType.NO_CANDIDATE;
             }
         };
+        countAfterCommit(type, result.score());
         return decisions.save(new MatchDecision(listing.getId(), result.productId(), result.score(),
                 ProductMatcher.RULE_VERSION, type, String.join("; ", result.reasons()), null, clock.instant()));
+    }
+
+    /**
+     * nexora.matching.decisions: how sure the matcher was, by outcome and score band. Counted after the commit, because an
+     * import repeats a row whose transaction failed.
+     */
+    private void countAfterCommit(MatchDecisionType type, BigDecimal score) {
+        Counter counter = meters.counter("nexora.matching.decisions", "outcome", type.name().toLowerCase(Locale.ROOT),
+                "score", scoreBand(score));
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                counter.increment();
+            }
+        });
+    }
+
+    /** A tenth wide, for example "0.8-0.9"; the last one includes 1. "none" means there was no product to compare with. */
+    static String scoreBand(BigDecimal score) {
+        if (score == null) {
+            return "none";
+        }
+        int tenth = Math.min(9, score.movePointRight(1).intValue());
+        return "0." + tenth + "-" + (tenth == 9 ? "1.0" : "0." + (tenth + 1));
     }
 
     /**

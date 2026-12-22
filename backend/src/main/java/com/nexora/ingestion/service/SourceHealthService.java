@@ -57,6 +57,8 @@ public class SourceHealthService {
                 .description("Listings whose newest price is older than nexora.pricing.stale-after").register(meters);
         Gauge.builder("nexora.matching.review.backlog", this, SourceHealthService::countReviewBacklog)
                 .description("Listings waiting for a reviewer (NEEDS_REVIEW)").register(meters);
+        Gauge.builder("nexora.ingestion.queue", this, SourceHealthService::countQueued)
+                .description("Import jobs waiting for the worker (PENDING)").register(meters);
     }
 
     public List<SourceHealthDto> list() {
@@ -85,6 +87,10 @@ public class SourceHealthService {
     private double countStale() {
         return jdbc.queryForObject("select count(*) from listings where last_observed_at < ?", Long.class,
                 Timestamp.from(freshness.staleCutoff()));
+    }
+
+    private double countQueued() {
+        return jdbc.queryForObject("select count(*) from ingestion_jobs where status = 'PENDING'", Long.class);
     }
 
     private double countReviewBacklog() {
