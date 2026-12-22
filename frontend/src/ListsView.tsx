@@ -60,7 +60,7 @@ export function ListsView() {
   return (
     <div className="layout lists-layout">
       <section className="results" aria-label="Shopping lists">
-        <h2>Shopping lists</h2>
+        <h2>Your lists</h2>
         <form className="filters" onSubmit={onCreate}>
           <input
             aria-label="New list name"

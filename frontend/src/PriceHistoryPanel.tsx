@@ -40,7 +40,7 @@ export function PriceHistoryPanel({ listingId }: { listingId: number }) {
     <div className="history">
       <h3>Price history</h3>
       <p className="muted">
-        {listing.storeName} · {listing.title}
+        {listing.storeName} · {listing.title}{' '}
         {listing.synthetic && <span className="badge">synthetic</span>}
       </p>
       <p>
@@ -132,9 +132,10 @@ function Sparkline({ points }: { points: { observedAt: string; price: number }[]
   const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(times[i]).toFixed(1)},${y(p.price).toFixed(1)}`).join(' ')
   return (
     <svg className="sparkline" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Price trend">
-      <path d={path} fill="none" stroke="#2f5bea" strokeWidth="2" />
+      <path d={`${path} L${x(t1).toFixed(1)},${height} L${x(t0).toFixed(1)},${height} Z`} fill="var(--brand-soft)" />
+      <path d={path} fill="none" stroke="var(--brand)" strokeWidth="2" strokeLinejoin="round" />
       {points.map((p, i) => (
-        <circle key={p.observedAt} cx={x(times[i])} cy={y(p.price)} r="3" fill="#2f5bea" />
+        <circle key={p.observedAt} cx={x(times[i])} cy={y(p.price)} r="3" fill="var(--brand)" />
       ))}
     </svg>
   )

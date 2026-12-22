@@ -91,7 +91,7 @@ export function SourcesView() {
             {sources.map((s) => (
               <tr key={s.id}>
                 <td>
-                  {s.name}
+                  {s.name}{' '}
                   {s.synthetic && <span className="badge">synthetic</span>}
                 </td>
                 <td className="num">{s.listings}</td>
@@ -101,7 +101,7 @@ export function SourcesView() {
                 <td>
                   {s.lastObservedAt && s.freshness ? (
                     <>
-                      {formatDateTime(s.lastObservedAt)}
+                      {formatDateTime(s.lastObservedAt)}{' '}
                       <FreshnessBadge freshness={s.freshness} />
                     </>
                   ) : (
