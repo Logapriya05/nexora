@@ -1,6 +1,7 @@
 package com.nexora.pricing.domain;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,7 +11,7 @@ public interface PriceObservationRepository extends JpaRepository<PriceObservati
 
     Optional<PriceObservation> findByListingIdAndObservedAt(Long listingId, Instant observedAt);
 
-    long countByListingIdAndObservedAtBetween(Long listingId, Instant from, Instant to);
+    long countByListingIdInAndObservedAtBetween(Collection<Long> listingIds, Instant from, Instant to);
 
-    List<PriceObservation> findByListingIdAndObservedAtBetweenOrderByObservedAtAsc(Long listingId, Instant from, Instant to);
+    List<PriceObservation> findByListingIdInAndObservedAtBetweenOrderByObservedAtAsc(Collection<Long> listingIds, Instant from, Instant to);
 }

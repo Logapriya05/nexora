@@ -9,6 +9,7 @@ import com.nexora.catalog.domain.CanonicalProduct;
 import com.nexora.catalog.domain.CanonicalProductRepository;
 import com.nexora.catalog.domain.Category;
 import com.nexora.catalog.domain.CategoryRepository;
+import com.nexora.common.api.InvalidRequestException;
 import com.nexora.common.api.PageResponse;
 import com.nexora.common.api.ResourceNotFoundException;
 import com.nexora.pricing.domain.Listing;
@@ -40,7 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class CatalogService {
 
-    private static final Sort PRODUCT_SORT = Sort.by("brand", "model", "id");
+    private static final Sort NAME_SORT = Sort.by("brand", "model", "id");
+    private static final int MAX_ATTRIBUTE_VALUES = 200;
 
     private final CanonicalProductRepository products;
     private final CategoryRepository categories;
@@ -59,13 +61,27 @@ public class CatalogService {
         return categories.findAllByOrderByNameAsc().stream().map(CatalogService::toDto).toList();
     }
 
-    public PageResponse<ProductSummaryDto> searchProducts(ProductSearchCriteria criteria, int page, int size) {
+    /** Most common first, so a large catalog still offers useful values. */
+    public List<AttributeDto> listAttributes() {
+        return products.findCommonAttributes(PageRequest.of(0, MAX_ATTRIBUTE_VALUES)).stream()
+                .map(a -> new AttributeDto(a.getKey(), a.getValue())).toList();
+    }
+
+    public PageResponse<ProductSummaryDto> searchProducts(ProductSearchCriteria criteria, ProductSort sort, int page, int size) {
+        if (criteria.minPrice() != null && criteria.maxPrice() != null
+                && criteria.minPrice().compareTo(criteria.maxPrice()) > 0) {
+            throw new InvalidRequestException("minPrice must not be greater than maxPrice");
+        }
         Optional<Specification<CanonicalProduct>> spec = buildSpecification(criteria);
         if (spec.isEmpty()) {
             // An unknown category slug cannot match anything.
             return new PageResponse<>(List.of(), page, size, 0, 0);
         }
-        Page<CanonicalProduct> result = products.findAll(spec.get(), PageRequest.of(page, size, PRODUCT_SORT));
+        // The lowest price is not a column of the product, so that order is part of the specification.
+        Page<CanonicalProduct> result = sort == ProductSort.NAME
+                ? products.findAll(spec.get(), PageRequest.of(page, size, NAME_SORT))
+                : products.findAll(spec.get().and(ProductSpecifications.orderByLowestPrice(sort == ProductSort.PRICE_ASC)),
+                        PageRequest.of(page, size));
 
         Map<Long, OfferSummary> offers = result.isEmpty()
                 ? Map.of()
@@ -119,6 +135,12 @@ public class CatalogService {
                 return Optional.empty();
             }
             spec = spec.and(ProductSpecifications.categoryIn(ids));
+        }
+        for (Map.Entry<String, String> attribute : criteria.attributes().entrySet()) {
+            spec = spec.and(ProductSpecifications.hasAttribute(attribute.getKey(), attribute.getValue()));
+        }
+        if (criteria.filtersOffers()) {
+            spec = spec.and(ProductSpecifications.hasOffer(criteria, freshness));
         }
         return Optional.of(spec);
     }

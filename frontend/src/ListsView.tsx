@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
+  EMPTY_SEARCH,
   addListItem,
   createList,
   deleteList,
@@ -296,7 +297,7 @@ function AddProductForm({ existing, onAdd }: { existing: number[]; onAdd: (produ
   function onSearch(e: FormEvent) {
     e.preventDefault()
     setResults({ state: 'loading' })
-    searchProducts({ query, category: '', brand: '', page: 0 })
+    searchProducts({ ...EMPTY_SEARCH, query })
       .then((page) => setResults({ state: 'ready', data: page.content }))
       .catch((err: Error) => setResults({ state: 'error', message: err.message }))
   }

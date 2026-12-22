@@ -60,6 +60,7 @@ Spring Boot modular monolith (:8080)
   audit     -> domain (AuditEvent, AuditAction) -> service (AuditService, joins the caller's transaction) -> api (AuditController)
   alerts    -> domain (PriceAlert, AlertCondition) -> service (AlertEvaluator: called by ingestion and matching; AlertService)
                -> api (AlertController)
+  follows   -> service (FollowService) -> api (FollowController)
   common    -> PageResponse, Problem Details exception handler, RequestIdFilter, Clock
       |
       v

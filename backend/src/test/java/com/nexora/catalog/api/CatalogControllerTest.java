@@ -14,12 +14,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.nexora.catalog.api.CatalogDtos.ProductSummaryDto;
 import com.nexora.catalog.service.CatalogService;
 import com.nexora.catalog.service.ProductSearchCriteria;
+import com.nexora.catalog.service.ProductSort;
 import com.nexora.common.api.PageResponse;
 import com.nexora.common.api.ResourceNotFoundException;
 import com.nexora.identity.api.SecurityConfig;
 import com.nexora.identity.service.AccountService;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -46,7 +48,7 @@ class CatalogControllerTest {
     void searchReturnsPageEnvelope() throws Exception {
         var row = new ProductSummaryDto(1L, "Novatek", "X2", "novatek x2 128gb black", "smartphones",
                 "ACTIVE", 2, new BigDecimal("22999.00"), "INR");
-        when(catalog.searchProducts(any(), eq(0), eq(20)))
+        when(catalog.searchProducts(any(), eq(ProductSort.NAME), eq(0), eq(20)))
                 .thenReturn(new PageResponse<>(List.of(row), 0, 20, 1, 1));
 
         mvc.perform(get("/api/v1/products").param("query", "x2"))
@@ -55,7 +57,8 @@ class CatalogControllerTest {
                 .andExpect(jsonPath("$.content[0].lowestPrice").value(22999.00))
                 .andExpect(jsonPath("$.totalElements").value(1));
 
-        verify(catalog).searchProducts(new ProductSearchCriteria("x2", null, null), 0, 20);
+        verify(catalog).searchProducts(new ProductSearchCriteria("x2", null, null, Map.of(),
+                null, null, null, null, null), ProductSort.NAME, 0, 20);
     }
 
     @Test
@@ -66,6 +69,14 @@ class CatalogControllerTest {
                 .andExpect(jsonPath("$.title").value("Invalid request"))
                 .andExpect(jsonPath("$.errors[0]").value(org.hamcrest.Matchers.startsWith("size:")));
 
+        verifyNoInteractions(catalog);
+    }
+
+    @Test
+    void malformedAttributeFiltersAreRejected() throws Exception {
+        for (String[] attributes : new String[][] {{"color"}, {"color:"}, {":black"}, {"color:black", "Color:white"}}) {
+            mvc.perform(get("/api/v1/products").param("attribute", attributes)).andExpect(status().isBadRequest());
+        }
         verifyNoInteractions(catalog);
     }
 
@@ -96,7 +107,7 @@ class CatalogControllerTest {
 
     @Test
     void unexpectedErrorDoesNotLeakInternals() throws Exception {
-        when(catalog.searchProducts(any(), anyInt(), anyInt())).thenThrow(new IllegalStateException("SQL secret"));
+        when(catalog.searchProducts(any(), any(), anyInt(), anyInt())).thenThrow(new IllegalStateException("SQL secret"));
 
         mvc.perform(get("/api/v1/products"))
                 .andExpect(status().isInternalServerError())

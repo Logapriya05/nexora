@@ -27,7 +27,7 @@ export interface ProductDetail {
   title: string
   category: Category
   status: string
-  attributes: { key: string; value: string }[]
+  attributes: Attribute[]
   inStockOfferCount: number
   lowestPrice: number | null
   currency: string | null
@@ -182,7 +182,29 @@ export interface SearchParams {
   query: string
   category: string
   brand: string
+  /** key:value, or empty */
+  attribute: string
+  storeId: string
+  minPrice: string
+  maxPrice: string
+  availability: string
+  freshness: string
+  sort: string
   page: number
+}
+
+export const EMPTY_SEARCH: SearchParams = {
+  query: '',
+  category: '',
+  brand: '',
+  attribute: '',
+  storeId: '',
+  minPrice: '',
+  maxPrice: '',
+  availability: '',
+  freshness: '',
+  sort: 'NAME',
+  page: 0,
 }
 
 /** Error carrying the backend's Problem Details message when one is available. */
@@ -236,7 +258,7 @@ async function getJson<T>(path: string, signal?: AbortSignal, init?: RequestInit
   return response.json() as Promise<T>
 }
 
-function sendJson<T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+function sendJson<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   return getJson<T>(path, undefined, {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
@@ -282,11 +304,21 @@ export function fetchCategories(signal?: AbortSignal) {
   return getJson<Category[]>('/api/v1/categories', signal)
 }
 
+export interface Attribute {
+  key: string
+  value: string
+}
+
+export function fetchAttributes(signal?: AbortSignal) {
+  return getJson<Attribute[]>('/api/v1/product-attributes', signal)
+}
+
 export function searchProducts(params: SearchParams, signal?: AbortSignal) {
-  const qs = new URLSearchParams({ page: String(params.page), size: String(PAGE_SIZE) })
-  if (params.query.trim()) qs.set('query', params.query.trim())
-  if (params.category) qs.set('category', params.category)
-  if (params.brand.trim()) qs.set('brand', params.brand.trim())
+  const { page, sort, ...filters } = params
+  const qs = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE), sort })
+  for (const [key, value] of Object.entries(filters)) {
+    if (value.trim()) qs.set(key, value.trim())
+  }
   return getJson<Page<ProductSummary>>(`/api/v1/products?${qs}`, signal)
 }
 
@@ -453,6 +485,29 @@ export async function fetchUnreadCount(signal?: AbortSignal): Promise<number> {
 /** Marks everything up to and including this delivery, so one that arrives meanwhile stays unread. */
 export function markDeliveriesRead(upToId: number) {
   return sendJson<void>('POST', '/api/v1/price-alerts/deliveries/read', { upToId })
+}
+
+// ---------------------------------------------------------- followed products
+
+export interface FollowedProduct {
+  productId: number
+  brand: string
+  model: string
+  title: string
+  status: string
+  inStockOfferCount: number
+  lowestPrice: number | null
+  currency: string | null
+  activeAlerts: number
+  followedAt: string
+}
+
+export function fetchFollowed(signal?: AbortSignal) {
+  return getJson<FollowedProduct[]>('/api/v1/followed-products', signal)
+}
+
+export function setFollowed(productId: number, followed: boolean) {
+  return sendJson<void>(followed ? 'PUT' : 'DELETE', `/api/v1/followed-products/${productId}`)
 }
 
 // ------------------------------------------------------------ shopping lists

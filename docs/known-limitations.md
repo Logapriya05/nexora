@@ -55,7 +55,9 @@ Honest list of what is missing or partial. Updated at the end of Phase 2 (2026-1
 - Multi-currency. Prices are stored with a currency code, but the lowest-price summary assumes one currency.
 - Deployment, rate limiting. The Compose file is for one local machine: no HTTPS, no backups, one app instance.
 - Base images are pinned by tag, not by digest, and images are not scanned for vulnerabilities.
-- Follow/unfollow (spec section E) is not built.
+- Following a product only bookmarks it; notifications need a price alert.
+- Sorting the catalog by price computes the lowest offer of every matching product: about 150 ms with 20,000 products, against
+  about 15 ms by name.
 - API times were measured with one client at a time; behaviour under concurrent load has not been measured.
 
 ## Data
