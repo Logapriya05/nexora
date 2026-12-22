@@ -4,13 +4,14 @@ import { AlertsView } from './AlertsView'
 import { AuditView } from './AuditView'
 import { AuthPanel } from './AuthPanel'
 import { CatalogView } from './CatalogView'
+import { FollowedView } from './FollowedView'
 import { ImportView } from './ImportView'
 import { ListingsView } from './ListingsView'
 import { ListsView } from './ListsView'
 import { ReviewView } from './ReviewView'
 import { SourcesView } from './SourcesView'
 
-type Tab = 'catalog' | 'listings' | 'lists' | 'alerts' | 'review' | 'import' | 'sources' | 'audit' | 'login'
+type Tab = 'catalog' | 'listings' | 'following' | 'lists' | 'alerts' | 'review' | 'import' | 'sources' | 'audit' | 'login'
 
 function canOpen(tab: Tab, user: User | null): boolean {
   if (tab === 'review') return user !== null && (user.roles.includes('REVIEWER') || user.roles.includes('ADMIN'))
@@ -23,6 +24,7 @@ function tabsFor(user: User | null): { id: Tab; label: string }[] {
   return [
     { id: 'catalog', label: 'Catalog' },
     { id: 'listings', label: 'Listings' },
+    { id: 'following', label: 'Following' },
     { id: 'lists', label: 'Shopping lists' },
     { id: 'alerts', label: 'Price alerts' },
     ...(canOpen('review', user) ? [{ id: 'review' as const, label: 'Review queue' }] : []),
@@ -76,7 +78,7 @@ export default function App() {
     }
   }
 
-  const needsLogin = user === null && (tab === 'lists' || tab === 'alerts' || tab === 'login' || !canOpen(tab, null))
+  const needsLogin = user === null && (tab === 'following' || tab === 'lists' || tab === 'alerts' || tab === 'login' || !canOpen(tab, null))
 
   return (
     <div className="app">
@@ -129,6 +131,7 @@ export default function App() {
 
       {tab === 'catalog' && <CatalogView onAlertCreated={user ? alertsChanged : undefined} />}
       {tab === 'listings' && <ListingsView />}
+      {user && tab === 'following' && <FollowedView key={user.id} onAlertCreated={alertsChanged} />}
       {user && tab === 'lists' && <ListsView key={user.id} />}
       {user && tab === 'alerts' && <AlertsView key={user.id} onChanged={alertsChanged} />}
       {user && tab === 'review' && <ReviewView />}

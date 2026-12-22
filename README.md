@@ -74,7 +74,7 @@ Different ports (for example when PostgreSQL or something else already uses 5432
 | Account | Roles | Can |
 |---|---|---|
 | guest | none | read the catalog, listings and price history |
-| `demo@nexora.local`, or anyone who registers | USER | own shopping lists, optimization runs and price alerts |
+| `demo@nexora.local`, or anyone who registers | USER | own shopping lists, optimization runs, followed products and price alerts |
 | `reviewer@nexora.local` | USER, REVIEWER | match review queue |
 | `admin@nexora.local` | USER, ADMIN | review queue, sources, imports and retries, audit trail, metrics |
 
@@ -112,9 +112,11 @@ frontend build on every pull request and on `main`.
 | GET | `/api/v1/auth/session` | Logged-in user or `null`; sets the CSRF cookie |
 | POST | `/api/v1/auth/register`, `/login`, `/logout` | Create a USER account; start and end a session |
 | GET | `/api/v1/categories` | Category list (flat, with `parentId`) |
-| GET | `/api/v1/products?query=&category=&brand=&page=&size=` | Search with pagination (`size` 1–50) |
+| GET | `/api/v1/products?query=&category=&brand=&attribute=&storeId=&minPrice=&maxPrice=&availability=&freshness=&sort=&page=&size=` | Search with pagination (`size` 1–50). `attribute=storage_gb:128` can be repeated; `sort` is `NAME`, `PRICE_ASC` or `PRICE_DESC`. One offer must meet all offer filters; only in-stock offers count unless `availability` is given |
+| GET | `/api/v1/product-attributes` | Common attribute values for the filter |
 | GET | `/api/v1/products/{id}` | Product detail, identity attributes, lowest in-stock price |
 | GET | `/api/v1/products/{id}/listings` | Matched seller offers, cheapest first, with freshness |
+| GET | `/api/v1/products/{id}/price-history?from=&to=` | Price history of every matched offer, one series per seller |
 | GET | `/api/v1/listings?query=&storeId=&productId=&matchStatus=&availability=&freshness=&minPrice=&maxPrice=&sort=&page=&size=` | All listings, matched or not |
 | GET | `/api/v1/listings/{id}` | One listing with freshness |
 | GET | `/api/v1/listings/{id}/price-history?from=&to=` | Observations (default last 90 days, max 366 days / 1,000 points), lowest, highest, change, drops |
@@ -134,6 +136,8 @@ frontend build on every pull request and on `main`.
 | PATCH, DELETE | `/api/v1/shopping-lists/{id}/items/{itemId}` | Change quantity `{"quantity":3}`; remove |
 | POST | `/api/v1/shopping-lists/{id}/optimization-runs` | Compute and store a run; optional `{"maxStores":1-5,"excludeStale":true}` |
 | GET | `/api/v1/optimization-runs/{runId}` | Replay a stored run exactly as computed |
+| GET | `/api/v1/followed-products` | Products the logged-in user follows, newest first |
+| PUT, DELETE | `/api/v1/followed-products/{productId}` | Follow or unfollow; repeating either changes nothing |
 | GET, POST | `/api/v1/price-alerts` | The logged-in user's alerts; create `{"productId":1,"conditionType":"PRICE_BELOW","threshold":20000}` or `PERCENT_DROP` |
 | PATCH, DELETE | `/api/v1/price-alerts/{id}` | Change `threshold`, pause or resume with `active`; delete |
 | GET | `/api/v1/price-alerts/deliveries`, `/deliveries/unread` | Notifications, newest first; unread count |

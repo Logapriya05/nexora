@@ -1,12 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
+  EMPTY_SEARCH,
+  fetchAttributes,
   fetchCategories,
+  fetchStores,
   formatMoney,
   searchProducts,
+  type Attribute,
   type Category,
   type Page,
   type ProductSummary,
   type SearchParams,
+  type Store,
 } from './api'
 import { ProductDetailPanel } from './ProductDetailPanel'
 
@@ -14,11 +19,11 @@ import { ProductDetailPanel } from './ProductDetailPanel'
 type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T }
 type Tagged<T> = { forSearch: SearchParams; load: Load<T> }
 
-const EMPTY_SEARCH: SearchParams = { query: '', category: '', brand: '', page: 0 }
-
 /** Canonical products: search, filters, pagination and the offers for one product. */
 export function CatalogView({ onAlertCreated }: { onAlertCreated?: () => void }) {
   const [categories, setCategories] = useState<Category[]>([])
+  const [stores, setStores] = useState<Store[]>([])
+  const [attributes, setAttributes] = useState<Attribute[]>([])
   const [draft, setDraft] = useState(EMPTY_SEARCH)
   const [search, setSearch] = useState(EMPTY_SEARCH)
   const [tagged, setTagged] = useState<Tagged<Page<ProductSummary>> | null>(null)
@@ -28,8 +33,10 @@ export function CatalogView({ onAlertCreated }: { onAlertCreated?: () => void })
 
   useEffect(() => {
     const controller = new AbortController()
-    // A failed category load only disables the filter; search still works.
+    // A failed load only leaves that filter empty; search still works.
     fetchCategories(controller.signal).then(setCategories).catch(() => setCategories([]))
+    fetchStores(controller.signal).then(setStores).catch(() => setStores([]))
+    fetchAttributes(controller.signal).then(setAttributes).catch(() => setAttributes([]))
     return () => controller.abort()
   }, [])
 
@@ -52,6 +59,9 @@ export function CatalogView({ onAlertCreated }: { onAlertCreated?: () => void })
     setDraft(EMPTY_SEARCH)
     setSearch(EMPTY_SEARCH)
   }
+
+  const set = (key: keyof SearchParams) => (e: { target: { value: string } }) =>
+    setDraft({ ...draft, [key]: e.target.value })
 
   return (
     <>
@@ -82,6 +92,40 @@ export function CatalogView({ onAlertCreated }: { onAlertCreated?: () => void })
           value={draft.brand}
           onChange={(e) => setDraft({ ...draft, brand: e.target.value })}
         />
+        <select aria-label="Attribute" value={draft.attribute} onChange={set('attribute')}>
+          <option value="">Any attribute</option>
+          {attributes.map((a) => (
+            <option key={`${a.key}:${a.value}`} value={`${a.key}:${a.value}`}>
+              {a.key.replace(/_/g, ' ')}: {a.value}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Store" value={draft.storeId} onChange={set('storeId')}>
+          <option value="">Any store</option>
+          {stores.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <input aria-label="Minimum price" placeholder="Min ₹" inputMode="decimal" className="price" value={draft.minPrice} onChange={set('minPrice')} />
+        <input aria-label="Maximum price" placeholder="Max ₹" inputMode="decimal" className="price" value={draft.maxPrice} onChange={set('maxPrice')} />
+        <select aria-label="Availability" value={draft.availability} onChange={set('availability')}>
+          <option value="">In-stock offers</option>
+          <option value="OUT_OF_STOCK">Out-of-stock offers</option>
+          <option value="DISCONTINUED">Discontinued offers</option>
+        </select>
+        <select aria-label="Freshness" value={draft.freshness} onChange={set('freshness')}>
+          <option value="">Any freshness</option>
+          <option value="FRESH">fresh</option>
+          <option value="AGING">aging</option>
+          <option value="STALE">stale</option>
+        </select>
+        <select aria-label="Sort" value={draft.sort} onChange={set('sort')}>
+          <option value="NAME">Name</option>
+          <option value="PRICE_ASC">Price: low to high</option>
+          <option value="PRICE_DESC">Price: high to low</option>
+        </select>
         <button type="submit">Search</button>
         <button type="button" className="secondary" onClick={reset}>
           Clear

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchListings, fetchProduct, formatMoney, type Listing, type ProductDetail } from './api'
+import { FollowButton } from './FollowButton'
 import { AlertForm } from './AlertForm'
 import { FreshnessBadge } from './FreshnessBadge'
 import { PriceHistoryPanel } from './PriceHistoryPanel'
@@ -13,10 +14,12 @@ type State =
 export function ProductDetailPanel({
   productId,
   onAlertCreated,
+  onFollowChanged,
 }: {
   productId: number
-  /** Left out for guests, who cannot have alerts. */
+  /** Left out for guests, who cannot follow products or have alerts. */
   onAlertCreated?: () => void
+  onFollowChanged?: () => void
 }) {
   const [view, setView] = useState<State>({ state: 'loading' })
   const [historyFor, setHistoryFor] = useState<number | null>(null)
@@ -42,9 +45,12 @@ export function ProductDetailPanel({
   const { product, listings } = view
   return (
     <div>
-      <h2>
-        {product.brand} {product.model}
-      </h2>
+      <div className="row-between">
+        <h2>
+          {product.brand} {product.model}
+        </h2>
+        {onAlertCreated && <FollowButton productId={product.id} onChanged={onFollowChanged} />}
+      </div>
       <p className="muted">
         {product.category.name} · {product.status}
       </p>

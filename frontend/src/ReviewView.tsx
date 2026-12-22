@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
+  EMPTY_SEARCH,
   decideReview,
   fetchReviews,
   formatMoney,
@@ -140,7 +141,7 @@ function Decision({ item, onDecided }: { item: ReviewItem; onDecided: (message: 
     e.preventDefault()
     setError(null)
     try {
-      setFound((await searchProducts({ query, category: '', brand: '', page: 0 })).content)
+      setFound((await searchProducts({ ...EMPTY_SEARCH, query })).content)
     } catch (err) {
       setError((err as Error).message)
     }

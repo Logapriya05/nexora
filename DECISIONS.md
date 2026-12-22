@@ -233,3 +233,12 @@ Format: context, decision, alternatives, consequences.
 - **Alternatives:** nginx in front (one more container and configuration file; useful later for HTTPS and caching); Spring Boot
   buildpacks (less to maintain, but slower and larger, and no frontend step).
 - **Consequences:** A frontend change needs a new application image. Tests do not run in the image build but in CI.
+
+## D26. Offer filters use EXISTS on one offer; seller histories stay separate (2026-12-22)
+- **Context:** The spec asks for catalog filters by seller, price, availability and freshness, and for a product price history.
+- **Decision:** One matched offer must meet all offer filters, checked with one `EXISTS` subquery. Joining offers would repeat products and
+  break paging; separate checks would accept a product because store A is cheap and store B is in stock. Without an availability
+  filter only in-stock offers count, because that is the price shown. The product price history returns one series per seller.
+- **Alternatives:** A stored `lowest_price` column on products makes price sorting fast, but every import and review must then keep it
+  correct, and freshness changes with time. Not worth it at the current size (about 150 ms with 20,000 products).
+- **Consequences:** Sorting by price reads the offers of all matching products; other searches stay near 15 ms.

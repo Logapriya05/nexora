@@ -1,5 +1,6 @@
 package com.nexora.pricing.service;
 
+import com.nexora.catalog.domain.CanonicalProductRepository;
 import com.nexora.common.api.InvalidRequestException;
 import com.nexora.common.api.PageResponse;
 import com.nexora.common.api.ResourceNotFoundException;
@@ -13,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -54,13 +56,21 @@ public class PricingService {
             List<PriceHistorySummary.Point> points, PriceHistorySummary summary) {
     }
 
+    public record SellerHistoryDto(ListingRowDto listing, List<PriceHistorySummary.Point> points, PriceHistorySummary summary) {
+    }
+
+    public record ProductPriceHistoryDto(Long productId, Instant from, Instant to, List<SellerHistoryDto> sellers) {
+    }
+
+    private final CanonicalProductRepository products;
     private final ListingRepository listings;
     private final PriceObservationRepository observations;
     private final FreshnessPolicy freshness;
     private final Clock clock;
 
-    public PricingService(ListingRepository listings, PriceObservationRepository observations,
+    public PricingService(CanonicalProductRepository products, ListingRepository listings, PriceObservationRepository observations,
                           FreshnessPolicy freshness, Clock clock) {
+        this.products = products;
         this.listings = listings;
         this.observations = observations;
         this.freshness = freshness;
@@ -110,6 +120,32 @@ public class PricingService {
     /** Observations in [from, to], oldest first. Defaults to the last 90 days. */
     public PriceHistoryDto priceHistory(Long listingId, Instant from, Instant to) {
         Listing listing = load(listingId);
+        Window window = window(from, to);
+        List<PriceHistorySummary.Point> points = points(List.of(listingId), window).getOrDefault(listingId, List.of());
+        return new PriceHistoryDto(toRow(listing), window.from(), window.to(), points, PriceHistorySummary.of(points));
+    }
+
+    /**
+     * The same for every matched offer of a product, cheapest offer first. Sellers stay separate: a combined "lowest
+     * price" line would jump whenever only the dearer seller was observed on a day.
+     */
+    public ProductPriceHistoryDto productPriceHistory(Long productId, Instant from, Instant to) {
+        if (!products.existsById(productId)) {
+            throw new ResourceNotFoundException("Product", productId);
+        }
+        Window window = window(from, to);
+        List<Listing> offers = listings.findMatchedByProductId(productId);
+        Map<Long, List<PriceHistorySummary.Point>> points = points(offers.stream().map(Listing::getId).toList(), window);
+        return new ProductPriceHistoryDto(productId, window.from(), window.to(), offers.stream().map(offer -> {
+            List<PriceHistorySummary.Point> series = points.getOrDefault(offer.getId(), List.of());
+            return new SellerHistoryDto(toRow(offer), series, PriceHistorySummary.of(series));
+        }).toList());
+    }
+
+    private record Window(Instant from, Instant to) {
+    }
+
+    private Window window(Instant from, Instant to) {
         Instant end = to != null ? to : clock.instant();
         Instant start = from != null ? from : end.minus(DEFAULT_HISTORY_WINDOW);
         if (!start.isBefore(end)) {
@@ -118,16 +154,24 @@ public class PricingService {
         if (Duration.between(start, end).compareTo(MAX_HISTORY_WINDOW) > 0) {
             throw new InvalidRequestException("the window may span at most " + MAX_HISTORY_WINDOW.toDays() + " days");
         }
-        long count = observations.countByListingIdAndObservedAtBetween(listingId, start, end);
+        return new Window(start, end);
+    }
+
+    /** Per listing, oldest first. Counted before loading, so a wide window cannot fill the memory. */
+    private Map<Long, List<PriceHistorySummary.Point>> points(List<Long> listingIds, Window window) {
+        if (listingIds.isEmpty()) {
+            return Map.of();
+        }
+        long count = observations.countByListingIdInAndObservedAtBetween(listingIds, window.from(), window.to());
         if (count > MAX_HISTORY_POINTS) {
             throw new InvalidRequestException("window holds " + count + " observations; the limit is "
                     + MAX_HISTORY_POINTS + ", narrow from/to");
         }
-        List<PriceHistorySummary.Point> points = observations
-                .findByListingIdAndObservedAtBetweenOrderByObservedAtAsc(listingId, start, end).stream()
-                .map(o -> new PriceHistorySummary.Point(o.getObservedAt(), o.getPrice()))
-                .toList();
-        return new PriceHistoryDto(toRow(listing), start, end, points, PriceHistorySummary.of(points));
+        return observations
+                .findByListingIdInAndObservedAtBetweenOrderByObservedAtAsc(listingIds, window.from(), window.to()).stream()
+                .collect(Collectors.groupingBy(o -> o.getListing().getId(),
+                        Collectors.mapping(o -> new PriceHistorySummary.Point(o.getObservedAt(), o.getPrice()),
+                                Collectors.toList())));
     }
 
     private Listing load(Long listingId) {

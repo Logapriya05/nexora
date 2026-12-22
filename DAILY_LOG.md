@@ -230,5 +230,19 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | Memory after a 1,500-row import | app 333 of 512 MB, database 55 of 256 MB |
 | Playwright against the container | log in, open a product, set an alert: no console errors |
 
+## 2026-12-22: closing the remaining spec gaps
+
+### Gap 1: follow products, full catalog filters
+- Follow and unfollow (V9), Following tab, catalog filters by seller, price, availability, freshness and attribute, price sorting,
+  price history per product (D26).
+
+| Command | Result |
+|---|---|
+| `mvn verify` (backend) | BUILD SUCCESS. 454 tests (377 unit/web, 77 PostgreSQL), 0 failures, 0 skipped, 31 s |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| Playwright against the running jar and Vite | filter, sort, follow, unfollow: as expected, no console errors |
+| New queries on 100,000 listings (median of 20) | filters 15 to 17 ms, price sort 154 ms, product price history 10 ms |
+
 ### Next task
-Phase 2 is complete. Not decided yet: deployment and Redis, both only with the owner's approval.
+Second data source (mock seller API) with network retries and background jobs, then partner feeds, admin screens, rate limits,
+metrics and a concurrent load test. Not decided yet: deployment and Redis, both only with the owner's approval.

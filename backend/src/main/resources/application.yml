@@ -82,6 +82,8 @@ nexora:
     stale-after: 7d
   alerts:
     max-alerts-per-user: 50
+  follows:
+    max-per-user: 100
   lists:
     max-lists-per-user: 20
     max-items-per-list: 25
