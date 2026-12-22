@@ -1,5 +1,6 @@
 /** Line icons for the menu, drawn on a 24 by 24 grid. Decorative: the label next to them carries the meaning. */
 const PATHS = {
+  home: 'M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z',
   catalog: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   listings: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   following: 'M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10C19.5 15.4 12 20 12 20z',

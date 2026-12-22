@@ -42,6 +42,10 @@ public class UserAccount {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Null for normal accounts; a demo guest is deleted after this time. */
+    @Column(updatable = false)
+    private Instant guestUntil;
+
     @ElementCollection
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "role", nullable = false)
@@ -58,6 +62,13 @@ public class UserAccount {
         this.passwordHash = passwordHash;
         this.createdAt = createdAt;
         this.roles.add(Role.USER);
+    }
+
+    /** A guest of the demo. The hash is no BCrypt value, so no password ever matches. */
+    public static UserAccount guest(String email, String displayName, Instant createdAt, Instant guestUntil) {
+        UserAccount account = new UserAccount(email, displayName, "!", createdAt);
+        account.guestUntil = guestUntil;
+        return account;
     }
 
     /** Sessions opened with the old password end (AccountRefreshFilter). */
@@ -96,6 +107,10 @@ public class UserAccount {
 
     public boolean isActive() {
         return status == Status.ACTIVE;
+    }
+
+    public boolean isGuest() {
+        return guestUntil != null;
     }
 
     public Instant getCreatedAt() {

@@ -17,7 +17,18 @@ export interface ProductSummary {
   status: string
   inStockOfferCount: number
   lowestPrice: number | null
+  highestPrice: number | null
   currency: string | null
+  /** Size and colour as text, e.g. "256 GB, black"; may be empty. */
+  variant: string
+  imageKey: string | null
+  unitPrice: UnitPrice | null
+}
+
+/** What one kg, litre or piece costs at the lowest price. */
+export interface UnitPrice {
+  amount: number
+  unit: string
 }
 
 export interface ProductDetail {
@@ -30,7 +41,11 @@ export interface ProductDetail {
   attributes: Attribute[]
   inStockOfferCount: number
   lowestPrice: number | null
+  highestPrice: number | null
   currency: string | null
+  variant: string
+  imageKey: string | null
+  unitPrice: UnitPrice | null
 }
 
 export interface Listing {
@@ -281,13 +296,20 @@ export interface User {
   email: string
   displayName: string
   roles: Role[]
+  /** A demo account without a password, deleted after a day. */
+  guest: boolean
 }
 
 const LOGIN_PATH = '/api/v1/auth/login'
 
-/** null for a guest. Also makes the backend set the CSRF cookie. */
-export async function fetchSession(signal?: AbortSignal): Promise<User | null> {
-  return (await getJson<{ user: User | null }>('/api/v1/auth/session', signal)).user
+/** user is null for a visitor; demo: a demo account can be started. Also makes the backend set the CSRF cookie. */
+export function fetchSession(signal?: AbortSignal) {
+  return getJson<{ user: User | null; demo: boolean }>('/api/v1/auth/session', signal)
+}
+
+/** Logs in to a new private demo account. */
+export function startDemo() {
+  return sendJson<User>('POST', '/api/v1/auth/demo')
 }
 
 export function login(email: string, password: string) {
@@ -319,9 +341,9 @@ export function fetchAttributes(signal?: AbortSignal) {
   return getJson<Attribute[]>('/api/v1/product-attributes', signal)
 }
 
-export function searchProducts(params: SearchParams, signal?: AbortSignal) {
+export function searchProducts(params: SearchParams, signal?: AbortSignal, size = PAGE_SIZE) {
   const { page, sort, ...filters } = params
-  const qs = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE), sort })
+  const qs = new URLSearchParams({ page: String(page), size: String(size), sort })
   for (const [key, value] of Object.entries(filters)) {
     if (value.trim()) qs.set(key, value.trim())
   }
@@ -330,6 +352,40 @@ export function searchProducts(params: SearchParams, signal?: AbortSignal) {
 
 export function fetchProduct(id: number, signal?: AbortSignal) {
   return getJson<ProductDetail>(`/api/v1/products/${id}`, signal)
+}
+
+export interface ProductHistory {
+  sellers: Pick<PriceHistory, 'listing' | 'points' | 'summary'>[]
+}
+
+export function fetchProductHistory(id: number, days: number, signal?: AbortSignal) {
+  const from = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+  return getJson<ProductHistory>(`/api/v1/products/${id}/price-history?from=${from}`, signal)
+}
+
+// --------------------------------------------------------------- start page
+
+/** A product's cheapest offer, compared with the same store's average of the last 30 days. */
+export interface PriceDrop {
+  productId: number
+  brand: string
+  model: string
+  imageKey: string | null
+  storeName: string
+  price: number
+  averagePrice: number
+  percentBelow: number
+  currency: string
+}
+
+export interface Home {
+  stats: { products: number; stores: number; pricePoints: number; lastUpdated: string | null }
+  priceDrops: PriceDrop[]
+  categories: { slug: string; name: string; products: number; imageKey: string | null }[]
+}
+
+export function fetchHome(signal?: AbortSignal) {
+  return getJson<Home>('/api/v1/home', signal)
 }
 
 export function fetchListings(id: number, signal?: AbortSignal) {
@@ -597,6 +653,7 @@ export interface FollowedProduct {
   currency: string | null
   activeAlerts: number
   followedAt: string
+  imageKey: string | null
 }
 
 export function fetchFollowed(signal?: AbortSignal) {
@@ -628,6 +685,7 @@ export interface ListItem {
   inStockOfferCount: number
   lowestPrice: number | null
   currency: string | null
+  imageKey: string | null
 }
 
 export interface ListDetail {
@@ -762,5 +820,5 @@ export function formatDate(iso: string): string {
 
 export function formatMoney(amount: number | null, currency: string | null): string {
   if (amount === null || currency === null) return '—'
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency }).format(amount)
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency, trailingZeroDisplay: 'stripIfInteger' }).format(amount)
 }

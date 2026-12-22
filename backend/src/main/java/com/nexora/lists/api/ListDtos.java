@@ -30,7 +30,7 @@ public final class ListDtos {
 
     /** lowestPrice is the cheapest in-stock matched offer (item price only), null when there is none. */
     public record ItemDto(Long id, Long productId, String brand, String model, String title, String productStatus,
-                          int quantity, long inStockOfferCount, BigDecimal lowestPrice, String currency) {
+                          int quantity, long inStockOfferCount, BigDecimal lowestPrice, String currency, String imageKey) {
     }
 
     public record ListSummaryDto(Long id, String name, int itemCount, Instant createdAt, Instant updatedAt) {

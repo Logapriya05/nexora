@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { changePassword, fetchProfile, renameAccount, savePreferences, type Preferences } from './api'
 
 /** The user's own name, shopping preferences and password. */
-export function AccountView({ onRenamed }: { onRenamed: (displayName: string) => void }) {
+export function AccountView({ guest, onRenamed }: { guest: boolean; onRenamed: (displayName: string) => void }) {
   const [email, setEmail] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [preferences, setPreferences] = useState<Preferences>({ maxStores: 3, excludeStale: false })
@@ -53,7 +53,7 @@ export function AccountView({ onRenamed }: { onRenamed: (displayName: string) =>
       {email && (
         <>
           <h3>Name</h3>
-          <p className="muted">{email}</p>
+          <p className="muted">{guest ? 'Demo account without a password, deleted after a day.' : email}</p>
           <form className="filters" onSubmit={(e) => run(e, async () => onRenamed((await renameAccount(name)).displayName), 'Name saved.')}>
             <input aria-label="Name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
             <button type="submit" disabled={busy}>
@@ -83,28 +83,32 @@ export function AccountView({ onRenamed }: { onRenamed: (displayName: string) =>
             </button>
           </form>
 
-          <h3>Password</h3>
-          <p className="muted">Changing it logs you out everywhere else.</p>
-          <form
-            className="filters"
-            onSubmit={(e) =>
-              run(
-                e,
-                async () => {
-                  await changePassword(current, next)
-                  setCurrent('')
-                  setNext('')
-                },
-                'Password changed.',
-              )
-            }
-          >
-            <input type="password" aria-label="Current password" placeholder="Current password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
-            <input type="password" aria-label="New password" placeholder="New password (8 or more characters)" autoComplete="new-password" required minLength={8} maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} />
-            <button type="submit" disabled={busy}>
-              Change password
-            </button>
-          </form>
+          {!guest && (
+            <>
+              <h3>Password</h3>
+              <p className="muted">Changing it logs you out everywhere else.</p>
+              <form
+                className="filters"
+                onSubmit={(e) =>
+                  run(
+                    e,
+                    async () => {
+                      await changePassword(current, next)
+                      setCurrent('')
+                      setNext('')
+                    },
+                    'Password changed.',
+                  )
+                }
+              >
+                <input type="password" aria-label="Current password" placeholder="Current password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+                <input type="password" aria-label="New password" placeholder="New password (8 or more characters)" autoComplete="new-password" required minLength={8} maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} />
+                <button type="submit" disabled={busy}>
+                  Change password
+                </button>
+              </form>
+            </>
+          )}
         </>
       )}
     </main>

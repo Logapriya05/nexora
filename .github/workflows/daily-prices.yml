@@ -1,0 +1,31 @@
+# The free hosting sleeps when nobody visits. Opening the site shortly after 06:00 in India lets it add the day's
+# simulated prices, so the first visitor does not wait for them. If a day is missed, the application fills it in later.
+name: Daily prices
+
+on:
+  schedule:
+    - cron: "35 0 * * *" # 06:05 in India
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://nexora-h4aa.onrender.com
+    steps:
+      - name: Open the site and wait for today's prices
+        run: |
+          today=$(TZ=Asia/Kolkata date +%F)
+          for attempt in $(seq 1 24); do
+            updated=$(curl -fsS --max-time 120 "$SITE/api/v1/home" | jq -r '.stats.lastUpdated // empty') || updated=
+            if [ -n "$updated" ] && [ "$(TZ=Asia/Kolkata date -d "$updated" +%F)" = "$today" ]; then
+              echo "Prices of $today are there."
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "No prices of $today yet; last update: ${updated:-no answer}"
+          exit 1

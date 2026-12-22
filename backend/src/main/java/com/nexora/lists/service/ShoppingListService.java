@@ -145,7 +145,7 @@ public class ShoppingListService {
             OfferSummary o = offers.get(p.getId());
             return new ItemDto(item.getId(), p.getId(), p.getBrand(), p.getModel(), p.getNormalizedTitle(),
                     p.getStatus().name(), item.getQuantity(), o == null ? 0 : o.inStockOfferCount(),
-                    o == null ? null : o.lowestPrice(), o == null ? null : o.currency());
+                    o == null ? null : o.lowestPrice(), o == null ? null : o.currency(), p.getImageKey());
         }).toList();
         return new ListDetailDto(list.getId(), list.getName(), list.getCreatedAt(), list.getUpdatedAt(), items);
     }

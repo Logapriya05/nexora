@@ -153,8 +153,7 @@ export function ListingsView() {
                           {l.title}
                         </button>
                         <div className="muted">
-                          {l.storeName} · {label(l.availability)}{' '}
-                          {l.synthetic && <span className="badge">synthetic</span>}
+                          {l.storeName} · {label(l.availability)}
                         </div>
                       </td>
                       <td>

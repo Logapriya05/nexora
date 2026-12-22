@@ -106,6 +106,11 @@ public class IngestionService {
         return recorder.queueFetch(sourceId, source.getFetcher());
     }
 
+    /** The same for the application itself, on a schedule. */
+    public boolean queueScheduledFetch(long sourceId) {
+        return recorder.queueScheduledFetch(sourceId);
+    }
+
     /**
      * Runs a failed job again as a new job: a stored file is replayed, a source is fetched again (always queued).
      * Rows that were already saved count as duplicates, so only the missing ones are written.

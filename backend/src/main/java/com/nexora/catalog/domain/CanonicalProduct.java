@@ -44,6 +44,10 @@ public class CanonicalProduct {
     @Column(name = "normalized_title", nullable = false)
     private String normalizedTitle;
 
+    /** Name of a picture in the frontend, or null. */
+    @Column(name = "image_key")
+    private String imageKey;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ProductStatus status;
@@ -73,6 +77,7 @@ public class CanonicalProduct {
     public String getBrand() { return brand; }
     public String getModel() { return model; }
     public String getNormalizedTitle() { return normalizedTitle; }
+    public String getImageKey() { return imageKey; }
     public ProductStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public List<ProductAttribute> getAttributes() { return attributes; }

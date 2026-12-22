@@ -51,7 +51,8 @@ class CatalogControllerTest {
     @Test
     void searchReturnsPageEnvelope() throws Exception {
         var row = new ProductSummaryDto(1L, "Novatek", "X2", "novatek x2 128gb black", "smartphones",
-                "ACTIVE", 2, new BigDecimal("22999.00"), "INR");
+                "ACTIVE", 2, new BigDecimal("22999.00"), new BigDecimal("23499.00"), "INR",
+                "128 GB, black", "phone", null);
         when(catalog.searchProducts(any(), eq(ProductSort.NAME), eq(0), eq(20)))
                 .thenReturn(new PageResponse<>(List.of(row), 0, 20, 1, 1));
 

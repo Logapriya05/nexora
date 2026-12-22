@@ -19,3 +19,6 @@ edited in the database. The numbers are those of a fresh database.
    step 4, the totals are lower.)
 
 If the site cannot be shown, use the [screenshots](../README.md#screenshots). `node scripts/smoke-test.mjs` runs the same journey without a browser.
+
+On the live site (`NEXORA_SHOWCASE=true`) there is a shorter way: **Try the demo** on the start page opens a filled shopping list with its
+comparison. Its prices change daily, so the numbers above belong to a local start with the small demo data.

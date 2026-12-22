@@ -72,6 +72,21 @@ class IngestionJobRecorder {
         }
     }
 
+    /**
+     * One source, now, without an audit row because nobody asked for it.
+     *
+     * @return false when the source is paused or already has an unfinished fetch
+     */
+    @Transactional
+    public boolean queueScheduledFetch(long sourceId) {
+        return jdbc.update("""
+                insert into ingestion_jobs (source_id, status, kind, file_name, started_at)
+                select id, 'PENDING', 'FETCH', fetcher, ? from sources
+                where id = ? and fetcher is not null and status = 'ACTIVE'
+                on conflict do nothing
+                """, Timestamp.from(clock.instant()), sourceId) == 1;
+    }
+
     /** No audit row: nobody asked for these. */
     @Transactional
     public int queueDueFetches(Duration interval) {

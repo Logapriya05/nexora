@@ -12,11 +12,14 @@ import { ListsView } from './ListsView'
 import { ReviewView } from './ReviewView'
 import { SourcesView } from './SourcesView'
 import { UsersView } from './UsersView'
+import { HomeView } from './HomeView'
+import { ProductView } from './ProductView'
+import { goTo, hrefTo, useRoute } from './route'
 import { CategoriesView } from './CategoriesView'
 import { Icon, type IconName } from './Icon'
 import logoOnDark from './assets/logo-on-dark.png'
 
-type Tab = 'catalog' | 'listings' | 'following' | 'lists' | 'alerts' | 'review' | 'feeds' | 'import' | 'sources' | 'categories' | 'users' | 'account' | 'audit' | 'login'
+type Tab = 'home' | 'product' | 'search' | 'catalog' | 'listings' | 'following' | 'lists' | 'alerts' | 'review' | 'feeds' | 'import' | 'sources' | 'categories' | 'users' | 'account' | 'audit' | 'login'
 
 function canOpen(tab: Tab, user: User | null): boolean {
   if (tab === 'review') return user !== null && (user.roles.includes('REVIEWER') || user.roles.includes('ADMIN'))
@@ -28,7 +31,8 @@ function canOpen(tab: Tab, user: User | null): boolean {
 type View = { id: Tab; label: string; icon: IconName; about: string }
 
 const SHOP: View[] = [
-  { id: 'catalog', label: 'Catalog', icon: 'catalog', about: 'Search products and compare what every store asks for them.' },
+  { id: 'home', label: 'Home', icon: 'home', about: '' },
+  { id: 'catalog', label: 'Catalog', icon: 'catalog', about: 'Compare what every store asks for the same product.' },
   { id: 'listings', label: 'Listings', icon: 'listings', about: 'Every offer as the seller wrote it, with its match status and price history.' },
   { id: 'following', label: 'Following', icon: 'following', about: 'Products you keep an eye on.' },
   { id: 'lists', label: 'Shopping lists', icon: 'lists', about: 'Find the cheapest way to buy everything on a list, fees and coupons included.' },
@@ -43,6 +47,13 @@ const MANAGE: View[] = [
   { id: 'users', label: 'Users', icon: 'users', about: 'Roles and account status.' },
   { id: 'audit', label: 'Audit trail', icon: 'audit', about: 'Who changed what, newest first.' },
 ]
+const OTHER_TABS: Tab[] = ['product', 'search', 'account', 'login']
+
+/** An unknown address opens the start page. */
+function tabOf(view: string): Tab {
+  return [...SHOP, ...MANAGE].find((v) => v.id === view)?.id ?? OTHER_TABS.find((t) => t === view) ?? 'home'
+}
+
 const ACCOUNT = { label: 'Your account', about: 'Your name, shopping preferences and password.' }
 
 /** Only what is worth showing; the backend enforces roles on every request. */
@@ -53,10 +64,18 @@ function menuFor(user: User | null): { title: string; views: View[] }[] {
   ].filter((group) => group.views.length > 0)
 }
 
+/** On a phone the menu scrolls sideways; keep the current view in sight. */
+function showInMenu(item: HTMLAnchorElement | null) {
+  const nav = item?.closest('nav')
+  if (item && nav) nav.scrollLeft = item.offsetLeft - nav.offsetLeft - (nav.clientWidth - item.offsetWidth) / 2
+}
+
 export default function App() {
-  const [tab, setTab] = useState<Tab>('catalog')
+  const route = useRoute()
+  const tab = tabOf(route.view)
   const [user, setUser] = useState<User | null>(null)
   const [checked, setChecked] = useState(false)
+  const [demo, setDemo] = useState(false)
   const [unread, setUnread] = useState(0)
   const [alertVersion, setAlertVersion] = useState(0)
   const [logoutError, setLogoutError] = useState<string | null>(null)
@@ -65,8 +84,11 @@ export default function App() {
     const controller = new AbortController()
     setSessionLostHandler(() => setUser(null))
     fetchSession(controller.signal)
-      .then(setUser)
-      .catch(() => {}) // the catalog view reports an unreachable backend
+      .then((session) => {
+        setUser(session.user)
+        setDemo(session.demo)
+      })
+      .catch(() => {}) // the start page reports an unreachable backend
       .finally(() => {
         if (!controller.signal.aborted) setChecked(true)
       })
@@ -91,7 +113,7 @@ export default function App() {
       await logout()
       setUser(null)
       setUnread(0)
-      setTab('catalog')
+      goTo('home')
     } catch (e) {
       setLogoutError((e as Error).message)
     }
@@ -99,23 +121,32 @@ export default function App() {
 
   const needsLogin = user === null && (tab === 'following' || tab === 'lists' || tab === 'alerts' || tab === 'account' || tab === 'login' || !canOpen(tab, null))
 
-  const page = tab === 'account' ? ACCOUNT : [...SHOP, ...MANAGE].find((v) => v.id === tab)
+  function loggedInTo(loggedIn: User) {
+    setUser(loggedIn)
+    if (loggedIn.guest || tab === 'login') goTo('lists')
+    else if (!canOpen(tab, loggedIn)) goTo('home')
+  }
+
+  const menuTab = tab === 'product' || tab === 'search' ? 'catalog' : tab
+  const page = tab === 'account' ? ACCOUNT : [...SHOP, ...MANAGE].find((v) => v.id === menuTab)
 
   return (
     <div className="app">
       <div className="side">
-        <img className="logo" src={logoOnDark} alt="NEXORA" width="480" height="101" />
+        <a className="logo" href={hrefTo('home')}>
+          <img src={logoOnDark} alt="NEXORA, start page" width="480" height="101" />
+        </a>
         <nav aria-label="Views">
           {menuFor(user).map((group) => (
             <div key={group.title} className="menu-group">
               <p className="menu-title">{group.title}</p>
               {group.views.map((v) => (
-                <button
+                <a
                   key={v.id}
-                  type="button"
-                  className={v.id === tab ? 'menu-item active' : 'menu-item'}
-                  aria-current={v.id === tab ? 'page' : undefined}
-                  onClick={() => setTab(v.id)}
+                  href={hrefTo(v.id)}
+                  className={v.id === menuTab ? 'menu-item active' : 'menu-item'}
+                  aria-current={v.id === menuTab ? 'page' : undefined}
+                  ref={v.id === menuTab ? showInMenu : undefined}
                 >
                   <Icon name={v.icon} />
                   {v.label}
@@ -124,7 +155,7 @@ export default function App() {
                       {unread}
                     </span>
                   )}
-                </button>
+                </a>
               ))}
             </div>
           ))}
@@ -134,13 +165,21 @@ export default function App() {
       <div className="content">
         <header className="topbar">
           <p className="notice">
-            <strong>Demo data.</strong> All brands, stores and prices shown here are synthetic.
+            {user?.guest ? (
+              <>
+                <strong>Your private demo.</strong> Change anything you like; it is deleted after a day. Prices are simulated.
+              </>
+            ) : (
+              <>
+                <strong>Simulated prices.</strong> Brands, stores and prices are made up for this demo.
+              </>
+            )}
           </p>
           {checked && (
             <div className="account">
               {user ? (
                 <>
-                  <button type="button" className="profile" title="Your account" onClick={() => setTab('account')}>
+                  <button type="button" className="profile" title="Your account" onClick={() => goTo('account')}>
                     <span className="avatar" aria-hidden="true">
                       {user.displayName.trim().charAt(0).toUpperCase()}
                     </span>
@@ -151,7 +190,7 @@ export default function App() {
                   </button>
                 </>
               ) : (
-                <button type="button" onClick={() => setTab('login')}>
+                <button type="button" onClick={() => goTo('login')}>
                   Log in
                 </button>
               )}
@@ -164,17 +203,22 @@ export default function App() {
             {logoutError}
           </p>
         )}
-        {page && !needsLogin && (
+        {page && page.about && tab !== 'product' && !needsLogin && (
           <div className="page-head">
             <h1>{page.label}</h1>
             <p>{page.about}</p>
           </div>
         )}
 
-      {tab === 'catalog' && <CatalogView onAlertCreated={user ? alertsChanged : undefined} />}
+      {tab === 'home' && <HomeView user={user} demo={demo} onDemo={loggedInTo} />}
+      {tab === 'catalog' && <CatalogView key={`c:${route.detail}`} category={route.detail} />}
+      {tab === 'search' && <CatalogView key={`s:${route.detail}`} query={route.detail} />}
+      {tab === 'product' && checked && (
+        <ProductView key={route.detail} productId={Number(route.detail)} onAlertCreated={user ? alertsChanged : undefined} />
+      )}
       {tab === 'listings' && <ListingsView />}
-      {user && tab === 'following' && <FollowedView key={user.id} onAlertCreated={alertsChanged} />}
-      {user && tab === 'lists' && <ListsView key={user.id} />}
+      {user && tab === 'following' && <FollowedView key={user.id} />}
+      {user && tab === 'lists' && <ListsView key={user.id} compareAtOnce={user.guest} />}
       {user && tab === 'alerts' && <AlertsView key={user.id} onChanged={alertsChanged} />}
       {user && tab === 'review' && <ReviewView />}
       {user && tab === 'import' && <ImportView key="admin" area="admin" />}
@@ -182,15 +226,12 @@ export default function App() {
       {user && tab === 'sources' && <SourcesView />}
       {user && tab === 'categories' && <CategoriesView />}
       {user && tab === 'users' && <UsersView ownId={user.id} />}
-      {user && tab === 'account' && <AccountView key={user.id} onRenamed={(displayName) => setUser({ ...user, displayName })} />}
+      {user && tab === 'account' && <AccountView key={user.id} guest={user.guest} onRenamed={(displayName) => setUser({ ...user, displayName })} />}
       {user && tab === 'audit' && <AuditView />}
       {checked && needsLogin && (
         <AuthPanel
-          onLogin={(loggedIn) => {
-            setUser(loggedIn)
-            if (tab === 'login') setTab('lists')
-            else if (!canOpen(tab, loggedIn)) setTab('catalog')
-          }}
+          demo={demo}
+          onLogin={loggedInTo}
         />
       )}
       </div>

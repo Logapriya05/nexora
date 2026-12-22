@@ -347,3 +347,15 @@ None open.
 | `npm run lint`, `npm run build` (frontend) | OK |
 | axe-core (WCAG 2 A and AA) on 14 views | no violations |
 | Every page at 1440 and 390 pixels wide (Playwright) | no console errors; the page never scrolls sideways, wide tables scroll inside their panel |
+
+### A finished look for the live site
+- Start page with today's biggest price drops, product pages with a large price chart, product cards with pictures, and **Try the demo**.
+- 157 products in 8 simulated stores with 60 days of history and new prices every day (DECISIONS.md D33).
+
+| Command or check | Result |
+|---|---|
+| `./mvnw verify` | all tests pass; new: PackSizeTest, ShowcaseMarketTest, ShowcaseIT |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| axe-core (WCAG 2 A and AA) on 26 views, at 1440 and 390 pixels | no violations, no sideways scrolling |
+| Smoke test with the showcase switched on | 13 of 13 checks |
+| Showcase switched on over a database that already had the demo data | all 515 offers matched, the old demo offers discontinued |

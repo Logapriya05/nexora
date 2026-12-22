@@ -5,6 +5,8 @@ import { defineConfig } from 'vite'
 // origin and the backend needs no CORS configuration for local development.
 export default defineConfig({
   plugins: [react()],
+  // Product pictures stay files of their own: a page loads only the ones it shows.
+  build: { assetsInlineLimit: (file) => (file.endsWith('.webp') ? false : undefined) },
   server: {
     port: 5173,
     proxy: {

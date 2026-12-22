@@ -302,4 +302,11 @@ class AuthIT {
         registered("other").send(get("/api/v1/me")).andExpect(jsonPath("$.preferences").isEmpty());
         new Browser().send(get("/api/v1/me")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void demoAccountsExistOnlyWithTheShowcase() throws Exception {
+        Browser browser = new Browser();
+        browser.send(get("/api/v1/auth/session")).andExpect(jsonPath("$.demo").value(false));
+        browser.post("/api/v1/auth/demo", Map.of()).andExpect(status().is4xxClientError());
+    }
 }

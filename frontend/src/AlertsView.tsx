@@ -118,7 +118,7 @@ export function AlertsView({ onChanged }: { onChanged: () => void }) {
                   {deliveries.content.map((d) => (
                     <tr key={d.id} className={d.read ? undefined : 'unread'}>
                       <td>
-                        {d.productTitle}{' '}
+                        <a href={`#product/${d.productId}`}>{d.productTitle}</a>{' '}
                         {!d.read && <span className="badge">new</span>}
                       </td>
                       <td>{d.storeName}</td>
@@ -169,7 +169,9 @@ export function AlertsView({ onChanged }: { onChanged: () => void }) {
               <tbody>
                 {alerts.map((a) => (
                   <tr key={a.id}>
-                    <td>{a.productTitle}</td>
+                    <td>
+                      <a href={`#product/${a.productId}`}>{a.productTitle}</a>
+                    </td>
                     <td>
                       {editing?.id === a.id ? (
                         <form className="alert-form" onSubmit={saveThreshold}>

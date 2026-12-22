@@ -40,8 +40,7 @@ export function PriceHistoryPanel({ listingId }: { listingId: number }) {
     <div className="history">
       <h3>Price history</h3>
       <p className="muted">
-        {listing.storeName} · {listing.title}{' '}
-        {listing.synthetic && <span className="badge">synthetic</span>}
+        {listing.storeName} · {listing.title}
       </p>
       <p>
         Current {money(listing.price)} <FreshnessBadge freshness={listing.freshness} />
@@ -96,6 +95,8 @@ export function PriceHistoryPanel({ listingId }: { listingId: number }) {
               </figcaption>
             </figure>
           )}
+          <details className="assumptions">
+            <summary>All {points.length} prices</summary>
           <table>
             <thead>
               <tr>
@@ -112,6 +113,7 @@ export function PriceHistoryPanel({ listingId }: { listingId: number }) {
               ))}
             </tbody>
           </table>
+          </details>
         </>
       )}
     </div>
@@ -134,7 +136,7 @@ function Sparkline({ points }: { points: { observedAt: string; price: number }[]
     <svg className="sparkline" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Price trend">
       <path d={`${path} L${x(t1).toFixed(1)},${height} L${x(t0).toFixed(1)},${height} Z`} fill="var(--brand-soft)" />
       <path d={path} fill="none" stroke="var(--brand)" strokeWidth="2" strokeLinejoin="round" />
-      {points.map((p, i) => (
+      {points.length <= 20 && points.map((p, i) => (
         <circle key={p.observedAt} cx={x(times[i])} cy={y(p.price)} r="3" fill="var(--brand)" />
       ))}
     </svg>

@@ -18,10 +18,13 @@ import {
   type ProductSummary,
 } from './api'
 import { OptimizationPanel } from './OptimizationPanel'
+import { ProductImage } from './ProductImage'
+import { hrefTo } from './route'
 
 type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T }
 
-export function ListsView() {
+/** @param compareAtOnce show the comparison of the first list without a click (demo accounts) */
+export function ListsView({ compareAtOnce = false }: { compareAtOnce?: boolean }) {
   const [lists, setLists] = useState<Load<ListSummary[]>>({ state: 'loading' })
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [newName, setNewName] = useState('')
@@ -33,6 +36,7 @@ export function ListsView() {
       .then((data) => {
         setLists({ state: 'ready', data })
         if (select !== undefined) setSelectedId(select)
+        else setSelectedId((current) => current ?? data[0]?.id ?? null)
       })
       .catch((e: Error) => setLists({ state: 'error', message: e.message }))
   }, [])
@@ -122,6 +126,7 @@ export function ListsView() {
           <ListDetailPanel
             key={selectedId}
             listId={selectedId}
+            compareAtOnce={compareAtOnce}
             onChanged={() => reload()}
             onDeleted={() => reload(null)}
           />
@@ -133,10 +138,12 @@ export function ListsView() {
 
 function ListDetailPanel({
   listId,
+  compareAtOnce,
   onChanged,
   onDeleted,
 }: {
   listId: number
+  compareAtOnce: boolean
   onChanged: () => void
   onDeleted: () => void
 }) {
@@ -149,12 +156,19 @@ function ListDetailPanel({
   useEffect(() => {
     const controller = new AbortController()
     fetchList(listId, controller.signal)
-      .then((data) => setList({ state: 'ready', data }))
+      .then((data) => {
+        setList({ state: 'ready', data })
+        if (!compareAtOnce || data.items.length === 0) return
+        setRun({ state: 'loading' })
+        return runOptimization(listId, 3, false)
+          .then((result) => setRun({ state: 'ready', data: result }))
+          .catch((e: Error) => setRun({ state: 'error', message: e.message }))
+      })
       .catch((e: Error) => {
         if (e.name !== 'AbortError') setList({ state: 'error', message: e.message })
       })
     return () => controller.abort()
-  }, [listId])
+  }, [listId, compareAtOnce])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -235,10 +249,15 @@ function ListDetailPanel({
             {detail.items.map((item) => (
               <tr key={item.id}>
                 <td>
-                  {item.brand} {item.model}
-                  <div className="muted">
-                    {item.title} · {item.inStockOfferCount} in-stock offer{item.inStockOfferCount === 1 ? '' : 's'}
-                  </div>
+                  <a className="with-picture" href={hrefTo('product', item.productId)}>
+                    <ProductImage name={item.imageKey} size="small" />
+                    <span>
+                      <strong>{item.model}</strong>
+                      <span className="muted">
+                        {item.brand} · {item.inStockOfferCount} store{item.inStockOfferCount === 1 ? '' : 's'}
+                      </span>
+                    </span>
+                  </a>
                 </td>
                 <td className="num">{formatMoney(item.lowestPrice, item.currency)}</td>
                 <td className="num">
@@ -262,8 +281,9 @@ function ListDetailPanel({
                   />
                 </td>
                 <td>
-                  <button type="button" className="link" onClick={() => apply(removeListItem(listId, item.id))}>
-                    Remove
+                  <button type="button" className="link" aria-label={`Remove ${item.brand} ${item.model}`} onClick={() => apply(removeListItem(listId, item.id))}>
+                    <span className="wide-only">Remove</span>
+                    <span className="narrow-only" aria-hidden="true">✕</span>
                   </button>
                 </td>
               </tr>
