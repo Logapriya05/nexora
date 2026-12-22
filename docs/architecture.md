@@ -135,7 +135,7 @@ multipart file
 
 Transaction boundaries: job start, each row, job finish. Failure scenarios: bad header or unterminated quote → job
 FAILED with an `INVALID_FILE` error; invalid row → permanent row error; same key inserted concurrently by another
-import → that row's transaction is tried up to 3 times with backoff and jitter (`RowRetry`); crash mid-file → committed rows
+import → that row's transaction is tried up to 3 times with backoff and jitter (`TransientRetry`); crash mid-file → committed rows
 are kept, `InterruptedJobRecovery` marks the job FAILED at the next start.
 
 ## Retrying a job: `POST /api/v1/admin/ingestion-jobs/{id}/retry`
@@ -152,6 +152,7 @@ import row (ListingImportWriter) or approved review (MatchingService.review)   [
        price <= target and not yet triggered -> insert alert_deliveries, triggered = true
        price > target or no usable offer     -> triggered = false
 ```
+If this fails during an import, the row is rolled back and written once more without alerts, so the price is kept (D32).
 Creating or changing an alert takes the same product lock, then evaluates it once. See DECISIONS.md D23.
 
 ## Source freshness

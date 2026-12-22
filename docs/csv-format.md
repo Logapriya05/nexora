@@ -1,6 +1,6 @@
 # CSV import format
 
-`POST /api/v1/admin/ingestion-jobs` (multipart: `sourceId`, `file`). UTF-8, comma separated, one header row,
+`POST /api/v1/admin/ingestion-jobs` (multipart: `sourceId`, `file`). UTF-8 (any other encoding fails the file), comma separated, one header row,
 RFC 4180 quoting (`"Phone (Black, 128 GB)"`, `"say ""hi"""`). Header names are case-insensitive; unknown
 columns are ignored. Limits: 5,000 data rows (`NEXORA_INGESTION_MAX_ROWS`) and 5 MB (`NEXORA_MAX_UPLOAD_SIZE`).
 Sample: [samples/demo-prices.csv](../samples/demo-prices.csv).

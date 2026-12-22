@@ -50,6 +50,24 @@ read the whole product table. The query is now written out with `lower(brand)`.
 
 What is left is mostly the design: one transaction and about 13 statements per row, so that one bad row cannot undo others.
 
+## Optimization run by list size
+
+Measured on 2026-12-22 on the same data: 30 runs per list after 5 warm-up runs, one client, over HTTP including saving the run.
+Every product had 3 to 5 offers; at most 3 stores.
+
+| Items | Offers read | Assignments checked | Median | Slowest |
+|---|---|---|---|---|
+| 1 | 4 | 4 | 26 ms | 36 ms |
+| 4 | 16 | 240 | 27 ms | 35 ms |
+| 6 | 26 | 6,000 | 37 ms | 62 ms |
+| 10 | 43 | over the limit, multi-store skipped | 29 ms | 49 ms |
+| 25 | 112 | over the limit, multi-store skipped | 32 ms | 53 ms |
+
+## Queries per request
+
+Counted in the PostgreSQL statement log: a page of products needs 5 queries with 5, 20 or 50 results, a page of listings 2 with 5 or 50.
+The number does not grow with the rows (no N+1).
+
 ## A search index that got slow after imports
 
 With default settings the title search took 60 to 68 ms after an import, although the plan used the index. A GIN index first collects new

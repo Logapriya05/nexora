@@ -38,6 +38,7 @@ public class AlertEvaluator {
             alerts.lockProduct(productId);
             alerts.findActiveByProductId(productId).forEach(alert -> evaluate(alert, bestOffer(productId, alert.getCurrency())));
         }
+        alerts.flush(); // a failure must show up here, where the caller can tell it from its own
     }
 
     /** The caller must hold the product lock, like {@link #offersChanged}. */

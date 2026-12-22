@@ -4,11 +4,13 @@ import {
   createProductFromListing,
   decideReview,
   fetchCategories,
+  fetchProduct,
   fetchReviews,
   formatMoney,
   searchProducts,
   type Category,
   type Page,
+  type ProductDetail,
   type ProductSummary,
   type ReviewItem,
 } from './api'
@@ -168,16 +170,7 @@ function Decision({ item, onDecided }: { item: ReviewItem; onDecided: (message: 
       <p className="muted">
         {item.storeName} · {item.sourceName}
       </p>
-      {Object.keys(item.attributes).length > 0 && (
-        <dl className="attributes">
-          {Object.entries(item.attributes).map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <Comparison item={item} productId={product?.id ?? null} />
       <h3>Why it was held</h3>
       {item.reasons ? (
         <ul className="notes">
@@ -229,6 +222,70 @@ function Decision({ item, onDecided }: { item: ReviewItem; onDecided: (message: 
       </div>
       <NewProduct item={item} onCreated={onDecided} />
     </div>
+  )
+}
+
+/** The listing next to the product it may belong to, with every difference marked. */
+function Comparison({ item, productId }: { item: ReviewItem; productId: number | null }) {
+  const [product, setProduct] = useState<ProductDetail | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (productId === null) return
+    const controller = new AbortController()
+    fetchProduct(productId, controller.signal)
+      .then((p) => {
+        setProduct(p)
+        setError(null)
+      })
+      .catch((e: Error) => {
+        if (e.name !== 'AbortError') setError(e.message)
+      })
+    return () => controller.abort()
+  }, [productId])
+
+  const shown = product?.id === productId ? product : null
+  const attributes = Object.fromEntries((shown?.attributes ?? []).map((a) => [a.key, a.value]))
+  const keys = [...new Set([...Object.keys(item.attributes), ...Object.keys(attributes)])].sort()
+  return (
+    <>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <table>
+        <thead>
+          <tr>
+            <th />
+            <th>Listing</th>
+            <th>Product</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">brand</th>
+            <td>{item.brand ?? 'not stated'}</td>
+            <td>{shown?.brand ?? '—'}</td>
+          </tr>
+          <tr>
+            <th scope="row">model</th>
+            <td>{item.model ?? 'not stated'}</td>
+            <td>{shown?.model ?? '—'}</td>
+          </tr>
+          {keys.map((key) => (
+            <tr key={key}>
+              <th scope="row">{key}</th>
+              <td>{item.attributes[key] ?? 'not stated'}</td>
+              <td>
+                {shown ? (attributes[key] ?? 'not defined') : '—'}
+                {shown && item.attributes[key] !== attributes[key] && <span className="badge">differs</span>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   )
 }
 

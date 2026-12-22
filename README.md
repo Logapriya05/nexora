@@ -1,5 +1,7 @@
 # NEXORA: Price Intelligence & Shopping Optimization
 
+[![CI](https://github.com/Logapriya05/nexora/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Logapriya05/nexora/actions/workflows/ci.yml)
+
 NEXORA tracks the same product across several sellers, keeps a timestamped price history,
 and explains the cheapest way to buy a shopping list. The engineering focus is
 backend correctness: safe ingestion, product identity that never merges different variants,
@@ -13,6 +15,16 @@ decimal-safe money, and explainable results.
 
 All brands, stores and prices in the seed data are **synthetic** and labelled as such.
 
+## What it does
+
+- Imports prices from CSV files, partner feeds and a seller API. Importing the same data again adds nothing twice.
+- Links each seller's listing to one product by brand, model and attributes. 128 GB and 256 GB are never merged; unclear cases go to a reviewer.
+- Keeps every observed price with its time and source, and marks old prices as aging or stale.
+- Compares a shopping list as one store, several stores or cheapest per item, with delivery, fees and coupons, and explains the result.
+- Notifies inside the app when a price falls below a target.
+
+[docs/demo.md](docs/demo.md) shows all of it in about four minutes.
+
 ## Stack
 
 | Layer | Choice |
@@ -23,7 +35,45 @@ All brands, stores and prices in the seed data are **synthetic** and labelled as
 | Local infra | Docker Compose: PostgreSQL, and optionally the whole app in one container |
 | CI | GitHub Actions: tests on real PostgreSQL, frontend checks, image build and start |
 
-Architecture: a modular monolith. See the diagram in [docs/architecture.md](docs/architecture.md).
+## Architecture
+
+A modular monolith: one Spring Boot process, one database.
+
+```mermaid
+flowchart LR
+  browser["Browser<br/>React + TypeScript"]
+  csv["CSV file<br/>uploaded by an admin"]
+
+  subgraph app["Spring Boot application (one process)"]
+    security["identity<br/>session login, roles, CSRF"]
+    subgraph write["Price pipeline"]
+      ingestion["ingestion<br/>validate, deduplicate, retry"]
+      matching["matching<br/>rules + review queue"]
+      alerts["alerts<br/>one notification per drop"]
+    end
+    subgraph read["Shopping"]
+      catalog["catalog + pricing<br/>search, offers, history"]
+      optimization["lists + optimization<br/>cheapest explained plan"]
+    end
+    audit["audit"]
+  end
+
+  db[("PostgreSQL 16<br/>Flyway schema")]
+
+  csv --> browser
+  browser -->|"/api/v1, session cookie"| security
+  security --> ingestion
+  security --> catalog
+  security --> optimization
+  ingestion --> matching
+  ingestion --> alerts
+  matching --> alerts
+  matching --> audit
+  write -->|"one transaction per row"| db
+  read --> db
+```
+
+Modules, data model and request flows: [docs/architecture.md](docs/architecture.md).
 
 ## Prerequisites
 
@@ -111,9 +161,17 @@ npm run build                           # type-check + production build
 npm run lint
 ```
 
+With the application running and the demo data loaded, this walks through the main journey over HTTP
+(import, import again, review, price history, shopping list, comparison):
+
+```powershell
+$env:NEXORA_DEMO_PASSWORD="the-password-you-chose"
+node scripts/smoke-test.mjs http://localhost:8080
+```
+
 Integration tests start their own throwaway PostgreSQL 16 container (Testcontainers) on a random port, so they never touch
 the `docker compose` database. GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs `verify`, the frontend lint and the
-frontend build on every pull request and on `main`.
+frontend build on every pull request and on `main`, then starts the image and runs the smoke test against it.
 
 ## API
 
@@ -188,6 +246,9 @@ computed and the cheapest feasible one is recommended (ties: fewer stores, then 
    (and labelled SKIPPED) above `NEXORA_OPTIMIZATION_MAX_COMBINATIONS` (default 50,000). Tests compare it with an
    independent brute force on 300 random small cases.
 
+The multi-store search is exponential in the number of items (the offers of each item multiplied together), which is why it is bounded.
+Within the bound the result is exact; above it no claim of a best plan is made.
+
 With the seed data and the list X2 128 GB + Buds Pro + Basmati 5 kg + Sunflower oil, greedy costs INR 28,389.00, the best
 single store INR 28,180.00, and the multi-store plan INR 27,831.00, because putting the phone and earbuds together at
 DemoMart unlocks its INR 500 coupon. Every run returns its summary, warnings (stale/aging/synthetic prices), per-order cost
@@ -200,20 +261,24 @@ fields such as `runId`, `listId`, `jobId`, `durationMs`, set `NEXORA_LOG_FORMAT=
 
 ## Screenshots
 
-![Partner uploading a feed](docs/screenshots/partner-feeds.png)
+![Shopping list comparison with explained multi-store plan](docs/screenshots/optimization.png)
+![Catalog with offers and price history](docs/screenshots/catalog.png)
+![Review queue: the listing next to the suggested product](docs/screenshots/review.png)
+![Importing the same CSV again: every row a duplicate, rejected rows explained](docs/screenshots/import-rerun.png)
+![Listings and price history](docs/screenshots/listings-history.png)
 ![Creating a product from a listing without a match](docs/screenshots/new-product.png)
+![Price alerts and notifications](docs/screenshots/alerts.png)
+![Partner uploading a feed](docs/screenshots/partner-feeds.png)
 ![Users and roles](docs/screenshots/users.png)
-![Shopping list comparison with explained multi-store plan](docs/screenshots/day3-optimization.png)
-
-![Price alerts and notifications](docs/screenshots/phase2-alerts.png)
-![Listings and price history](docs/screenshots/day2-listings-history.png)
-![CSV import re-run: every row a duplicate, rejected rows explained](docs/screenshots/day2-import-rerun.png)
-![Catalog](docs/screenshots/day1-catalog.png)
 
 ## Project documents
 
 - [DAILY_LOG.md](DAILY_LOG.md): what was done each day, with real command results
 - [DECISIONS.md](DECISIONS.md): architecture decisions and trade-offs
 - [docs/performance/README.md](docs/performance/README.md): index tuning and a load test, with measured results
+- [docs/scope.md](docs/scope.md): users, journeys, definitions, and what is out of scope
+- [docs/data-sources.md](docs/data-sources.md): where the data comes from and why it may be used
+- [docs/demo.md](docs/demo.md): a short demonstration, step by step
+- [docs/failure-drills.md](docs/failure-drills.md): what happens when something breaks, and how to recover
 - [docs/spec-check.md](docs/spec-check.md): every requirement of the build spec and where to see it
 - [docs/known-limitations.md](docs/known-limitations.md)

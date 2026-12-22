@@ -242,7 +242,7 @@ public class IngestionService {
 
     private RowResult write(long jobId, long sourceId, String origin, NormalizedListing listing, JobCounters counters) {
         try {
-            ListingImportWriter.Outcome outcome = rowRetry.call(() -> writer.write(jobId, sourceId, origin, listing));
+            ListingImportWriter.Outcome outcome = writeRow(jobId, sourceId, origin, listing);
             counters.success(outcome.listingCreated(), outcome.observationCreated());
             return new RowResult(List.of(), 1);
         } catch (RowRejectedException e) {
@@ -259,6 +259,23 @@ public class IngestionService {
             log.error("Job {} line {}: unexpected error", jobId, listing.rowNumber(), e);
             return new RowResult(List.of(new RowError("UNEXPECTED", "unexpected error (" + e.getClass().getSimpleName() + ")",
                     true)), 1);
+        }
+    }
+
+    /** A price is worth more than the notification about it: if only the alerts fail, the row is saved without them. */
+    private ListingImportWriter.Outcome writeRow(long jobId, long sourceId, String origin, NormalizedListing listing) {
+        try {
+            return rowRetry.call(() -> writer.write(jobId, sourceId, origin, listing, true));
+        } catch (ListingImportWriter.AlertFailedException | TransientRetry.ExhaustedException e) {
+            if (e instanceof TransientRetry.ExhaustedException
+                    && !(e.getCause() instanceof ListingImportWriter.AlertFailedException)) {
+                throw e;
+            }
+            ListingImportWriter.Outcome outcome =
+                    rowRetry.call(() -> writer.write(jobId, sourceId, origin, listing, false));
+            meters.counter("nexora.alerts.failures").increment();
+            log.error("Job {} line {}: price saved, but its alerts could not be checked", jobId, listing.rowNumber(), e);
+            return outcome;
         }
     }
 

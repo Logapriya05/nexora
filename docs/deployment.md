@@ -33,6 +33,24 @@ Checked on 2026-12-22; free plans change, so read their pages again.
 
 Visitors can browse without an account or register their own. For a demonstration of the admin screens, log in yourself.
 
+## Check it
+
+```bash
+NEXORA_DEMO_PASSWORD=... node scripts/smoke-test.mjs https://<name>.onrender.com
+```
+It logs in with the demo accounts, imports the sample file and leaves it there. Do not run the load test against the free plan.
+
+## Cost, logs and access
+
+Both plans cost nothing as long as no payment card or paid plan is added. Render shows the application's log and the health check under
+**Logs** and **Events**; set `NEXORA_LOG_FORMAT=logstash` for JSON lines. Visitors reach the site only over HTTPS. The database accepts
+only encrypted connections with its password; Neon's free plan has no address filter, so keep that password only in Render.
+
+## Take it down
+
+1. Render: open the Blueprint and delete it, then the `nexora` service (**Settings > Delete**).
+2. Neon: **Project settings > Delete project**. This deletes all data and cannot be undone.
+
 ## Updates
 
 A merge to `main` goes online when the GitHub checks have passed. To go back, open the service in Render and use **Rollback** on

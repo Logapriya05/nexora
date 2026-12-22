@@ -315,6 +315,7 @@ curl -s "localhost:8080/actuator/metrics/nexora.matching.decisions?tag=score:0.8
 | Listings waiting for a reviewer | `nexora.matching.review.backlog` |
 | Listings with an old price | `nexora.listings.stale` |
 | Optimization time | `nexora.optimization.duration` by `status` |
+| Prices saved although their alerts failed | `nexora.alerts.failures` |
 | Refused by a rate limit | `nexora.rate.limited` by `limit` |
 | Request times | `http.server.requests` by `uri`, `status` |
 

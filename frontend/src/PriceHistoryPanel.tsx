@@ -1,22 +1,29 @@
 import { useEffect, useState } from 'react'
-import { fetchPriceHistory, formatDateTime, formatMoney, type PriceHistory } from './api'
+import { fetchPriceHistory, formatDate, formatDateTime, formatMoney, type PriceHistory } from './api'
 import { FreshnessBadge } from './FreshnessBadge'
 
 type State = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: PriceHistory }
 
-/** Last 90 days of observations for one listing: summary, a small line chart and the raw points. */
+const PERIODS = [
+  { days: 30, label: 'Last 30 days' },
+  { days: 90, label: 'Last 90 days' },
+  { days: 365, label: 'Last year' },
+]
+
+/** One listing's observations in the chosen period: summary, a small line chart and the raw points. */
 export function PriceHistoryPanel({ listingId }: { listingId: number }) {
   const [view, setView] = useState<State>({ state: 'loading' })
+  const [days, setDays] = useState(90)
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchPriceHistory(listingId, controller.signal)
+    fetchPriceHistory(listingId, days, controller.signal)
       .then((data) => setView({ state: 'ready', data }))
       .catch((e: Error) => {
         if (e.name !== 'AbortError') setView({ state: 'error', message: e.message })
       })
     return () => controller.abort()
-  }, [listingId])
+  }, [listingId, days])
 
   if (view.state === 'loading') return <p className="status">Loading price history…</p>
   if (view.state === 'error')
@@ -26,7 +33,7 @@ export function PriceHistoryPanel({ listingId }: { listingId: number }) {
       </p>
     )
 
-  const { listing, points, summary } = view.data
+  const { listing, from, to, points, summary } = view.data
   const money = (v: number | null) => formatMoney(v, listing.currency)
   const change = summary.change
   return (
@@ -40,8 +47,20 @@ export function PriceHistoryPanel({ listingId }: { listingId: number }) {
         Current {money(listing.price)} <FreshnessBadge freshness={listing.freshness} />
         <span className="muted"> last observed {formatDateTime(listing.lastObservedAt)}</span>
       </p>
+      <div className="filters">
+        <select aria-label="Period" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          {PERIODS.map((p) => (
+            <option key={p.days} value={p.days}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        <span className="muted">
+          {formatDate(from)} to {formatDate(to)}
+        </span>
+      </div>
       {points.length === 0 ? (
-        <p className="status">No observations in the last 90 days.</p>
+        <p className="status">No observations in this period.</p>
       ) : (
         <>
           <dl className="attributes">
@@ -65,7 +84,18 @@ export function PriceHistoryPanel({ listingId }: { listingId: number }) {
               <dd>{summary.priceDrops}</dd>
             </div>
           </dl>
-          <Sparkline points={points} />
+          {points.length > 1 && (
+            <figure className="chart">
+              <Sparkline points={points} />
+              <figcaption className="muted row-between">
+                <span>{formatDate(points[0].observedAt)}</span>
+                <span>
+                  {money(summary.lowest)} to {money(summary.highest)}
+                </span>
+                <span>{formatDate(points[points.length - 1].observedAt)}</span>
+              </figcaption>
+            </figure>
+          )}
           <table>
             <thead>
               <tr>
@@ -90,7 +120,6 @@ export function PriceHistoryPanel({ listingId }: { listingId: number }) {
 
 /** Plain SVG line; time on x, price on y. Only for shape, the table holds exact values. */
 function Sparkline({ points }: { points: { observedAt: string; price: number }[] }) {
-  if (points.length < 2) return null
   const width = 320
   const height = 80
   const pad = 6

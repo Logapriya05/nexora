@@ -68,5 +68,7 @@ jobs:
           curl -fsS 'http://localhost:8080/api/v1/products?size=1' | grep -q '"totalElements"'
           test "$(docker compose exec -T app id -un)" = nexora
           docker compose exec -T app grep -q app.jsa /proc/1/maps # the class archive is in use
+      - name: The whole journey works, from import to comparison
+        run: node scripts/smoke-test.mjs http://localhost:8080
       - if: failure()
         run: docker compose --profile app logs --tail 200

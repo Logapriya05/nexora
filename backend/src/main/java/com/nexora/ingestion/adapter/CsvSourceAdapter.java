@@ -2,6 +2,8 @@ package com.nexora.ingestion.adapter;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -34,7 +36,13 @@ public final class CsvSourceAdapter implements SourceRecordAdapter {
 
     @Override
     public List<SourceRecord> read(InputStream input) throws IOException, SourceFormatException {
-        String text = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        String text;
+        try {
+            // A new decoder reports bad bytes; new String(...) would silently turn them into question marks.
+            text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(input.readAllBytes())).toString();
+        } catch (CharacterCodingException e) {
+            throw new SourceFormatException("File is not UTF-8 text; save it as \"CSV UTF-8\" and upload it again");
+        }
         if (text.startsWith("\uFEFF")) {
             text = text.substring(1); // byte order mark written by Excel
         }
