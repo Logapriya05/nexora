@@ -10,6 +10,7 @@ import {
   type ProductHistory,
 } from './api'
 import { AlertForm } from './AlertForm'
+import { BuyingAdvicePanel } from './BuyingAdvicePanel'
 import { FollowButton } from './FollowButton'
 import { FreshnessBadge } from './FreshnessBadge'
 import { PriceChart } from './PriceChart'
@@ -105,6 +106,7 @@ export function ProductView({
           ) : (
             <p className="status">No store has this in stock right now.</p>
           )}
+          <BuyingAdvicePanel productId={product.id} currency={product.currency} />
           {onAlertCreated ? (
             <div className="product-actions">
               <FollowButton productId={product.id} />

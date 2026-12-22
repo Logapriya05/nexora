@@ -373,3 +373,16 @@ Format: context, decision, alternatives, consequences.
 - **Decision:** `length_mm` and `generation`, read only when the title states exactly one. The rules are now `rules-v2`; decisions made before keep `rules-v1`.
 - **Existing data:** the simulated catalog adds the new attributes to its products at the start, before the next import. Tried on a copy with the old data: all 14 offers
   concerned were matched again automatically, and none went to review.
+
+## D39. "Buy now or wait" compares with the past and does not predict (2026-12-22)
+- **Context:** The product page showed 60 days of prices but left the conclusion to the visitor.
+- **Decision:** The lowest price now is compared with the median of the daily lowest prices of the last 60 days. At least 3 % below is `BUY_NOW`, at least 3 % above
+  is `WAIT`, between them `USUAL_PRICE`. With fewer than 14 days there is no advice. The page shows the numbers behind the verdict.
+- **Median, not average:** a few days of a deep offer pull the average down, and an ordinary price would then look dear.
+- **Same stores on both sides:** only stores that have the product in stock now, with a price that is not stale. A cheap store that is sold out would make today look dear.
+- **Gaps:** a store that was not seen on a day counts with its last price for up to 7 days. A day on which no store was seen does not count at all.
+- **One row per store and day** comes from the database, so a source that reports every minute does not fill the memory. No new table or index.
+- **Checked** on every product and day of a simulated year (`ShowcaseAdviceTest`): a price at least 3 % lower followed within 14 days in 96 % of the cases after `WAIT`,
+  70 % after `USUAL_PRICE` and 39 % after `BUY_NOW`. The simulated offers come back regularly, so this is no evidence for real shops.
+- **Alternatives:** a forecast or a trained model (60 simulated days cannot support one, and it could not explain itself); the lowest price ever as the measure (almost every
+  day would say wait).

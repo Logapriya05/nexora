@@ -197,6 +197,17 @@ curl "http://localhost:8080/api/v1/listings/24/price-history?from=2026-12-01T00:
             "change":{"from":145.00,"to":134.00,"amount":-11.00,"percent":-7.59},"priceDrops":2}}
 ```
 
+## Buy now or wait
+```bash
+curl http://localhost:8080/api/v1/products/7/buying-advice
+```
+```json
+{"verdict":"BUY_NOW","price":119.00,"usualPrice":134.00,"percentFromUsual":-11.19,"lowest":106.00,"lowestOn":"2026-11-30",
+ "highest":139.00,"daysCompared":60,"cheaperDays":16}
+```
+From the simulated market (`NEXORA_SHOWCASE=true`). Other verdicts: `WAIT`, `USUAL_PRICE`, `NOT_ENOUGH_HISTORY` (fewer than 14 days with prices)
+and `NO_CURRENT_PRICE`.
+
 ## Listing search
 ```bash
 curl "http://localhost:8080/api/v1/listings?matchStatus=NEEDS_REVIEW&freshness=FRESH&sort=PRICE_ASC"

@@ -205,6 +205,12 @@ tbody tr.selected > :first-child { box-shadow: inset 3px 0 var(--brand); }
 .badge.best-badge { background: var(--brand); color: #fff; }
 .product-actions { display: grid; justify-items: start; gap: 0.25rem; margin-top: 1rem; }
 .product-actions h3 { margin: 0.9rem 0 0.5rem; }
+.advice { max-width: 36rem; margin-top: 1rem; padding: 0.8rem 1rem; border-radius: 10px; background: var(--page); }
+.advice h2 { margin: 0; font-size: 1.05rem; }
+.advice-buy_now { background: #e9f8ef; }
+.advice-buy_now h2 { color: var(--good); }
+.advice-wait { background: #fdf0cd; }
+.advice-wait h2 { color: #7d4a05; }
 .product-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .price-chart { margin: 0.5rem 0 0; }
 .price-chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
