@@ -298,6 +298,9 @@ Format: context, decision, alternatives, consequences.
   Every installation uses that. The compiler setting is only in `render.yaml`, because it makes a busy server slower.
 - **Alternatives:** GraalVM native image (starts in under a second, but builds for minutes, needs far more memory to build and extra
   configuration for reflection); a paid plan; a small free virtual machine (needs a payment card and its own maintenance).
+- **Visitor addresses:** Render sends `X-Forwarded-For: visitor, Cloudflare, internal`. Tomcat takes the last address that is not internal, which
+  is Cloudflare's, so strangers would share the login limit of D30. `render.yaml` reads `CF-Connecting-IP` instead. Render does not document
+  this order; two other projects measured it. To be confirmed on the live site.
 - **Consequences:** The first visit after a quiet spell still waits one to three minutes. Demo data only: no backups.
 
 ## D32. A failed alert does not cost the price (2026-12-22)

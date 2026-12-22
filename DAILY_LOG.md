@@ -312,5 +312,12 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | Search for keys and passwords in the whole Git history | none |
 | Optimization time by list size, queries per request | [docs/performance](docs/performance/README.md#optimization-run-by-list-size) |
 
+### Rehearsal of the hosting settings
+| Check | Result |
+|---|---|
+| Application in a container with the settings of `render.yaml` and Render's headers imitated; one visitor uses up the login limit, then another logs in | the other one was refused (429). With `CF-Connecting-IP` it is not |
+| Smoke test against the same container with 0.1 CPU and 512 MB | 13 of 13 checks in 27 s |
+| Memory under load (30 users, 25 s), 512 MB limit | 343 MB at most, no restart |
+
 ### Next task
 The owner creates the accounts and the service; then check the live site.
