@@ -4,10 +4,14 @@ Honest list of what is missing or partial. Updated at the end of Phase 2 (2026-1
 
 ## Login limits (Phase 2)
 - No rate limit or lockout on login and registration yet, so passwords can be guessed at the speed of BCrypt.
-- No email verification, password change or reset, and no screen or API to manage users: roles are granted with SQL.
+- No email verification, password change or reset. The first administrator is made with SQL.
 - Registration answers 409 for a used email, which reveals that the account exists.
 - Sessions live in the server's memory: a restart logs everyone out, and a second instance would need a shared store.
-- The store/data-partner role from the spec does not exist because there is no partner feed yet.
+
+## Partner feed limits
+- An administrator assigns sources to partners; a partner cannot register one. A source has one partner.
+- Partners upload the same CSV format as administrators. There is no API key for automatic uploads, only the login session.
+- A partner cannot retry a job; uploading the file again is safe because saved prices are not duplicated.
 
 ## Price alert limits (Phase 2)
 - Notifications appear only inside the app. Email or push would need an outside service. The unread count refreshes when the
@@ -42,7 +46,7 @@ Honest list of what is missing or partial. Updated at the end of Phase 2 (2026-1
 - Matching is rule-based (`rules-v1`) with a small hard-coded brand alias list. Unmatched listings are never turned
   into new canonical products automatically; creating products is not exposed in the API yet.
 - A review decision cannot be undone from the app: an approved or rejected listing leaves the queue for good.
-- The audit trail covers review decisions, new sources and import starts. Logins and role changes made with SQL are not in it,
+- The audit trail covers review decisions, source changes, import starts and role changes. Logins and changes made with SQL are not in it,
   and rows are append-only by application code, not by a database permission.
 - A reviewer's REJECTED listing is matched again only if its title or identity attributes change in a later import.
 - Only `INR` prices are accepted.

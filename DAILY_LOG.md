@@ -252,6 +252,15 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | `npm run lint`, `npm run build` (frontend) | OK |
 | Playwright against the running jar and Vite | Fetch now: 9 listings (a repeat of the run shows 1 in the retry metric, from the 429); queued CSV import: 11 rows saved, 4 rejected; no console errors |
 
+### Gap 3: partner feeds, users and roles
+- PARTNER role, sources assigned to partners, My feeds tab, Users tab, adding sources in the UI (V11, V105, D28).
+
+| Command | Result |
+|---|---|
+| `mvn verify` (backend) | BUILD SUCCESS. 483 tests (385 unit/web, 98 PostgreSQL), 0 failures |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| Playwright against the running jar and Vite | grant and remove a role, add a source, assign a partner, upload as the partner (11 saved, 4 rejected): no console errors |
+
 ### Next task
-Partner feeds, admin screens, rate limits, metrics and a concurrent load test. Not decided yet: deployment and Redis, both only with
-the owner's approval.
+Categories and new products in the admin area, rate limits, metrics and a concurrent load test. Not decided yet: deployment and
+Redis, both only with the owner's approval.

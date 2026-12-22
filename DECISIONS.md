@@ -256,3 +256,13 @@ Format: context, decision, alternatives, consequences.
 - **Alternatives:** Kafka or RabbitMQ (another service on an 8 GB laptop for a few jobs a day); `@Async` threads (queued work is lost on
   restart); saving page by page (a source that fails halfway leaves a mix of new and old prices).
 - **Consequences:** Jobs start up to one second late. The scripted CSV import still answers with the finished job unless `async=true`.
+
+## D28. A partner owns sources; someone else's source looks missing (2026-12-22)
+- **Context:** The spec has a store or data partner who submits a feed and sees only the partner's own results.
+- **Decision:** `sources.owner_id` names one partner. `/api/v1/partner/**` needs the PARTNER role, and every query there also filters by
+  owner, so a role alone gives access to nothing. A source or feed of someone else answers 404, not 403, so ids reveal nothing.
+  Partner uploads use the same importer and queue as administrators and always run in the background.
+- **Roles** are changed by administrators, never for their own account, so the last administrator cannot lock everybody out.
+  The rows of all administrators are locked during a change, which covers two administrators demoting each other at the same time.
+- **Alternatives:** API keys for partners (needed for automatic uploads, but another secret to issue, store and revoke); a
+  many-to-many table of partners and sources (no use for it yet).

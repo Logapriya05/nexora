@@ -184,31 +184,37 @@ class AuthIT {
                 .andExpect(status().isBadRequest());
     }
 
-    /** Expected status for guest, user, reviewer, admin. 404 and 400 mean the request got past security. */
+    /** Expected status for guest, user, reviewer, admin and partner. 404 and 400 mean the request got past security. */
     @ParameterizedTest
     @CsvSource({
-            "GET,  /api/v1/products,                          200, 200, 200, 200",
-            "GET,  /api/v1/listings/1/price-history,          200, 200, 200, 200",
-            "GET,  /actuator/health,                          200, 200, 200, 200",
-            "GET,  /v3/api-docs,                              200, 200, 200, 200",
-            "GET,  /api/v1/shopping-lists,                    401, 200, 200, 200",
-            "GET,  /api/v1/product-attributes,                200, 200, 200, 200",
-            "GET,  /api/v1/followed-products,                 401, 200, 200, 200",
-            "GET,  /api/v1/price-alerts,                      401, 200, 200, 200",
-            "GET,  /api/v1/optimization-runs/999999,          401, 404, 404, 404",
-            "GET,  /api/v1/admin/match-reviews,               401, 403, 200, 200",
-            "POST, /api/v1/admin/match-reviews/999999/decision, 401, 403, 400, 400",
-            "GET,  /api/v1/admin/ingestion-jobs,              401, 403, 403, 200",
-            "POST, /api/v1/admin/sources,                     401, 403, 403, 400",
-            "GET,  /api/v1/admin/audit-events,                401, 403, 403, 200",
-            "GET,  /api/v1/admin/sources/health,              401, 403, 403, 200",
-            "POST, /api/v1/admin/ingestion-jobs/999999/retry, 401, 403, 403, 404",
-            "GET,  /mock-seller/v1/products,                  200, 200, 200, 200",
-            "GET,  /actuator/metrics,                         401, 403, 403, 200",
-            "GET,  /api/v1/not-an-endpoint,                   401, 404, 404, 404",
+            "GET,  /api/v1/products,                          200, 200, 200, 200, 200",
+            "GET,  /api/v1/listings/1/price-history,          200, 200, 200, 200, 200",
+            "GET,  /actuator/health,                          200, 200, 200, 200, 200",
+            "GET,  /v3/api-docs,                              200, 200, 200, 200, 200",
+            "GET,  /api/v1/shopping-lists,                    401, 200, 200, 200, 200",
+            "GET,  /api/v1/product-attributes,                200, 200, 200, 200, 200",
+            "GET,  /api/v1/followed-products,                 401, 200, 200, 200, 200",
+            "GET,  /api/v1/price-alerts,                      401, 200, 200, 200, 200",
+            "GET,  /api/v1/optimization-runs/999999,          401, 404, 404, 404, 404",
+            "GET,  /api/v1/admin/match-reviews,               401, 403, 200, 200, 403",
+            "POST, /api/v1/admin/match-reviews/999999/decision, 401, 403, 400, 400, 403",
+            "GET,  /api/v1/admin/ingestion-jobs,              401, 403, 403, 200, 403",
+            "POST, /api/v1/admin/sources,                     401, 403, 403, 400, 403",
+            "GET,  /api/v1/admin/audit-events,                401, 403, 403, 200, 403",
+            "GET,  /api/v1/admin/sources/health,              401, 403, 403, 200, 403",
+            "POST, /api/v1/admin/ingestion-jobs/999999/retry, 401, 403, 403, 404, 403",
+            "GET,  /mock-seller/v1/products,                  200, 200, 200, 200, 200",
+            "GET,  /actuator/metrics,                         401, 403, 403, 200, 403",
+            "GET,  /api/v1/admin/users,                       401, 403, 403, 200, 403",
+            "PATCH, /api/v1/admin/users/999999,               401, 403, 403, 404, 403",
+            "PUT,  /api/v1/admin/sources/999999/owner,        401, 403, 403, 404, 403",
+            "GET,  /api/v1/partner/feeds,                     401, 403, 403, 403, 200",
+            "GET,  /api/v1/partner/feeds/999999,              401, 403, 403, 403, 404",
+            "GET,  /api/v1/not-an-endpoint,                   401, 404, 404, 404, 404",
     })
-    void accessByRole(String method, String path, int guest, int user, int reviewer, int admin) throws Exception {
-        Object[][] expectations = {{new Browser(), guest}, {demo("demo"), user}, {demo("reviewer"), reviewer}, {demo("admin"), admin}};
+    void accessByRole(String method, String path, int guest, int user, int reviewer, int admin, int partner) throws Exception {
+        Object[][] expectations = {{new Browser(), guest}, {demo("demo"), user}, {demo("reviewer"), reviewer}, {demo("admin"), admin},
+                {demo("partner"), partner}};
         for (Object[] expectation : expectations) {
             ((Browser) expectation[0]).send(MockMvcRequestBuilders.request(HttpMethod.valueOf(method), path)
                             .contentType(MediaType.APPLICATION_JSON).content("{}"))

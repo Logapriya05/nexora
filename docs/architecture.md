@@ -55,8 +55,8 @@ Spring Boot modular monolith (:8080)
   optimization -> engine [pure: EffectiveCostCalculator, Coupon, ShoppingOptimizer] -> service (OptimizationService:
                loads offers + store rules, runs the engine, stores the run, metrics, logs) -> api (OptimizationController)
                domain (StoreCostRule, StoreCoupon, OptimizationRun, OptimizationResult)
-  identity  -> domain (UserAccount, Role) -> service (AccountService, AccountPrincipal, CurrentUser, DemoAccountInitializer)
-               -> api (AuthController, SecurityConfig, AccountRefreshFilter)
+  identity  -> domain (UserAccount, Role) -> service (AccountService, AccountPrincipal, CurrentUser, DemoAccountInitializer,
+               UserAdminService) -> api (AuthController, UserAdminController, SecurityConfig, AccountRefreshFilter)
   audit     -> domain (AuditEvent, AuditAction) -> service (AuditService, joins the caller's transaction) -> api (AuditController)
   alerts    -> domain (PriceAlert, AlertCondition) -> service (AlertEvaluator: called by ingestion and matching; AlertService)
                -> api (AlertController)
@@ -79,7 +79,8 @@ sources ── stores ── listings ── price_observations ── ingestion
    └── source_products ─┘ (1:1, unique (source_id, external_product_id) = idempotency key)
                         listings ── match_decisions (append-only audit: score, rule version, reasons, reviewer)
 
-users ── user_roles (USER, REVIEWER, ADMIN)
+users ── user_roles (USER, PARTNER, REVIEWER, ADMIN)
+users ── sources (owner_id: the partner who uploads its feeds, or NULL)
 users ── audit_events (action, entity type + id, metadata; append-only)
 users ── shopping_lists ── shopping_list_items ── canonical_products
      └── optimization_runs (result_json: full explained response) ── optimization_results ── (stores, listings)

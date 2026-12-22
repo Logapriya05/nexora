@@ -311,3 +311,14 @@ api -H 'Content-Type: application/json' -d '{"sourceId":4}' http://localhost:808
 `202 Accepted`, `Location: /api/v1/admin/ingestion-jobs/12`, status `PENDING`. Read that address until the status is `COMPLETED`,
 `PARTIALLY_FAILED` or `FAILED`. A source that stays unreachable gives `FAILED` with `retryable: true` and one error
 `SOURCE_UNAVAILABLE`. The id of the source is in `GET /api/v1/sources` (`"fetchable": true`).
+
+## Partners and roles
+
+```bash
+api -X PATCH -H 'Content-Type: application/json' -d '{"roles":["PARTNER"]}' http://localhost:8080/api/v1/admin/users/1
+api -X PUT -H 'Content-Type: application/json' -d '{"userId":1}' http://localhost:8080/api/v1/admin/sources/2/owner
+# as the partner:
+api -F sourceId=2 -F file=@samples/demo-prices.csv http://localhost:8080/api/v1/partner/feeds
+```
+The upload answers `202 Accepted` with a `PENDING` job; read `/api/v1/partner/feeds/{id}` until it is finished. Another
+partner's source or feed answers 404. The new role works at once in sessions that are already open.

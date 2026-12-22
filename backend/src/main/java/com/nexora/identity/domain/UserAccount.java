@@ -82,6 +82,19 @@ public class UserAccount {
         return status == Status.ACTIVE;
     }
 
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setActive(boolean active) {
+        this.status = active ? Status.ACTIVE : Status.DISABLED;
+    }
+
+    public void changeRoles(Set<Role> wanted) {
+        roles.retainAll(wanted);
+        roles.addAll(wanted);
+    }
+
     public Set<Role> getRoles() {
         return Set.copyOf(roles);
     }

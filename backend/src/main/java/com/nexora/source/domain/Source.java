@@ -35,6 +35,10 @@ public class Source {
     @Column
     private String fetcher;
 
+    /** The partner who may upload feeds; null if only administrators import. */
+    @Column(name = "owner_id")
+    private Long ownerId;
+
     protected Source() {
     }
 
@@ -43,6 +47,10 @@ public class Source {
         this.sourceType = sourceType;
         this.status = "ACTIVE";
         this.termsReference = termsReference;
+    }
+
+    public void changeOwner(Long userId) {
+        this.ownerId = userId;
     }
 
     public void pause() {
@@ -62,6 +70,7 @@ public class Source {
     public SourceType getSourceType() { return sourceType; }
     public String getStatus() { return status; }
     public String getTermsReference() { return termsReference; }
+    public Long getOwnerId() { return ownerId; }
     public String getFetcher() { return fetcher; }
 
     public boolean isSynthetic() {

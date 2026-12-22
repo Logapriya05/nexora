@@ -10,12 +10,14 @@ import { ListingsView } from './ListingsView'
 import { ListsView } from './ListsView'
 import { ReviewView } from './ReviewView'
 import { SourcesView } from './SourcesView'
+import { UsersView } from './UsersView'
 
-type Tab = 'catalog' | 'listings' | 'following' | 'lists' | 'alerts' | 'review' | 'import' | 'sources' | 'audit' | 'login'
+type Tab = 'catalog' | 'listings' | 'following' | 'lists' | 'alerts' | 'review' | 'feeds' | 'import' | 'sources' | 'users' | 'audit' | 'login'
 
 function canOpen(tab: Tab, user: User | null): boolean {
   if (tab === 'review') return user !== null && (user.roles.includes('REVIEWER') || user.roles.includes('ADMIN'))
-  if (tab === 'import' || tab === 'sources' || tab === 'audit') return user !== null && user.roles.includes('ADMIN')
+  if (tab === 'feeds') return user !== null && user.roles.includes('PARTNER')
+  if (tab === 'import' || tab === 'sources' || tab === 'users' || tab === 'audit') return user !== null && user.roles.includes('ADMIN')
   return true
 }
 
@@ -28,8 +30,10 @@ function tabsFor(user: User | null): { id: Tab; label: string }[] {
     { id: 'lists', label: 'Shopping lists' },
     { id: 'alerts', label: 'Price alerts' },
     ...(canOpen('review', user) ? [{ id: 'review' as const, label: 'Review queue' }] : []),
+    ...(canOpen('feeds', user) ? [{ id: 'feeds' as const, label: 'My feeds' }] : []),
     ...(canOpen('import', user) ? [{ id: 'import' as const, label: 'Import CSV' }] : []),
     ...(canOpen('sources', user) ? [{ id: 'sources' as const, label: 'Sources' }] : []),
+    ...(canOpen('users', user) ? [{ id: 'users' as const, label: 'Users' }] : []),
     ...(canOpen('audit', user) ? [{ id: 'audit' as const, label: 'Audit trail' }] : []),
   ]
 }
@@ -135,8 +139,10 @@ export default function App() {
       {user && tab === 'lists' && <ListsView key={user.id} />}
       {user && tab === 'alerts' && <AlertsView key={user.id} onChanged={alertsChanged} />}
       {user && tab === 'review' && <ReviewView />}
-      {user && tab === 'import' && <ImportView />}
+      {user && tab === 'import' && <ImportView key="admin" area="admin" />}
+      {user && tab === 'feeds' && <ImportView key="partner" area="partner" />}
       {user && tab === 'sources' && <SourcesView />}
+      {user && tab === 'users' && <UsersView ownId={user.id} />}
       {user && tab === 'audit' && <AuditView />}
       {checked && needsLogin && (
         <AuthPanel
