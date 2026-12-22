@@ -3,8 +3,9 @@
 Honest list of what is missing or partial. Updated at the end of Phase 2 (2026-12-21).
 
 ## Login limits (Phase 2)
-- No rate limit or lockout on login and registration yet, so passwords can be guessed at the speed of BCrypt.
-- No email verification, password change or reset. The first administrator is made with SQL.
+- Rate limits are counted in memory by one instance and per address for guests, so many addresses together can still guess
+  passwords. There is no lockout per account, because that would let anyone lock out somebody else.
+- No email verification and no reset of a forgotten password. The first administrator is made with SQL.
 - Registration answers 409 for a used email, which reveals that the account exists.
 - Sessions live in the server's memory: a restart logs everyone out, and a second instance would need a shared store.
 

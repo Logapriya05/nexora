@@ -5,6 +5,7 @@ import {
   createList,
   deleteList,
   fetchList,
+  fetchProfile,
   fetchLists,
   formatMoney,
   removeListItem,
@@ -154,6 +155,18 @@ function ListDetailPanel({
       })
     return () => controller.abort()
   }, [listId])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchProfile(controller.signal)
+      .then(({ preferences }) => {
+        if (!preferences) return
+        setMaxStores(preferences.maxStores)
+        setExcludeStale(preferences.excludeStale)
+      })
+      .catch(() => {}) // the standard choices stay
+    return () => controller.abort()
+  }, [])
 
   function apply(p: Promise<ListDetail>) {
     setActionError(null)

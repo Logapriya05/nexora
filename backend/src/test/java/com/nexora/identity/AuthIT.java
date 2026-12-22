@@ -264,4 +264,42 @@ class AuthIT {
         jdbc.update("update users set status = 'DISABLED' where email = 'staff@it.example'");
         browser.send(get("/api/v1/shopping-lists")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void passwordChangeKeepsThisSessionAndEndsTheOthers() throws Exception {
+        Browser here = registered("changer");
+        Browser elsewhere = new Browser();
+        elsewhere.login("changer@it.example", PASSWORD).andExpect(status().isOk());
+
+        here.post("/api/v1/me/password", Map.of("currentPassword", "wrong", "newPassword", "new password"))
+                .andExpect(status().isBadRequest());
+        elsewhere.send(get("/api/v1/me")).andExpect(status().isOk());
+
+        here.post("/api/v1/me/password", Map.of("currentPassword", PASSWORD, "newPassword", "new password"))
+                .andExpect(status().isNoContent());
+        here.send(get("/api/v1/me")).andExpect(status().isOk());
+        elsewhere.send(get("/api/v1/me")).andExpect(status().isUnauthorized());
+        new Browser().login("changer@it.example", PASSWORD).andExpect(status().isUnauthorized());
+        new Browser().login("changer@it.example", "new password").andExpect(status().isOk());
+    }
+
+    @Test
+    void profileAndPreferencesBelongToTheCaller() throws Exception {
+        Browser user = registered("prefs");
+        user.send(get("/api/v1/me")).andExpect(status().isOk()).andExpect(jsonPath("$.preferences").isEmpty());
+        user.send(MockMvcRequestBuilders.put("/api/v1/me/preferences").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"maxStores\":6,\"excludeStale\":true}")).andExpect(status().isBadRequest());
+        for (int maxStores : new int[] {2, 4}) { // the second one replaces the first
+            user.send(MockMvcRequestBuilders.put("/api/v1/me/preferences").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"maxStores\":" + maxStores + ",\"excludeStale\":true}")).andExpect(status().isOk());
+        }
+        user.send(patch("/api/v1/me").contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\" New Name \"}"))
+                .andExpect(status().isOk());
+        user.send(get("/api/v1/me")).andExpect(jsonPath("$.displayName").value("New Name"))
+                .andExpect(jsonPath("$.preferences.maxStores").value(4))
+                .andExpect(jsonPath("$.preferences.excludeStale").value(true));
+        user.send(get("/api/v1/auth/session")).andExpect(jsonPath("$.user.displayName").value("New Name"));
+        registered("other").send(get("/api/v1/me")).andExpect(jsonPath("$.preferences").isEmpty());
+        new Browser().send(get("/api/v1/me")).andExpect(status().isUnauthorized());
+    }
 }

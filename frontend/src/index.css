@@ -79,7 +79,7 @@ input.qty { width: 4.5rem; padding: 0.3rem; border: 1px solid #cbd2d9; border-ra
 tfoot td { border-bottom: none; padding-top: 0.2rem; padding-bottom: 0.2rem; }
 .notes { font-size: 0.85rem; color: #3e4c59; margin: 0.25rem 0 0; }
 .assumptions { margin-top: 1rem; font-size: 0.9rem; }
-.filters label input { flex: none; }
+.filters label input, .filters label input:first-child { flex: none; }
 .account { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
 .auth { max-width: 380px; margin: 1rem auto; }
 .auth form { display: grid; gap: 0.75rem; margin: 1rem 0; }

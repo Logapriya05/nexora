@@ -17,13 +17,16 @@ import com.nexora.catalog.service.ProductSearchCriteria;
 import com.nexora.catalog.service.ProductSort;
 import com.nexora.common.api.PageResponse;
 import com.nexora.common.api.ResourceNotFoundException;
+import com.nexora.common.ratelimit.RateLimitProperties;
 import com.nexora.identity.api.SecurityConfig;
 import com.nexora.identity.service.AccountService;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -32,7 +35,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /** Web-layer slice: request binding, validation and the Problem Details error contract. No database. */
 @WebMvcTest(CatalogController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, SimpleMeterRegistry.class})
+@EnableConfigurationProperties(RateLimitProperties.class)
 class CatalogControllerTest {
 
     @Autowired

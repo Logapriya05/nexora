@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.ResourceNotFoundException;
+import com.nexora.identity.domain.UserPreferences;
+import com.nexora.identity.service.AccountService;
 import com.nexora.identity.service.CurrentUser;
 import com.nexora.lists.domain.ShoppingList;
 import com.nexora.lists.domain.ShoppingListItem;
@@ -42,6 +44,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -78,6 +81,7 @@ public class OptimizationService {
     private final OptimizationRunRepository runs;
     private final FreshnessPolicy freshness;
     private final CurrentUser currentUser;
+    private final AccountService accounts;
     private final OptimizationProperties properties;
     private final ObjectMapper json;
     private final MeterRegistry meters;
@@ -86,7 +90,7 @@ public class OptimizationService {
 
     public OptimizationService(ShoppingListService lists, ListingRepository listings, StoreCostRuleRepository costRules,
                                StoreCouponRepository coupons, OptimizationRunRepository runs, FreshnessPolicy freshness,
-                               CurrentUser currentUser, OptimizationProperties properties, ObjectMapper json,
+                               CurrentUser currentUser, AccountService accounts, OptimizationProperties properties, ObjectMapper json,
                                MeterRegistry meters, Clock clock) {
         this.lists = lists;
         this.listings = listings;
@@ -95,6 +99,7 @@ public class OptimizationService {
         this.runs = runs;
         this.freshness = freshness;
         this.currentUser = currentUser;
+        this.accounts = accounts;
         this.properties = properties;
         this.json = json;
         this.meters = meters;
@@ -108,9 +113,13 @@ public class OptimizationService {
         if (list.getItems().isEmpty()) {
             throw new ConflictException("Shopping list " + listId + " has no items to optimize");
         }
+        // The request wins, then what the user saved, then the application's defaults.
+        Optional<UserPreferences> saved = accounts.findPreferences(list.getUserId());
         OptimizationConstraints constraints = new OptimizationConstraints(
-                maxStores != null ? maxStores : properties.defaultMaxStores(),
-                Boolean.TRUE.equals(excludeStale), properties.maxCombinations());
+                maxStores != null ? maxStores
+                        : saved.map(UserPreferences::getMaxStores).orElse(properties.defaultMaxStores()),
+                excludeStale != null ? excludeStale : saved.map(UserPreferences::isExcludeStale).orElse(false),
+                properties.maxCombinations());
         Instant now = clock.instant();
 
         List<Demand> demands = list.getItems().stream().map(OptimizationService::toDemand).toList();

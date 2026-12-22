@@ -270,6 +270,14 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | `npm run lint`, `npm run build` (frontend) | OK |
 | Playwright against the running jar and Vite | add and rename a category; create a product, 3 listings linked: no console errors |
 
+### Gap 5: rate limits, profile and saved preferences
+- Limits on login, search, import, alert and optimization endpoints; account page with name, preferences and password (V12, D30).
+
+| Command | Result |
+|---|---|
+| `mvn verify` (backend) | 495 tests (388 unit/web, 107 PostgreSQL). The first run stopped at 7 web tests that lacked the new settings bean; after the fix those and all PostgreSQL tests passed |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| Playwright against the running jar and Vite | rename, save preferences, change password, log in again, list starts with the saved choice, login answers 429 after repeated failures: no console errors |
+
 ### Next task
-Rate limits, saved preferences, metrics and a concurrent load test. Not decided yet: deployment and Redis, both only with the
-owner's approval.
+Metrics and a concurrent load test. Not decided yet: deployment and Redis, both only with the owner's approval.

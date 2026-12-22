@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchSession, fetchUnreadCount, logout, setSessionLostHandler, type User } from './api'
+import { AccountView } from './AccountView'
 import { AlertsView } from './AlertsView'
 import { AuditView } from './AuditView'
 import { AuthPanel } from './AuthPanel'
@@ -13,7 +14,7 @@ import { SourcesView } from './SourcesView'
 import { UsersView } from './UsersView'
 import { CategoriesView } from './CategoriesView'
 
-type Tab = 'catalog' | 'listings' | 'following' | 'lists' | 'alerts' | 'review' | 'feeds' | 'import' | 'sources' | 'categories' | 'users' | 'audit' | 'login'
+type Tab = 'catalog' | 'listings' | 'following' | 'lists' | 'alerts' | 'review' | 'feeds' | 'import' | 'sources' | 'categories' | 'users' | 'account' | 'audit' | 'login'
 
 function canOpen(tab: Tab, user: User | null): boolean {
   if (tab === 'review') return user !== null && (user.roles.includes('REVIEWER') || user.roles.includes('ADMIN'))
@@ -84,7 +85,7 @@ export default function App() {
     }
   }
 
-  const needsLogin = user === null && (tab === 'following' || tab === 'lists' || tab === 'alerts' || tab === 'login' || !canOpen(tab, null))
+  const needsLogin = user === null && (tab === 'following' || tab === 'lists' || tab === 'alerts' || tab === 'account' || tab === 'login' || !canOpen(tab, null))
 
   return (
     <div className="app">
@@ -95,7 +96,9 @@ export default function App() {
           <div className="account">
             {user ? (
               <>
-                <span>{user.displayName}</span>
+                <button type="button" className="link" title="Your account" onClick={() => setTab('account')}>
+                  {user.displayName}
+                </button>
                 <button type="button" className="secondary" onClick={handleLogout}>
                   Log out
                 </button>
@@ -146,6 +149,7 @@ export default function App() {
       {user && tab === 'sources' && <SourcesView />}
       {user && tab === 'categories' && <CategoriesView />}
       {user && tab === 'users' && <UsersView ownId={user.id} />}
+      {user && tab === 'account' && <AccountView key={user.id} onRenamed={(displayName) => setUser({ ...user, displayName })} />}
       {user && tab === 'audit' && <AuditView />}
       {checked && needsLogin && (
         <AuthPanel

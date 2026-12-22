@@ -127,6 +127,9 @@ frontend build on every pull request and on `main`.
 | GET | `/api/v1/listings/{id}` | One listing with freshness |
 | GET | `/api/v1/listings/{id}/price-history?from=&to=` | Observations (default last 90 days, max 366 days / 1,000 points), lowest, highest, change, drops |
 | GET | `/api/v1/sources`, `/api/v1/stores` | Reference data for filters and imports |
+| GET, PATCH | `/api/v1/me` | Own name and saved preferences; change the name |
+| PUT | `/api/v1/me/preferences` | `{"maxStores":2,"excludeStale":true}`, used when an optimization request leaves them out |
+| POST | `/api/v1/me/password` | Change the password; logs out every other session |
 | POST | `/api/v1/admin/sources` | Register a source (`name`, `sourceType`, `termsReference`) |
 | POST | `/api/v1/admin/ingestion-jobs` | Import a CSV (multipart `sourceId`, `file`); returns the finished job, or with `async=true` a queued one (202) |
 | POST | `/api/v1/admin/ingestion-jobs` | JSON `{"sourceId":4}`: queue reading a source over the network (202) |
@@ -160,6 +163,9 @@ frontend build on every pull request and on `main`.
 | POST | `/api/v1/price-alerts/deliveries/read` | Mark as read up to a notification: `{"upToId":7}` |
 | GET | `/v3/api-docs`, `/swagger-ui.html` | OpenAPI 3 document and Swagger UI |
 | GET | `/actuator/metrics/{name}` | e.g. `nexora.optimization.duration`, `nexora.ingestion.duration`, `nexora.ingestion.rows`, `nexora.ingestion.retries`, `nexora.listings.stale`, `nexora.matching.review.backlog`, `http.server.requests` |
+
+Login, searches, imports, alerts and optimization runs are limited per minute (429 with `Retry-After`); the limits are in
+`.env.example`.
 
 CSV columns and rules: [docs/csv-format.md](docs/csv-format.md). `/admin/match-reviews` needs REVIEWER or ADMIN, `/partner` needs PARTNER; every other `/admin` path and `/actuator/metrics` need ADMIN.
 

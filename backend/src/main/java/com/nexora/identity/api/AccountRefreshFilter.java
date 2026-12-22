@@ -17,8 +17,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Re-reads the account on every logged-in request, so removing a role or disabling an account works on sessions that
- * are already open. Costs one primary-key query. Not a @Component: it must run only inside the security chain.
+ * Re-reads the account on every logged-in request, so removing a role, disabling an account or changing the password
+ * works on sessions that are already open. Costs one primary-key query. Not a @Component: it must run only inside the security chain.
  */
 class AccountRefreshFilter extends OncePerRequestFilter {
 
@@ -34,7 +34,8 @@ class AccountRefreshFilter extends OncePerRequestFilter {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof AccountPrincipal stored) {
             SecurityContext context = SecurityContextHolder.createEmptyContext();
-            Optional<AccountPrincipal> current = accounts.findActive(stored.getId());
+            Optional<AccountPrincipal> current = accounts.findActive(stored.getId())
+                    .filter(account -> account.hasSameCredentialsAs(stored));
             if (current.isPresent()) {
                 AccountPrincipal account = current.get();
                 account.eraseCredentials();

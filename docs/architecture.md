@@ -56,14 +56,14 @@ Spring Boot modular monolith (:8080)
                loads offers + store rules, runs the engine, stores the run, metrics, logs) -> api (OptimizationController)
                domain (StoreCostRule, StoreCoupon, OptimizationRun, OptimizationResult)
   identity  -> domain (UserAccount, Role) -> service (AccountService, AccountPrincipal, CurrentUser, DemoAccountInitializer,
-               UserAdminService) -> api (AuthController, UserAdminController, SecurityConfig, AccountRefreshFilter)
+               UserAdminService) -> api (AuthController, UserAdminController, ProfileController, SecurityConfig, AccountRefreshFilter)
   audit     -> domain (AuditEvent, AuditAction) -> service (AuditService, joins the caller's transaction) -> api (AuditController)
   alerts    -> domain (PriceAlert, AlertCondition) -> service (AlertEvaluator: called by ingestion and matching; AlertService)
                -> api (AlertController)
   catalog also has CategoryAdminService -> CategoryAdminController; products are created by matching (MatchingService.createProduct)
   follows   -> service (FollowService) -> api (FollowController)
   mockseller -> MockSellerController (synthetic seller API, read by the worker over HTTP)
-  common    -> PageResponse, Problem Details exception handler, RequestIdFilter, Clock
+  common    -> RateLimitFilter (token buckets in memory, inside the security chain), PageResponse, Problem Details exception handler, RequestIdFilter, Clock
       |
       v
 PostgreSQL 16 (schema by Flyway)
@@ -81,6 +81,7 @@ sources ── stores ── listings ── price_observations ── ingestion
                         listings ── match_decisions (append-only audit: score, rule version, reasons, reviewer)
 
 users ── user_roles (USER, PARTNER, REVIEWER, ADMIN)
+users ── user_preferences (0 or 1: optimization defaults)
 users ── sources (owner_id: the partner who uploads its feeds, or NULL)
 users ── audit_events (action, entity type + id, metadata; append-only)
 users ── shopping_lists ── shopping_list_items ── canonical_products

@@ -4,6 +4,8 @@ import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.InvalidRequestException;
 import com.nexora.identity.domain.UserAccount;
 import com.nexora.identity.domain.UserAccountRepository;
+import com.nexora.identity.domain.UserPreferences;
+import com.nexora.identity.domain.UserPreferencesRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Locale;
@@ -14,8 +16,9 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/** Accounts for Spring Security (lookup by email) and self-registration. */
+/** Accounts for Spring Security (lookup by email), self-registration, and changes to one's own account. */
 @Service
 public class AccountService implements UserDetailsService {
 
@@ -23,11 +26,14 @@ public class AccountService implements UserDetailsService {
     static final int MAX_PASSWORD_BYTES = 72;
 
     private final UserAccountRepository accounts;
+    private final UserPreferencesRepository preferences;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
-    public AccountService(UserAccountRepository accounts, PasswordEncoder passwordEncoder, Clock clock) {
+    public AccountService(UserAccountRepository accounts, UserPreferencesRepository preferences,
+                          PasswordEncoder passwordEncoder, Clock clock) {
         this.accounts = accounts;
+        this.preferences = preferences;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
     }
@@ -48,9 +54,7 @@ public class AccountService implements UserDetailsService {
     }
 
     public AccountPrincipal register(String email, String displayName, String password) {
-        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
-            throw new InvalidRequestException("password must be at most " + MAX_PASSWORD_BYTES + " bytes");
-        }
+        checkLength(password);
         String normalized = normalize(email);
         if (accounts.existsByEmail(normalized)) {
             throw emailTaken();
@@ -60,6 +64,38 @@ public class AccountService implements UserDetailsService {
                     passwordEncoder.encode(password), clock.instant())));
         } catch (DataIntegrityViolationException e) {
             throw emailTaken(); // two registrations raced; the unique index decided
+        }
+    }
+
+    @Transactional
+    public AccountPrincipal rename(long id, String displayName) {
+        UserAccount account = accounts.findWithRolesById(id).orElseThrow();
+        account.rename(displayName.trim());
+        return new AccountPrincipal(account);
+    }
+
+    @Transactional
+    public AccountPrincipal changePassword(long id, String currentPassword, String newPassword) {
+        checkLength(newPassword);
+        UserAccount account = accounts.findWithRolesById(id).orElseThrow();
+        if (!passwordEncoder.matches(currentPassword, account.getPasswordHash())) {
+            throw new InvalidRequestException("The current password is not correct");
+        }
+        account.changePassword(passwordEncoder.encode(newPassword));
+        return new AccountPrincipal(account);
+    }
+
+    public Optional<UserPreferences> findPreferences(long userId) {
+        return preferences.findById(userId);
+    }
+
+    public UserPreferences savePreferences(UserPreferences wanted) {
+        return preferences.save(wanted);
+    }
+
+    private static void checkLength(String password) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new InvalidRequestException("password must be at most " + MAX_PASSWORD_BYTES + " bytes");
         }
     }
 

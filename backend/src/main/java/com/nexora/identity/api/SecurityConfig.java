@@ -1,6 +1,9 @@
 package com.nexora.identity.api;
 
+import com.nexora.common.ratelimit.RateLimitFilter;
+import com.nexora.common.ratelimit.RateLimitProperties;
 import com.nexora.identity.service.AccountService;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -37,7 +40,8 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AccountService accounts, CsrfTokenRepository csrfTokens,
-                                            SecurityContextRepository contexts,
+                                            SecurityContextRepository contexts, RateLimitProperties rateLimits,
+                                            MeterRegistry meters,
                                             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors)
             throws Exception {
         return http
@@ -60,6 +64,7 @@ public class SecurityConfig {
                 .securityContext(context -> context.securityContextRepository(contexts))
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(eagerCsrfHandler()))
                 .addFilterBefore(new AccountRefreshFilter(accounts), AnonymousAuthenticationFilter.class)
+                .addFilterAfter(new RateLimitFilter(rateLimits, errors, meters), AnonymousAuthenticationFilter.class)
                 .logout(logout -> logout.logoutUrl("/api/v1/auth/logout")
                         .deleteCookies("JSESSIONID")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
