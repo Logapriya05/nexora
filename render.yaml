@@ -17,6 +17,10 @@ services:
         value: "true"
       - key: NEXORA_FORWARD_HEADERS # Render's proxy is in front, see DECISIONS.md D30
         value: NATIVE
+      # Render is itself behind Cloudflare, so X-Forwarded-For names a Cloudflare server and strangers would share a login
+      # limit. This header holds only the visitor's address, and Cloudflare refuses requests that bring their own.
+      - key: SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER
+        value: CF-Connecting-IP
       # The free plan has a tenth of a processor. Only the quick compiler: starts sooner, uses less memory, slower at its peak.
       - key: JAVA_OPTS
         value: -XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError -XX:TieredStopAtLevel=1
