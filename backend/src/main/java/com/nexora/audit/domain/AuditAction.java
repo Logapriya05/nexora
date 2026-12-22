@@ -7,10 +7,14 @@ public enum AuditAction {
     SOURCE_CREATED(EntityType.SOURCE),
     SOURCE_PAUSED(EntityType.SOURCE),
     SOURCE_RESUMED(EntityType.SOURCE),
+    SOURCE_OWNER_CHANGED(EntityType.SOURCE),
     IMPORT_STARTED(EntityType.INGESTION_JOB),
-    IMPORT_RETRIED(EntityType.INGESTION_JOB);
+    IMPORT_RETRIED(EntityType.INGESTION_JOB),
+    USER_ROLES_CHANGED(EntityType.USER),
+    USER_DISABLED(EntityType.USER),
+    USER_ENABLED(EntityType.USER);
 
-    public enum EntityType { LISTING, SOURCE, INGESTION_JOB }
+    public enum EntityType { LISTING, SOURCE, INGESTION_JOB, USER }
 
     private final EntityType entityType;
 

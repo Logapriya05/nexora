@@ -14,6 +14,7 @@ import jakarta.validation.constraints.NotNull;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Instant;
+import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -65,12 +66,7 @@ public class IngestionController {
     public ResponseEntity<IngestionJobDto> importCsv(@RequestParam @Min(1) long sourceId,
                                                      @RequestParam(defaultValue = "false") boolean async,
                                                      @RequestPart("file") MultipartFile file) throws IOException {
-        if (file.isEmpty()) {
-            throw new InvalidRequestException("file is empty");
-        }
-        String name = file.getOriginalFilename() == null ? "upload.csv" : file.getOriginalFilename();
-        String fileName = name.length() > 255 ? name.substring(name.length() - 255) : name;
-        return respond(ingestion.importCsv(sourceId, fileName, file.getBytes(), async));
+        return respond(ingestion.importCsv(sourceId, checkedName(file), file.getBytes(), async));
     }
 
     @Operation(summary = "Run a retryable job again as a new job; 409 if a retry cannot help",
@@ -79,6 +75,19 @@ public class IngestionController {
     public ResponseEntity<IngestionJobDto> retry(@PathVariable @Min(1) long jobId,
                                                  @RequestParam(defaultValue = "false") boolean async) {
         return respond(ingestion.retry(jobId, async));
+    }
+
+    /** Files that cannot be a CSV are refused before a job exists. What is inside is checked by the import. */
+    static String checkedName(MultipartFile file) {
+        if (file.isEmpty()) {
+            throw new InvalidRequestException("file is empty");
+        }
+        String name = file.getOriginalFilename() == null || file.getOriginalFilename().isBlank()
+                ? "upload.csv" : file.getOriginalFilename();
+        if (!name.toLowerCase(Locale.ROOT).endsWith(".csv")) {
+            throw new InvalidRequestException("only .csv files are accepted");
+        }
+        return name.length() > 255 ? name.substring(name.length() - 255) : name;
     }
 
     private static ResponseEntity<IngestionJobDto> respond(IngestionJob job) {

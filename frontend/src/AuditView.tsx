@@ -1,7 +1,19 @@
 import { useEffect, useState } from 'react'
 import { fetchAuditEvents, formatDateTime, type AuditEvent, type Page } from './api'
 
-const ACTIONS = ['MATCH_APPROVED', 'MATCH_REJECTED', 'SOURCE_CREATED', 'SOURCE_PAUSED', 'SOURCE_RESUMED', 'IMPORT_STARTED', 'IMPORT_RETRIED']
+const ACTIONS = [
+  'MATCH_APPROVED',
+  'MATCH_REJECTED',
+  'SOURCE_CREATED',
+  'SOURCE_PAUSED',
+  'SOURCE_RESUMED',
+  'SOURCE_OWNER_CHANGED',
+  'IMPORT_STARTED',
+  'IMPORT_RETRIED',
+  'USER_ROLES_CHANGED',
+  'USER_DISABLED',
+  'USER_ENABLED',
+]
 const label = (value: string) => value.replace(/_/g, ' ').toLowerCase()
 
 /** Who did what in the admin area, newest first. Read-only. */

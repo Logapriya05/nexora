@@ -4,10 +4,14 @@ import com.nexora.audit.domain.AuditAction;
 import com.nexora.audit.service.AuditService;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.ResourceNotFoundException;
+import com.nexora.identity.domain.Role;
+import com.nexora.identity.domain.UserAccount;
+import com.nexora.identity.domain.UserAccountRepository;
 import com.nexora.source.domain.Source;
 import com.nexora.source.domain.SourceRepository;
 import com.nexora.source.domain.SourceType;
 import com.nexora.source.domain.StoreRepository;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -15,12 +19,14 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -52,9 +58,12 @@ public class SourceController {
 
     private final SourceRepository sources;
     private final StoreRepository stores;
+    private final UserAccountRepository users;
     private final AuditService audit;
 
-    public SourceController(SourceRepository sources, StoreRepository stores, AuditService audit) {
+    public SourceController(SourceRepository sources, StoreRepository stores, UserAccountRepository users,
+                            AuditService audit) {
+        this.users = users;
         this.audit = audit;
         this.sources = sources;
         this.stores = stores;
@@ -107,6 +116,34 @@ public class SourceController {
             }
             audit.record(pause ? AuditAction.SOURCE_PAUSED : AuditAction.SOURCE_RESUMED, sourceId,
                     Map.of("name", source.getName()));
+        }
+        return toDto(source);
+    }
+
+    /** userId null takes the source away from its partner. */
+    public record ChangeOwnerRequest(@Min(1) Long userId) {
+    }
+
+    @Operation(summary = "Give a source to a partner, who can then upload feeds into it",
+            description = "409 if the user does not have the PARTNER role or the source is read over the network")
+    @PutMapping("/admin/sources/{sourceId}/owner")
+    @Transactional
+    public SourceDto changeOwner(@PathVariable @Min(1) Long sourceId, @Valid @RequestBody ChangeOwnerRequest request) {
+        Source source = sources.findById(sourceId).orElseThrow(() -> new ResourceNotFoundException("Source", sourceId));
+        Long userId = request.userId();
+        if (userId != null) {
+            UserAccount partner = users.findWithRolesById(userId).orElseThrow(() -> new ResourceNotFoundException("User", userId));
+            if (!partner.getRoles().contains(Role.PARTNER)) {
+                throw new ConflictException(partner.getEmail() + " does not have the PARTNER role");
+            }
+            if (source.getFetcher() != null) {
+                throw new ConflictException("Source " + sourceId + " is read over the network and takes no feeds");
+            }
+        }
+        if (!Objects.equals(source.getOwnerId(), userId)) {
+            source.changeOwner(userId);
+            audit.record(AuditAction.SOURCE_OWNER_CHANGED, sourceId,
+                    Map.of("name", source.getName(), "owner", userId == null ? "none" : userId));
         }
         return toDto(source);
     }

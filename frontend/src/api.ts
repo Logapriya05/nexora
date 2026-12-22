@@ -141,6 +141,9 @@ export interface IngestionJob {
 /** freshness is that of the newest price; null when the source has no listings. */
 export interface SourceHealth extends Source {
   fetchable: boolean
+  /** The partner who uploads this source's feeds. */
+  ownerId: number | null
+  ownerEmail: string | null
   listings: number
   fresh: number
   aging: number
@@ -271,7 +274,7 @@ function sendJson<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, 
 
 // ------------------------------------------------------------ authentication
 
-export type Role = 'USER' | 'REVIEWER' | 'ADMIN'
+export type Role = 'USER' | 'PARTNER' | 'REVIEWER' | 'ADMIN'
 
 export interface User {
   id: number
@@ -350,16 +353,21 @@ export function fetchStores(signal?: AbortSignal) {
   return getJson<Store[]>('/api/v1/stores', signal)
 }
 
-export function fetchSources(signal?: AbortSignal) {
-  return getJson<Source[]>('/api/v1/sources', signal)
+/** Administrators import into any source; partners only see their own sources and feeds. */
+export type ImportArea = 'admin' | 'partner'
+
+const jobsPath = (area: ImportArea) => (area === 'admin' ? '/api/v1/admin/ingestion-jobs' : '/api/v1/partner/feeds')
+
+export function fetchImportSources(area: ImportArea, signal?: AbortSignal) {
+  return getJson<Pick<Source, 'id' | 'name' | 'status'>[]>(area === 'admin' ? '/api/v1/sources' : '/api/v1/partner/sources', signal)
 }
 
-export function fetchJobs(signal?: AbortSignal) {
-  return getJson<Page<IngestionJob>>('/api/v1/admin/ingestion-jobs?size=10', signal)
+export function fetchJobs(area: ImportArea, signal?: AbortSignal) {
+  return getJson<Page<IngestionJob>>(`${jobsPath(area)}?size=10`, signal)
 }
 
-export function fetchJobErrors(jobId: number, signal?: AbortSignal) {
-  return getJson<Page<IngestionError>>(`/api/v1/admin/ingestion-jobs/${jobId}/errors?size=200`, signal)
+export function fetchJobErrors(area: ImportArea, jobId: number, signal?: AbortSignal) {
+  return getJson<Page<IngestionError>>(`${jobsPath(area)}/${jobId}/errors?size=200`, signal)
 }
 
 export function isUnfinished(job: { status: IngestionJob['status'] }) {
@@ -372,12 +380,12 @@ export function fetchFromSource(sourceId: number) {
 }
 
 /** Queues the import; the returned job is still PENDING. */
-export function uploadCsv(sourceId: number, file: File) {
+export function uploadCsv(area: ImportArea, sourceId: number, file: File) {
   const body = new FormData()
   body.set('sourceId', String(sourceId))
   body.set('file', file)
-  body.set('async', 'true')
-  return getJson<IngestionJob>('/api/v1/admin/ingestion-jobs', undefined, { method: 'POST', body })
+  if (area === 'admin') body.set('async', 'true')
+  return getJson<IngestionJob>(jobsPath(area), undefined, { method: 'POST', body })
 }
 
 export function retryJob(jobId: number) {
@@ -390,6 +398,38 @@ export function fetchSourceHealth(signal?: AbortSignal) {
 
 export function setSourceStatus(sourceId: number, status: 'ACTIVE' | 'PAUSED') {
   return sendJson<Source>('PATCH', `/api/v1/admin/sources/${sourceId}`, { status })
+}
+
+export const SOURCE_TYPES = ['CSV', 'PARTNER_FEED', 'PUBLIC_API', 'MOCK'] as const
+
+export function createSource(name: string, sourceType: string, termsReference: string) {
+  return sendJson<Source>('POST', '/api/v1/admin/sources', { name, sourceType, termsReference: termsReference || null })
+}
+
+export function setSourceOwner(sourceId: number, userId: number | null) {
+  return sendJson<Source>('PUT', `/api/v1/admin/sources/${sourceId}/owner`, { userId })
+}
+
+// ---------------------------------------------------------------------- users
+
+export interface UserAdmin {
+  id: number
+  email: string
+  displayName: string
+  active: boolean
+  roles: Role[]
+  createdAt: string
+}
+
+export function fetchUsers(params: { query?: string; role?: Role; page: number }, signal?: AbortSignal) {
+  const qs = new URLSearchParams({ page: String(params.page), size: '20' })
+  if (params.query?.trim()) qs.set('query', params.query.trim())
+  if (params.role) qs.set('role', params.role)
+  return getJson<Page<UserAdmin>>(`/api/v1/admin/users?${qs}`, signal)
+}
+
+export function updateUser(id: number, change: { roles?: Role[]; active?: boolean }) {
+  return sendJson<UserAdmin>('PATCH', `/api/v1/admin/users/${id}`, change)
 }
 
 // ------------------------------------------------------- review queue and audit

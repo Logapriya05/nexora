@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
+  fetchImportSources,
   fetchJobErrors,
   fetchJobs,
-  fetchSources,
   formatDateTime,
   isUnfinished,
   retryJob,
   uploadCsv,
+  type ImportArea,
   type IngestionError,
   type IngestionJob,
   type Source,
@@ -15,8 +16,8 @@ import {
 type Errors = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; rows: IngestionError[] }
 
 /** Upload a CSV into a source, then see the job's counts and every rejected row. */
-export function ImportView() {
-  const [sources, setSources] = useState<Source[]>([])
+export function ImportView({ area }: { area: ImportArea }) {
+  const [sources, setSources] = useState<Pick<Source, 'id' | 'name'>[]>([])
   const [sourceId, setSourceId] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -28,7 +29,7 @@ export function ImportView() {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchSources(controller.signal)
+    fetchImportSources(area, controller.signal)
       .then((list) => {
         const active = list.filter((s) => s.status === 'ACTIVE')
         setSources(active)
@@ -38,15 +39,15 @@ export function ImportView() {
       })
       .catch(() => setSources([]))
     return () => controller.abort()
-  }, [])
+  }, [area])
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchJobs(controller.signal)
+    fetchJobs(area, controller.signal)
       .then((page) => setJobs(page.content))
       .catch(() => {}) // keep the last known state; the next change or poll tries again
     return () => controller.abort()
-  }, [jobsVersion])
+  }, [area, jobsVersion])
 
   // Imports run in the background, so ask again while one is unfinished.
   const waiting = jobs.some(isUnfinished)
@@ -68,7 +69,7 @@ export function ImportView() {
     setUploading(true)
     setUploadError(null)
     try {
-      show(await uploadCsv(Number(sourceId), file))
+      show(await uploadCsv(area, Number(sourceId), file))
     } catch (err) {
       setUploadError((err as Error).message)
     } finally {
@@ -81,7 +82,7 @@ export function ImportView() {
       <section className="results">
         <form className="filters" onSubmit={submit}>
           <select aria-label="Source" value={sourceId} onChange={(e) => setSourceId(e.target.value)}>
-            {sources.length === 0 && <option value="">No active sources</option>}
+            {sources.length === 0 && <option value="">{area === 'admin' ? 'No active sources' : 'No source assigned yet; ask an administrator'}</option>}
             {sources.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -141,6 +142,7 @@ export function ImportView() {
         ) : (
           <JobDetail
             key={`${selected.id}-${selected.status}`}
+            area={area}
             job={selected}
             onRetried={show}
           />
@@ -150,20 +152,20 @@ export function ImportView() {
   )
 }
 
-function JobDetail({ job, onRetried }: { job: IngestionJob; onRetried: (job: IngestionJob) => void }) {
+function JobDetail({ area, job, onRetried }: { area: ImportArea; job: IngestionJob; onRetried: (job: IngestionJob) => void }) {
   const [retrying, setRetrying] = useState(false)
   const [retryError, setRetryError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Errors>({ state: 'loading' })
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchJobErrors(job.id, controller.signal)
+    fetchJobErrors(area, job.id, controller.signal)
       .then((page) => setErrors({ state: 'ready', rows: page.content }))
       .catch((e: Error) => {
         if (e.name !== 'AbortError') setErrors({ state: 'error', message: e.message })
       })
     return () => controller.abort()
-  }, [job.id])
+  }, [area, job.id])
 
   async function retry() {
     setRetrying(true)
@@ -189,7 +191,10 @@ function JobDetail({ job, onRetried }: { job: IngestionJob; onRetried: (job: Ing
         </p>
       )}
       {job.failureReason && <p className="status error">{job.failureReason}</p>}
-      {job.retryable && (
+      {job.retryable && area === 'partner' && (
+        <p className="status">Some rows failed for a temporary reason. Upload the file again; saved prices are not duplicated.</p>
+      )}
+      {job.retryable && area === 'admin' && (
         <p>
           <button type="button" disabled={retrying} onClick={retry}>
             {retrying ? 'Retrying…' : 'Retry this import'}

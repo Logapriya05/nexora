@@ -1,10 +1,23 @@
-import { useEffect, useState } from 'react'
-import { fetchFromSource, fetchSourceHealth, formatDateTime, isUnfinished, setSourceStatus, type SourceHealth } from './api'
+import { useEffect, useState, type FormEvent } from 'react'
+import {
+  createSource,
+  fetchFromSource,
+  fetchSourceHealth,
+  fetchUsers,
+  formatDateTime,
+  isUnfinished,
+  setSourceOwner,
+  setSourceStatus,
+  SOURCE_TYPES,
+  type SourceHealth,
+  type UserAdmin,
+} from './api'
 import { FreshnessBadge } from './FreshnessBadge'
 
 /** How current each source's prices are, and a switch to pause imports from it. */
 export function SourcesView() {
   const [sources, setSources] = useState<SourceHealth[] | null>(null)
+  const [partners, setPartners] = useState<UserAdmin[]>([])
   const [version, setVersion] = useState(0)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -18,6 +31,15 @@ export function SourcesView() {
       })
     return () => controller.abort()
   }, [version])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    // A failed load only leaves the partner choice empty.
+    fetchUsers({ role: 'PARTNER', page: 0 }, controller.signal)
+      .then((page) => setPartners(page.content))
+      .catch(() => setPartners([]))
+    return () => controller.abort()
+  }, [])
 
   // A fetch runs in the background, so ask again while one is unfinished.
   const waiting = sources?.some((s) => s.lastJobStatus !== null && isUnfinished({ status: s.lastJobStatus })) ?? false
@@ -61,6 +83,7 @@ export function SourcesView() {
               <th className="num">Stale</th>
               <th>Newest price</th>
               <th>Last import</th>
+              <th>Partner</th>
               <th>Imports</th>
             </tr>
           </thead>
@@ -100,6 +123,28 @@ export function SourcesView() {
                   )}
                 </td>
                 <td>
+                  {s.fetchable ? (
+                    '—'
+                  ) : (
+                    <select
+                      aria-label={`Partner of ${s.name}`}
+                      value={s.ownerId ?? ''}
+                      disabled={busyId !== null}
+                      onChange={(e) => run(s, () => setSourceOwner(s.id, e.target.value ? Number(e.target.value) : null))}
+                    >
+                      <option value="">none</option>
+                      {s.ownerId !== null && !partners.some((p) => p.id === s.ownerId) && (
+                        <option value={s.ownerId}>{s.ownerEmail}</option>
+                      )}
+                      {partners.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.displayName}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </td>
+                <td>
                   {s.status === 'DISABLED' ? (
                     'disabled'
                   ) : (
@@ -131,6 +176,56 @@ export function SourcesView() {
           </tbody>
         </table>
       )}
+      <AddSource onAdded={() => setVersion((v) => v + 1)} />
     </main>
+  )
+}
+
+function AddSource({ onAdded }: { onAdded: () => void }) {
+  const [name, setName] = useState('')
+  const [type, setType] = useState<string>(SOURCE_TYPES[0])
+  const [terms, setTerms] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await createSource(name, type, terms)
+      setName('')
+      setTerms('')
+      onAdded()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <h3>Add a source</h3>
+      <form className="filters" onSubmit={submit}>
+        <input aria-label="Source name" placeholder="Name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+        <select aria-label="Source type" value={type} onChange={(e) => setType(e.target.value)}>
+          {SOURCE_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {t === 'MOCK' ? 'synthetic demo data' : t.replace(/_/g, ' ').toLowerCase()}
+            </option>
+          ))}
+        </select>
+        <input aria-label="Terms" placeholder="Where its terms allow this use" maxLength={500} value={terms} onChange={(e) => setTerms(e.target.value)} />
+        <button type="submit" disabled={busy}>
+          Add
+        </button>
+      </form>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
   )
 }

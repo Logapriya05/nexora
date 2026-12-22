@@ -11,13 +11,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 /**
- * Gives the seeded demo accounts (V100, V103) the password from NEXORA_DEMO_PASSWORD. The repository contains no
+ * Gives the seeded demo accounts (V100, V103, V105) the password from NEXORA_DEMO_PASSWORD. The repository contains no
  * working credentials, and without the variable the demo accounts keep whatever they had (initially: no login).
  */
 @Component
 class DemoAccountInitializer implements ApplicationRunner {
 
-    static final List<String> EMAILS = List.of("demo@nexora.local", "reviewer@nexora.local", "admin@nexora.local");
+    static final List<String> EMAILS = List.of("demo@nexora.local", "reviewer@nexora.local", "admin@nexora.local",
+            "partner@nexora.local");
     private static final Logger log = LoggerFactory.getLogger(DemoAccountInitializer.class);
 
     private final UserAccountRepository accounts;

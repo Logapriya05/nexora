@@ -4,6 +4,8 @@ import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +14,12 @@ import org.springframework.data.repository.query.Param;
 public interface IngestionJobRepository extends JpaRepository<IngestionJob, Long> {
 
     List<IngestionJob> findByStatusAndStartedAtBefore(IngestionStatus status, Instant before);
+
+    @Query("select j from IngestionJob j, Source s where s.id = j.sourceId and s.ownerId = :ownerId order by j.startedAt desc, j.id desc")
+    Page<IngestionJob> findByOwner(@Param("ownerId") Long ownerId, Pageable page);
+
+    @Query("select j from IngestionJob j, Source s where s.id = j.sourceId and j.id = :id and s.ownerId = :ownerId")
+    Optional<IngestionJob> findByIdAndOwner(@Param("id") Long id, @Param("ownerId") Long ownerId);
 
     /** Oldest queued job of an active source; jobs another worker is taking are skipped, not waited for. */
     @Query(nativeQuery = true, value = """
