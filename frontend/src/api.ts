@@ -345,8 +345,9 @@ export function searchListings(f: ListingFilters, signal?: AbortSignal) {
   return getJson<Page<ListingRow>>(`/api/v1/listings?${qs}`, signal)
 }
 
-export function fetchPriceHistory(listingId: number, signal?: AbortSignal) {
-  return getJson<PriceHistory>(`/api/v1/listings/${listingId}/price-history`, signal)
+export function fetchPriceHistory(listingId: number, days: number, signal?: AbortSignal) {
+  const from = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+  return getJson<PriceHistory>(`/api/v1/listings/${listingId}/price-history?from=${from}`, signal)
 }
 
 export function fetchStores(signal?: AbortSignal) {
@@ -753,6 +754,10 @@ export function runOptimization(listId: number, maxStores: number, excludeStale:
 
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-IN', { dateStyle: 'medium' })
 }
 
 export function formatMoney(amount: number | null, currency: string | null): string {

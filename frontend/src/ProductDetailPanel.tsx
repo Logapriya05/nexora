@@ -73,10 +73,8 @@ export function ProductDetailPanel({
           <thead>
             <tr>
               <th>Store</th>
-              <th>Availability</th>
               <th className="num">Price</th>
               <th>Observed</th>
-              <th />
             </tr>
           </thead>
           <tbody>
@@ -86,8 +84,8 @@ export function ProductDetailPanel({
                   {l.storeName}
                   {l.synthetic && <span className="badge">synthetic</span>}
                   <div className="muted">{l.title}</div>
+                  <div>{l.availability.replace(/_/g, ' ').toLowerCase()}</div>
                 </td>
-                <td>{l.availability.replace(/_/g, ' ').toLowerCase()}</td>
                 <td className="num">
                   {formatMoney(l.price, l.currency)}
                   <div className="muted">
@@ -97,11 +95,11 @@ export function ProductDetailPanel({
                 <td>
                   {new Date(l.lastObservedAt).toLocaleDateString('en-IN')}
                   <FreshnessBadge freshness={l.freshness} />
-                </td>
-                <td>
-                  <button type="button" className="link" onClick={() => setHistoryFor(l.id)}>
-                    History
-                  </button>
+                  <div>
+                    <button type="button" className="link" onClick={() => setHistoryFor(l.id)}>
+                      History
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}

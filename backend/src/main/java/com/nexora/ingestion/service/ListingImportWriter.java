@@ -23,12 +23,22 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Ingestion stages 5 to 7 for one normalized record, in ONE transaction: deduplicate on
  * (source, external id), upsert the listing, append the price observation, match, and notify price alerts.
- * If anything fails, none of it is committed and only this row is reported as failed.
+ * If anything fails, none of it is committed and only this row is reported as failed. Alerts are the exception: the
+ * caller writes the row again without them, because a valid price must not be lost over a notification.
  */
 @Component
 class ListingImportWriter {
 
     record Outcome(boolean listingCreated, boolean observationCreated) {
+    }
+
+    /** The row itself was fine, but notifying about it failed. */
+    static final class AlertFailedException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        AlertFailedException(RuntimeException cause) {
+            super(cause);
+        }
     }
 
     private final SourceRepository sources;
@@ -51,9 +61,12 @@ class ListingImportWriter {
         this.alerts = alerts;
     }
 
-    /** @param origin how the record arrived ("csv", a fetcher key), kept as provenance */
+    /**
+     * @param origin how the record arrived ("csv", a fetcher key), kept as provenance
+     * @param withAlerts false: save the price and leave the alerts to the product's next price change
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public Outcome write(long jobId, long sourceId, String origin, NormalizedListing record) {
+    public Outcome write(long jobId, long sourceId, String origin, NormalizedListing record, boolean withAlerts) {
         Source source = sources.getReferenceById(sourceId);
         ListingSnapshot snapshot = record.snapshot();
         SourceProduct sourceProduct = sourceProducts
@@ -101,9 +114,13 @@ class ListingImportWriter {
         if (rematch) {
             matching.matchAutomatically(listing);
         }
-        if (action != ObservationPolicy.Action.HISTORY_ONLY) {
+        if (withAlerts && action != ObservationPolicy.Action.HISTORY_ONLY) {
             addProduct(affectedProducts, listing);
-            alerts.offersChanged(affectedProducts);
+            try {
+                alerts.offersChanged(affectedProducts);
+            } catch (RuntimeException e) {
+                throw new AlertFailedException(e);
+            }
         }
         return new Outcome(action == ObservationPolicy.Action.CREATE_LISTING, true);
     }

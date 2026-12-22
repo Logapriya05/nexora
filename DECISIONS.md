@@ -209,7 +209,7 @@ Format: context, decision, alternatives, consequences.
 - **Alternatives:** A scheduled scan (late, and rereads everything); an event after commit or a message broker (needs an outbox to
   not lose events, and there is only in-app delivery); email (outside service and real addresses).
 - **Consequences:** Imports of the same product take turns for the length of one row, and each saved price costs a few more
-  queries. An alert failure fails its row, which is reported like any other row error.
+  queries. An alert failure fails its row (changed by D32).
 
 ## D24. Trigram and sort indexes, chosen by measurement; still no cache (2026-12-21, Phase 2)
 - **Context:** Search used `LIKE '%term%'` without an index, and imports were slow. Measured on 100,000 listings with the same
@@ -299,3 +299,13 @@ Format: context, decision, alternatives, consequences.
 - **Alternatives:** GraalVM native image (starts in under a second, but builds for minutes, needs far more memory to build and extra
   configuration for reflection); a paid plan; a small free virtual machine (needs a payment card and its own maintenance).
 - **Consequences:** The first visit after a quiet spell still waits one to three minutes. Demo data only: no backups.
+
+## D32. A failed alert does not cost the price (2026-12-22)
+- **Context:** Under D23 a fault in the alert code rolled back the price that triggered it. A price is a fact; a notification is a convenience.
+- **Decision:** The normal path stays one transaction. If only the alert part fails (after the usual retries), the row is written again
+  without alerts, the failure is logged and counted in `nexora.alerts.failures`, and the import goes on. The alert keeps its state, so
+  the product's next price change delivers it.
+- **Alternatives:** A savepoint inside the transaction (JPA marks the whole transaction as failed, so it cannot continue); alerts in a
+  separate transaction after the commit (a crash between the two loses the notification without a trace); a queue table for
+  notifications (right for email or push, more than in-app delivery needs).
+- **Consequences:** A notification can be late, but never announces a price that was not saved.

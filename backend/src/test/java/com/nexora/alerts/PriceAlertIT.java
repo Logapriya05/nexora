@@ -146,6 +146,27 @@ class PriceAlertIT {
         assertThat(deliveredPrices(alert)).hasSize(2);
     }
 
+    /** The database refuses every delivery here, as a real fault in the alert tables would. */
+    @Test
+    void aFailingAlertDoesNotLoseThePrice() throws Exception {
+        importRows(row("A", "1000.00", "IN_STOCK", 0));
+        long alert = createAlert("PRICE_BELOW", "900.00");
+        jdbc.execute("create function refuse_delivery() returns trigger language plpgsql as"
+                + " $$ begin raise exception 'alerts are broken'; end $$");
+        jdbc.execute("create trigger refuse_delivery before insert on alert_deliveries execute function refuse_delivery()");
+        try {
+            assertThat(importRows(row("A", "850.00", "IN_STOCK", 1)).get("observationsCreated").asInt()).isEqualTo(1);
+        } finally {
+            jdbc.execute("drop function refuse_delivery() cascade");
+        }
+        assertThat(jdbc.queryForObject("select l.current_price::text from listings l join source_products sp"
+                + " on sp.id = l.source_product_id where sp.source_id = ?", String.class, sourceId)).isEqualTo("850.00");
+        assertThat(deliveredPrices(alert)).isEmpty();
+
+        importRows(row("A", "840.00", "IN_STOCK", 2)); // the next price change catches up
+        assertThat(deliveredPrices(alert)).containsExactly("840.00");
+    }
+
     @Test
     void onlyUsableOffersCount() throws Exception {
         long alert = createAlert("PRICE_BELOW", "900.00");

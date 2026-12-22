@@ -53,6 +53,13 @@ class CsvSourceAdapterTest {
     }
 
     @Test
+    void anotherEncodingFailsTheFileInsteadOfDamagingTheText() {
+        byte[] latin1 = (HEADER + "A1,Café,T,B,1,INR,IN_STOCK,2026-12-20T00:00:00Z\n").getBytes(StandardCharsets.ISO_8859_1);
+        assertThatThrownBy(() -> new CsvSourceAdapter(10).read(new ByteArrayInputStream(latin1)))
+                .isInstanceOf(SourceFormatException.class).hasMessageContaining("not UTF-8");
+    }
+
+    @Test
     void missingRequiredColumnsFailTheFile() {
         assertThatThrownBy(() -> read("external_id,title\nA1,T\n", 10))
                 .isInstanceOf(SourceFormatException.class)

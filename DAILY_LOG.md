@@ -296,5 +296,21 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | Start with 0.1 CPU and 512 MB | 265 s before, 90 s after; 101 s in the finished image |
 | Last stage of the image, built and started here read-only and without root | healthy, class archive in use |
 
+### Completion checklist of the owner
+- Went through 434 points. Fixed: a failing alert no longer loses the price (D32); files that are not UTF-8 are refused; price history has a period
+  and dates; the review shows listing and product side by side; the offers table fits its panel; badge contrast.
+- New: `scripts/smoke-test.mjs` (also in CI), scope, data sources, demo, failure drills, how to take the site down, new screenshots.
+
+| Command or check | Result |
+|---|---|
+| `mvn verify` (backend) | BUILD SUCCESS. 504 tests (395 unit/web, 109 PostgreSQL), 0 failures |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| `node scripts/smoke-test.mjs` on a fresh database, then again | 13 of 13 checks, both times |
+| axe-core (WCAG 2 A and AA) on 9 views | one contrast fault found and fixed; then none |
+| Expired session, server unreachable, empty result, keyboard order (Playwright) | login form, error message, "no products" message, all controls reachable with a visible focus |
+| 60 API operations in the generated OpenAPI document against the README | all listed |
+| Search for keys and passwords in the whole Git history | none |
+| Optimization time by list size, queries per request | [docs/performance](docs/performance/README.md#optimization-run-by-list-size) |
+
 ### Next task
 The owner creates the accounts and the service; then check the live site.

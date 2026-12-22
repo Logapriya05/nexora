@@ -29,7 +29,7 @@ Checked on 2026-12-22. Test names are classes in `backend/src/test`.
 | Optimizer | Greedy baseline, single store, bounded exhaustive search. Delivery region and stock quantity are not modelled |
 | Security: hashing, ownership, roles, audit, rate limits, upload limits | Built. There is no file export, so formula injection does not apply |
 | Metrics of section 9 | Built, except the cache hit ratio (no cache). List in [api-examples.md](api-examples.md#metrics) |
-| Failure cases of section 9 | Each has a test, except Redis: source timeout and 429, bad row, duplicate feed, failed transaction, low confidence, partial batch, stale price, no feasible plan |
+| Failure cases of section 9 | Each has a test, except Redis: source timeout and 429, bad row, duplicate feed, failed transaction, low confidence, partial batch, stale price, no feasible plan. Details: [failure-drills.md](failure-drills.md) |
 | Load test | [performance/README.md](performance/README.md#load-test) |
 | Deployment | Setup for free hosting in [deployment.md](deployment.md); going online needs the owner's accounts |
 | Optional parts: Kafka, Spring Batch, Redis | Left out, with reasons in DECISIONS.md |

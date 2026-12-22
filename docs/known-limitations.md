@@ -19,6 +19,7 @@ Honest list of what is missing or partial. Updated on 2026-12-22.
   user changes tabs, not live.
 - An alert compares the item price only, without shipping, delivery fees or coupons.
 - After notifying, an alert stays quiet while the price is at or below the target, even if it drops further.
+- If checking alerts fails, the price is saved and the alert is checked again at the product's next price change, not before.
 - Alerts are checked when an offer changes, not by a timer. An offer that only becomes stale with time is noticed at the
   product's next price change.
 
@@ -44,7 +45,7 @@ Honest list of what is missing or partial. Updated on 2026-12-22.
 - The stored file of a job that is never retried stays in the database (up to 5 MB each); there is no clean-up.
 - The only network source is a synthetic seller API served by this application itself. A real one needs its own `SourceFetcher`
   and terms that allow the use.
-- Matching is rule-based (`rules-v1`) with a small hard-coded brand alias list. Unmatched listings are never turned
+- Matching is rule-based (`rules-v1`) with a small hard-coded brand alias list. Units are read as gigabytes, grams, millilitres and pieces; clothing sizes and generations are not attributes. Unmatched listings are never turned
   into new canonical products automatically; a reviewer creates them. After that up to 200 waiting listings of the brand are
   matched again. Products cannot be edited or merged, and categories cannot be moved or deleted, in the app.
 - A review decision cannot be undone from the app: an approved or rejected listing leaves the queue for good.
