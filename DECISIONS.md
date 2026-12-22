@@ -373,3 +373,12 @@ Format: context, decision, alternatives, consequences.
 - **Decision:** `length_mm` and `generation`, read only when the title states exactly one. The rules are now `rules-v2`; decisions made before keep `rules-v1`.
 - **Existing data:** the simulated catalog adds the new attributes to its products at the start, before the next import. Tried on a copy with the old data: all 14 offers
   concerned were matched again automatically, and none went to review.
+
+## D39. The start page is shared for a minute, in the application's memory (2026-12-22)
+- **Context:** With a million prices the start page took 0.7 to 0.8 s, and over 2 s with ten visitors at once. It is the same for everybody, but was worked out for each one.
+- **Decision:** First the query: the unique index of `price_observations` also carries the price (V15), so averages need no visit to the table. Then `HomePage` keeps the
+  result for 60 seconds (`NEXORA_HOME_REFRESH`). When it expires, one visitor reads and the others wait for that result.
+- **Why both:** without the index the one who refreshes would wait 0.7 s; without sharing every visitor would still wait 0.3 s. Numbers: [docs/performance](docs/performance/README.md#after-the-fix).
+- **Alternatives:** Redis (another server for one value, and there is one instance; D18 and D24 still hold); a second index next to the unique one (the same columns twice);
+  a table of daily averages (every import would have to keep it right); clearing the result after each import (a row-by-row import would clear it all the time).
+- **Consequences:** new prices appear on the start page up to a minute late; product pages are not affected. The index is about 60 % larger. V15 locks the table while it builds.

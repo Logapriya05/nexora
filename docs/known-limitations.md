@@ -38,6 +38,7 @@ Honest list of what is missing or partial. Updated on 2026-12-22.
   multi-store result when it ran.
 - Delivery constraints (region, delivery date) are not modelled; trade-offs shown are cost, number of stores and freshness.
 - Redis was not added: no read is hot enough to justify it yet (DECISIONS.md D18).
+- The start page can be up to a minute old, and one visitor per minute waits while it is read again (DECISIONS.md D39).
 
 ## Day 2 scope limits
 - Imports are limited to 5,000 rows / 5 MB. The background worker runs one job at a time, so a large file delays the jobs behind it.
