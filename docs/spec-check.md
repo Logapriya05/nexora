@@ -31,7 +31,7 @@ Checked on 2026-12-22. Test names are classes in `backend/src/test`.
 | Metrics of section 9 | Built, except the cache hit ratio (no cache). List in [api-examples.md](api-examples.md#metrics) |
 | Failure cases of section 9 | Each has a test, except Redis: source timeout and 429, bad row, duplicate feed, failed transaction, low confidence, partial batch, stale price, no feasible plan |
 | Load test | [performance/README.md](performance/README.md#load-test) |
-| Deployment | Not done; needs the owner's approval |
+| Deployment | Setup for free hosting in [deployment.md](deployment.md); going online needs the owner's accounts |
 | Optional parts: Kafka, Spring Batch, Redis | Left out, with reasons in DECISIONS.md |
 
 What each part cannot do is listed in [known-limitations.md](known-limitations.md).

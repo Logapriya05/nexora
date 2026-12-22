@@ -287,3 +287,15 @@ Format: context, decision, alternatives, consequences.
   guests share one limit. It is off by default because the header could be forged without a proxy.
 - **Password change:** the account carries a version number that the session remembers. A new password raises it, which ends every
   other session at its next request.
+
+## D31. Free hosting on Render and Neon, with a class archive in the image (2026-12-22)
+- **Context:** The owner wants NEXORA online for free. Render's free plan has 0.1 CPU and 512 MB and sleeps after 15 minutes; its free
+  database is deleted after about a month, so the data is on Neon's free plan.
+- **Measured** in a container limited to 0.1 CPU and 512 MB, until the health check answered: 265 s as it was, 127 s with only the quick JIT
+  compiler (`TieredStopAtLevel=1`), 90 s with a class data sharing archive as well. The finished image took 101 s. Memory was 262 MB
+  after a few requests.
+- **Decision:** The image build starts the application once without a database and stores the parsed classes (100 MB more in the image).
+  Every installation uses that. The compiler setting is only in `render.yaml`, because it makes a busy server slower.
+- **Alternatives:** GraalVM native image (starts in under a second, but builds for minutes, needs far more memory to build and extra
+  configuration for reflection); a paid plan; a small free virtual machine (needs a payment card and its own maintenance).
+- **Consequences:** The first visit after a quiet spell still waits one to three minutes. Demo data only: no backups.

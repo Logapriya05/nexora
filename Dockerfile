@@ -19,20 +19,26 @@ COPY backend/src/ src/
 COPY --from=frontend /src/dist/ src/main/resources/static/
 # Tests run in CI (mvnw verify); they need Docker, which is not available inside an image build.
 RUN ./mvnw -B -ntp package -DskipTests \
- && java -Djarmode=tools -jar target/nexora-backend-*.jar extract --layers --launcher --destination /layers
+ && java -Djarmode=tools -jar target/nexora-backend-*.jar extract --layers --application-filename app.jar --destination /layers
 
 FROM eclipse-temurin:21-jre-alpine
 RUN addgroup -S nexora && adduser -S -G nexora -H nexora
 WORKDIR /app
 # Files belong to root, so the running process cannot change its own code.
 COPY --from=backend /layers/dependencies/ ./
-COPY --from=backend /layers/spring-boot-loader/ ./
 COPY --from=backend /layers/snapshot-dependencies/ ./
 COPY --from=backend /layers/application/ ./
+# Class data sharing: start once without a database, stop before serving, and keep the parsed classes. Later starts read them
+# from this file, which saves about half of the start time on a slow processor (DECISIONS.md D31). Java ignores the file
+# if it does not fit.
+RUN java -XX:ArchiveClassesAtExit=app.jsa -XX:+UseSerialGC -Dspring.context.exit=onRefresh \
+    -Dspring.datasource.url=jdbc:postgresql://127.0.0.1:1/none -Dspring.flyway.enabled=false \
+    -Dspring.jpa.hibernate.ddl-auto=none -Dspring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect \
+    -Dspring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false -jar app.jar
 USER nexora
 EXPOSE 8080
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError"
 HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=5 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/actuator/health || exit 1
 # exec: Java becomes process 1 and receives the stop signal, so requests can finish.
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher"]
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -XX:SharedArchiveFile=app.jsa -jar app.jar"]

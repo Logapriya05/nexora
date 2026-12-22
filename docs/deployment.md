@@ -1,0 +1,39 @@
+# Put NEXORA online for free
+
+The application runs on [Render](https://render.com/docs/free), the database on [Neon](https://neon.com/docs/introduction/free-plan).
+Checked on 2026-12-22; free plans change, so read their pages again.
+
+## What to expect
+
+- After 15 minutes without a visitor the site sleeps. The next visit waits one to three minutes, because the free plan has a tenth of
+  a processor. Open the site a few minutes before you show it to somebody.
+- Everyone is logged out when it sleeps. Lists, alerts and prices stay in the database.
+- Do not keep it awake with a monitoring service: Neon's free plan covers about 400 hours a month at its smallest size, less than a whole month.
+- There are no backups. Keep only demo data in it.
+
+## 1. Database
+
+1. Create an account and a project on Neon. PostgreSQL version **16**, region **AWS Asia Pacific (Singapore)**.
+2. Open **Connect**, switch **connection pooling off** (the migrations need a direct connection), and note the host, database, user and password.
+   The host must not contain `-pooler`.
+
+## 2. Application
+
+1. Create an account on Render with your GitHub login and allow access to the `nexora` repository.
+2. **New > Blueprint**, choose the repository. Render reads [render.yaml](../render.yaml) and asks for four values:
+
+| Name | Value |
+|---|---|
+| `NEXORA_DB_URL` | `jdbc:postgresql://HOST/DATABASE?sslmode=require` with the host and database from Neon. No user or password in it |
+| `NEXORA_DB_USER` | the user from Neon |
+| `NEXORA_DB_PASSWORD` | the password from Neon |
+| `NEXORA_DEMO_PASSWORD` | a new, long password. It opens all four demo accounts, the administrator too, so do not publish it |
+
+3. The first start takes several minutes. Then `https://<name>.onrender.com/actuator/health` answers `{"status":"UP"}`.
+
+Visitors can browse without an account or register their own. For a demonstration of the admin screens, log in yourself.
+
+## Updates
+
+A merge to `main` goes online when the GitHub checks have passed. To go back, open the service in Render and use **Rollback** on
+an earlier deploy. Database migrations are not undone by that.
