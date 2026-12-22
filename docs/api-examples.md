@@ -302,3 +302,12 @@ curl -s localhost:8080/actuator/metrics/nexora.optimization.duration
 #  {"statistic":"TOTAL_TIME","value":0.106},{"statistic":"MAX","value":0.106}],"availableTags":[{"tag":"status","values":["COMPLETED"]}]}
 curl -s "localhost:8080/actuator/metrics/nexora.ingestion.rows?tag=outcome:succeeded"   # COUNT 11.0 after the sample import
 ```
+
+## Fetch a source over the network
+
+```bash
+api -H 'Content-Type: application/json' -d '{"sourceId":4}' http://localhost:8080/api/v1/admin/ingestion-jobs
+```
+`202 Accepted`, `Location: /api/v1/admin/ingestion-jobs/12`, status `PENDING`. Read that address until the status is `COMPLETED`,
+`PARTIALLY_FAILED` or `FAILED`. A source that stays unreachable gives `FAILED` with `retryable: true` and one error
+`SOURCE_UNAVAILABLE`. The id of the source is in `GET /api/v1/sources` (`"fetchable": true`).

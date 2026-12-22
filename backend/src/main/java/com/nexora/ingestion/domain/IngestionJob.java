@@ -29,6 +29,11 @@ public class IngestionJob {
     @Column(nullable = false)
     private IngestionStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, updatable = false)
+    private JobKind kind = JobKind.FILE;
+
+    /** While PENDING: when it was queued. */
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;
 
@@ -84,9 +89,28 @@ public class IngestionJob {
         this.status = IngestionStatus.RUNNING;
     }
 
-    /** The next attempt with the same file. This job gives up its own retry. */
+    /** A job that reads the source over the network. Always queued. */
+    public static IngestionJob fetch(Long sourceId, String description, Instant now) {
+        IngestionJob job = new IngestionJob(sourceId, description, null, now);
+        job.kind = JobKind.FETCH;
+        return job.queue();
+    }
+
+    /** Leaves the work to the background worker. */
+    public IngestionJob queue() {
+        this.status = IngestionStatus.PENDING;
+        return this;
+    }
+
+    public void start(Instant now) {
+        this.status = IngestionStatus.RUNNING;
+        this.startedAt = now;
+    }
+
+    /** The next attempt: the same file again, or a new fetch. This job gives up its own retry. */
     public IngestionJob retry(Instant now) {
-        IngestionJob next = new IngestionJob(sourceId, fileName, contentSha256, now);
+        IngestionJob next = kind == JobKind.FETCH
+                ? fetch(sourceId, fileName, now) : new IngestionJob(sourceId, fileName, contentSha256, now);
         next.retryOfJobId = id;
         next.attempt = attempt + 1;
         this.retryable = false;
@@ -122,6 +146,7 @@ public class IngestionJob {
     }
 
     public Long getId() { return id; }
+    public JobKind getKind() { return kind; }
     public Long getSourceId() { return sourceId; }
     public IngestionStatus getStatus() { return status; }
     public Instant getStartedAt() { return startedAt; }

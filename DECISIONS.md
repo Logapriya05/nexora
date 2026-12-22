@@ -242,3 +242,17 @@ Format: context, decision, alternatives, consequences.
 - **Alternatives:** A stored `lowest_price` column on products makes price sorting fast, but every import and review must then keep it
   correct, and freshness changes with time. Not worth it at the current size (about 150 ms with 20,000 products).
 - **Consequences:** Sorting by price reads the offers of all matching products; other searches stay near 15 ms.
+
+## D27. The job table is the queue; fetched sources get their own retry policy (2026-12-22)
+- **Context:** The spec asks for a second source, bounded retries for timeouts and rate limits, and a scheduled worker or job queue.
+  Kafka is optional there.
+- **Decision:** `ingestion_jobs` rows with status PENDING are the queue. One scheduled worker takes the oldest job of an active source with
+  `FOR UPDATE SKIP LOCKED`, so a second instance could help without taking the same job. A partial unique index allows one
+  unfinished fetch per source. `SourceFetcher` reads one page; the service repeats a page up to 4 times on timeout, connection
+  failure, 429 or 5xx, with doubling jittered delays, and waits for `Retry-After` up to 30 s. Other 4xx answers and unreadable
+  JSON fail at once. All pages are read before the first row is saved.
+- **The mock seller** is an endpoint of this application, reached over real HTTP. Its prices depend only on the product and the hour,
+  so a second fetch within the hour is all duplicates.
+- **Alternatives:** Kafka or RabbitMQ (another service on an 8 GB laptop for a few jobs a day); `@Async` threads (queued work is lost on
+  restart); saving page by page (a source that fails halfway leaves a mix of new and old prices).
+- **Consequences:** Jobs start up to one second late. The scripted CSV import still answers with the finished job unless `async=true`.
