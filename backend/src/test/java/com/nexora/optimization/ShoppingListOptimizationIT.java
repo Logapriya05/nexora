@@ -94,6 +94,23 @@ class ShoppingListOptimizationIT {
     }
 
     @Test
+    void savedPreferencesApplyUnlessTheRequestSaysOtherwise() throws Exception {
+        long listId = createList("Preferences");
+        addItem(listId, 1, 1).andExpect(status().isCreated());
+        long userId = jdbc.queryForObject("select user_id from shopping_lists where id = ?", Long.class, listId);
+        jdbc.update("insert into user_preferences (user_id, max_stores, exclude_stale) values (?, 1, false)", userId);
+        try {
+            mvc.perform(post("/api/v1/shopping-lists/{id}/optimization-runs", listId))
+                    .andExpect(jsonPath("$.constraints.maxStores").value(1));
+            mvc.perform(post("/api/v1/shopping-lists/{id}/optimization-runs", listId)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"maxStores\":2}"))
+                    .andExpect(jsonPath("$.constraints.maxStores").value(2));
+        } finally {
+            jdbc.update("delete from user_preferences where user_id = ?", userId);
+        }
+    }
+
+    @Test
     void productWithoutAnyOfferIsStoredAsAnInfeasibleRunThatNamesIt() throws Exception {
         Long productId = jdbc.queryForObject("insert into canonical_products (category_id, brand, model, normalized_title)"
                 + " select category_id, 'Novatek', 'NoOffer', 'novatek nooffer' from canonical_products where id = 1"

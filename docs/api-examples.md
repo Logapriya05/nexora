@@ -332,3 +332,16 @@ api -H 'Content-Type: application/json' -d '{"categoryId":2,"brand":"Novatek","m
 ```
 The identity attributes (512 GB, black) come from the listing. The same variant from other sources was waiting too, so
 three listings were linked. If the product exists already the answer is 409 and names it.
+
+## Profile, preferences and rate limits
+
+```bash
+api -X PUT -H 'Content-Type: application/json' -d '{"maxStores":2,"excludeStale":true}' http://localhost:8080/api/v1/me/preferences
+api http://localhost:8080/api/v1/me
+# {"email":"demo@nexora.local","displayName":"Demo User","preferences":{"maxStores":2,"excludeStale":true}}
+```
+Too many calls in a minute answer 429 with a `Retry-After` header:
+```json
+{"type":"https://nexora.local/problems/too-many-requests","title":"Too many requests","status":429,
+ "detail":"Too many requests; try again in 6 s","instance":"/api/v1/auth/login"}
+```

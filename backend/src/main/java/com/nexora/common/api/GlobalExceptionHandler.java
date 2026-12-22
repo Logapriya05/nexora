@@ -1,5 +1,6 @@
 package com.nexora.common.api;
 
+import com.nexora.common.ratelimit.TooManyRequestsException;
 import java.net.URI;
 import java.util.List;
 import org.slf4j.Logger;
@@ -47,6 +48,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setTitle("Conflict");
         problem.setType(URI.create("https://nexora.local/problems/conflict"));
         return problem;
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+        problem.setTitle("Too many requests");
+        problem.setType(URI.create("https://nexora.local/problems/too-many-requests"));
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds())).body(problem);
     }
 
     @ExceptionHandler(InvalidRequestException.class)

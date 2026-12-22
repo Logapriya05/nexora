@@ -17,7 +17,7 @@ public final class OptimizationDtos {
     private OptimizationDtos() {
     }
 
-    /** Both fields are optional: maxStores defaults to 3, excludeStale to false. */
+    /** Both fields are optional: the user's saved preferences apply, then maxStores 3 and excludeStale false. */
     public record OptimizeRequest(@Min(1) @Max(5) Integer maxStores, Boolean excludeStale) {
     }
 

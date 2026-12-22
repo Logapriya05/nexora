@@ -422,6 +422,36 @@ export function setSourceOwner(sourceId: number, userId: number | null) {
   return sendJson<Source>('PUT', `/api/v1/admin/sources/${sourceId}/owner`, { userId })
 }
 
+// ---------------------------------------------------------------- own account
+
+export interface Preferences {
+  maxStores: number
+  excludeStale: boolean
+}
+
+export interface Profile {
+  email: string
+  displayName: string
+  /** null until the user saves some. */
+  preferences: Preferences | null
+}
+
+export function fetchProfile(signal?: AbortSignal) {
+  return getJson<Profile>('/api/v1/me', signal)
+}
+
+export function renameAccount(displayName: string) {
+  return sendJson<Profile>('PATCH', '/api/v1/me', { displayName })
+}
+
+export function savePreferences(preferences: Preferences) {
+  return sendJson<Preferences>('PUT', '/api/v1/me/preferences', preferences)
+}
+
+export function changePassword(currentPassword: string, newPassword: string) {
+  return sendJson<void>('POST', '/api/v1/me/password', { currentPassword, newPassword })
+}
+
 // ---------------------------------------------------------------------- users
 
 export interface UserAdmin {

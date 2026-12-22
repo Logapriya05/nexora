@@ -11,6 +11,7 @@ public class AccountPrincipal extends User {
 
     private final long id;
     private final String displayName;
+    private final int credentialsVersion;
 
     AccountPrincipal(UserAccount account) {
         super(account.getEmail(), account.getPasswordHash(), account.isActive(), true, true, true,
@@ -18,6 +19,12 @@ public class AccountPrincipal extends User {
                         account.getRoles().stream().map(role -> "ROLE_" + role.name()).toList()));
         this.id = account.getId();
         this.displayName = account.getDisplayName();
+        this.credentialsVersion = account.getCredentialsVersion();
+    }
+
+    /** False once the password was changed after the other login. */
+    public boolean hasSameCredentialsAs(AccountPrincipal other) {
+        return credentialsVersion == other.credentialsVersion;
     }
 
     public long getId() {

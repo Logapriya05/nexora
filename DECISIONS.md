@@ -275,3 +275,15 @@ Format: context, decision, alternatives, consequences.
 - **Duplicates:** the same brand, model and attributes answers 409. Spelling is compared in Java, so a unique constraint cannot
   help; a PostgreSQL advisory lock per brand makes simultaneous requests take turns.
 - **Consequences:** Listings already in NEEDS_REVIEW are not matched again; the reviewer picks the new product for them.
+
+## D30. Rate limits are token buckets in the application's memory (2026-12-22)
+- **Context:** The spec asks for limits on search, import and alert endpoints; login needs one against guessing passwords.
+- **Decision:** A filter inside the security chain keeps one token bucket per caller and group of endpoints. The caller is the user, or
+  the address for guests. Login, registration and password change always count per address. Refused requests get 429, a
+  `Retry-After` header and the metric `nexora.rate.limited`. Every limit is a setting, and 0 switches it off.
+- **Alternatives:** Bucket4j or Redis counters (needed once several instances share a limit; one instance does not need another
+  dependency); limits in a reverse proxy (cannot see who is logged in).
+- **Consequences:** A restart resets the counters. Behind a proxy `NEXORA_FORWARD_HEADERS=NATIVE` is needed, otherwise all
+  guests share one limit. It is off by default because the header could be forged without a proxy.
+- **Password change:** the account carries a version number that the session remembers. A new password raises it, which ends every
+  other session at its next request.

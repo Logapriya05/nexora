@@ -17,7 +17,8 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = {"nexora.auth.demo-password=" + PostgresIntegrationTest.DEMO_PASSWORD,
         "nexora.ingestion.poll-interval=100ms", "nexora.ingestion.fetch-retry-delay=5ms",
-        "nexora.mock-seller.rate-limit-every=0"})
+        "nexora.mock-seller.rate-limit-every=0", "nexora.rate-limits.login=1000", "nexora.rate-limits.search=300",
+        "nexora.rate-limits.imports=1000", "nexora.rate-limits.alerts=1000", "nexora.rate-limits.optimize=1000"})
 @AutoConfigureMockMvc
 @Import(PostgresContainerConfig.class)
 public @interface PostgresIntegrationTest {

@@ -33,6 +33,8 @@ public class UserAccount {
 
     private String passwordHash;
 
+    private int credentialsVersion;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Status status = Status.ACTIVE;
@@ -56,6 +58,20 @@ public class UserAccount {
         this.passwordHash = passwordHash;
         this.createdAt = createdAt;
         this.roles.add(Role.USER);
+    }
+
+    /** Sessions opened with the old password end (AccountRefreshFilter). */
+    public void changePassword(String newHash) {
+        this.passwordHash = newHash;
+        this.credentialsVersion++;
+    }
+
+    public int getCredentialsVersion() {
+        return credentialsVersion;
+    }
+
+    public void rename(String newDisplayName) {
+        this.displayName = newDisplayName;
     }
 
     public void changePasswordHash(String newHash) {
