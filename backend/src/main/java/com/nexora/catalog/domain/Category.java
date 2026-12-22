@@ -28,6 +28,16 @@ public class Category {
     protected Category() {
     }
 
+    public Category(String name, String slug, Long parentId) {
+        this.name = name;
+        this.slug = slug;
+        this.parentId = parentId;
+    }
+
+    public void rename(String newName) {
+        this.name = newName;
+    }
+
     public Long getId() { return id; }
     public Long getParentId() { return parentId; }
     public String getName() { return name; }

@@ -5,6 +5,8 @@ import com.nexora.audit.domain.AuditAction;
 import com.nexora.audit.service.AuditService;
 import com.nexora.catalog.domain.CanonicalProduct;
 import com.nexora.catalog.domain.CanonicalProductRepository;
+import com.nexora.catalog.domain.Category;
+import com.nexora.catalog.domain.CategoryRepository;
 import com.nexora.catalog.domain.ProductAttribute;
 import com.nexora.catalog.domain.ProductStatus;
 import com.nexora.common.api.ConflictException;
@@ -17,9 +19,13 @@ import com.nexora.pricing.domain.Listing;
 import com.nexora.pricing.domain.ListingRepository;
 import com.nexora.pricing.domain.MatchStatus;
 import java.time.Clock;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +39,17 @@ public class MatchingService {
 
     public enum ReviewAction { APPROVE, REJECT }
 
+    /** Other waiting listings of the brand that are matched again when a product is created. */
+    static final int REMATCH_LIMIT = 200;
+
+    public record NewProduct(Long categoryId, String brand, String model, String title) {
+    }
+
+    public record CreatedProduct(Long productId, int listingsMatched) {
+    }
+
     private final CanonicalProductRepository products;
+    private final CategoryRepository categories;
     private final ListingRepository listings;
     private final MatchDecisionRepository decisions;
     private final ProductMatcher matcher;
@@ -41,10 +57,11 @@ public class MatchingService {
     private final AlertEvaluator alerts;
     private final Clock clock;
 
-    public MatchingService(CanonicalProductRepository products, ListingRepository listings,
+    public MatchingService(CanonicalProductRepository products, CategoryRepository categories, ListingRepository listings,
                            MatchDecisionRepository decisions, MatchingProperties properties, AuditService audit,
                            AlertEvaluator alerts, Clock clock) {
         this.products = products;
+        this.categories = categories;
         this.listings = listings;
         this.decisions = decisions;
         this.matcher = new ProductMatcher(properties.autoThreshold(), properties.reviewThreshold());
@@ -58,7 +75,7 @@ public class MatchingService {
     public MatchDecision matchAutomatically(Listing listing) {
         String brand = ProductNormalizer.normalizeBrand(listing.getBrand());
         List<ProductMatcher.Candidate> candidates = brand.isEmpty() ? List.of()
-                : products.findCandidatesByBrand(brand, ProductStatus.ACTIVE).stream()
+                : candidatesOf(listing.getBrand()).stream()
                         .map(MatchingService::toCandidate)
                         .toList();
         String model = listing.getModel() == null ? null : ProductNormalizer.compactModel(listing.getModel());
@@ -90,12 +107,7 @@ public class MatchingService {
      */
     @Transactional
     public MatchDecision review(Long listingId, ReviewAction action, Long productId, Long reviewerId, String note) {
-        Listing listing = listings.findByIdForUpdate(listingId)
-                .orElseThrow(() -> new ResourceNotFoundException("Listing", listingId));
-        if (listing.getMatchStatus() != MatchStatus.NEEDS_REVIEW && listing.getMatchStatus() != MatchStatus.PENDING) {
-            throw new ConflictException("Listing " + listingId + " is " + listing.getMatchStatus()
-                    + "; only PENDING or NEEDS_REVIEW listings can be reviewed");
-        }
+        Listing listing = lockUndecided(listingId);
         String reason = note == null || note.isBlank() ? "manual review" : "manual review: " + note.trim();
         if (action == ReviewAction.REJECT) {
             listing.holdForReview(MatchStatus.REJECTED);
@@ -118,6 +130,66 @@ public class MatchingService {
                 Map.of("title", listing.getTitle(), "productId", productId, "reason", reason));
         return decisions.save(new MatchDecision(listingId, productId, null, "manual", MatchDecisionType.APPROVED,
                 reason, reviewerId, clock.instant()));
+    }
+
+    /**
+     * A reviewer creates the product that a listing had no match for. Its identity attributes come from the listing, so
+     * the two cannot contradict each other. Waiting listings of the same brand are then matched again by the normal rules.
+     */
+    @Transactional
+    public CreatedProduct createProduct(Long listingId, NewProduct request, Long reviewerId) {
+        String brand = ProductNormalizer.normalizeBrand(request.brand());
+        String model = ProductNormalizer.compactModel(request.model());
+        String title = ProductNormalizer.normalizeText(request.title());
+        if (brand.isEmpty() || model.isEmpty() || title.isEmpty()) {
+            throw new InvalidRequestException("brand, model and title must each contain a letter or a digit");
+        }
+        products.lockBrand(brand);
+        Listing listing = lockUndecided(listingId);
+        Category category = categories.findById(request.categoryId())
+                .orElseThrow(() -> new ResourceNotFoundException("Category", request.categoryId()));
+        String displayBrand = ProductNormalizer.cleanDisplayText(request.brand());
+        for (CanonicalProduct existing : candidatesOf(displayBrand)) {
+            if (ProductNormalizer.compactModel(existing.getModel()).equals(model)
+                    && attributesOf(existing).equals(listing.getIdentityAttributes())) {
+                throw new ConflictException("Product " + existing.getId() + " (" + existing.getNormalizedTitle()
+                        + ") already has this brand, model and attributes; approve the match with it instead");
+            }
+        }
+        CanonicalProduct product = products.saveAndFlush(new CanonicalProduct(category, displayBrand,
+                ProductNormalizer.cleanDisplayText(request.model()), title, listing.getIdentityAttributes()));
+        listing.matchTo(product);
+        decisions.save(new MatchDecision(listingId, product.getId(), null, "manual", MatchDecisionType.APPROVED,
+                "manual review: new product created from this listing", reviewerId, clock.instant()));
+
+        int matched = 1;
+        for (Listing waiting : listings.findPendingByBrandForUpdate(displayBrand, PageRequest.of(0, REMATCH_LIMIT))) {
+            if (!waiting.getId().equals(listingId)
+                    && matchAutomatically(waiting).getDecision() == MatchDecisionType.AUTO_MATCHED) {
+                matched++;
+            }
+        }
+        audit.record(AuditAction.PRODUCT_CREATED, product.getId(),
+                Map.of("title", title, "listingId", listingId, "listingsMatched", matched));
+        return new CreatedProduct(product.getId(), matched);
+    }
+
+    /** Both spellings, because a product may be stored as "H&M" while the normalized brand is "h m". */
+    private List<CanonicalProduct> candidatesOf(String brand) {
+        Set<String> spellings = new HashSet<>();
+        spellings.add(ProductNormalizer.normalizeBrand(brand));
+        spellings.add(brand.trim().toLowerCase(Locale.ROOT));
+        return products.findCandidatesByBrand(spellings, ProductStatus.ACTIVE);
+    }
+
+    private Listing lockUndecided(Long listingId) {
+        Listing listing = listings.findByIdForUpdate(listingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Listing", listingId));
+        if (listing.getMatchStatus() != MatchStatus.NEEDS_REVIEW && listing.getMatchStatus() != MatchStatus.PENDING) {
+            throw new ConflictException("Listing " + listingId + " is " + listing.getMatchStatus()
+                    + "; only PENDING or NEEDS_REVIEW listings can be reviewed");
+        }
+        return listing;
     }
 
     private static ProductMatcher.Candidate toCandidate(CanonicalProduct p) {

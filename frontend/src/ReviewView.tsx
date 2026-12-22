@@ -1,10 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   EMPTY_SEARCH,
+  createProductFromListing,
   decideReview,
+  fetchCategories,
   fetchReviews,
   formatMoney,
   searchProducts,
+  type Category,
   type Page,
   type ProductSummary,
   type ReviewItem,
@@ -224,6 +227,66 @@ function Decision({ item, onDecided }: { item: ReviewItem; onDecided: (message: 
           Reject listing
         </button>
       </div>
+      <NewProduct item={item} onCreated={onDecided} />
     </div>
+  )
+}
+
+/** For a listing whose product is not in the catalog yet. */
+function NewProduct({ item, onCreated }: { item: ReviewItem; onCreated: (message: string) => void }) {
+  const [categories, setCategories] = useState<Category[]>([])
+  const [form, setForm] = useState({ categoryId: '', brand: item.brand ?? '', model: item.model ?? '', title: item.title })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchCategories(controller.signal)
+      .then(setCategories)
+      .catch((e: Error) => {
+        if (e.name !== 'AbortError') setError(e.message)
+      })
+    return () => controller.abort()
+  }, [])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      const created = await createProductFromListing(item.listingId, { ...form, categoryId: Number(form.categoryId) })
+      onCreated(`Created product #${created.productId}. Listings linked to it: ${created.listingsMatched}.`)
+    } catch (err) {
+      setError((err as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <h3>Not in the catalog?</h3>
+      <p className="muted">Creates a product with the attributes shown above and links this listing to it.</p>
+      <form className="filters" onSubmit={submit}>
+        <select aria-label="Category" required value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
+          <option value="">Category</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <input aria-label="Brand" placeholder="Brand" required maxLength={120} value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} />
+        <input aria-label="Model" placeholder="Model" required maxLength={120} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} />
+        <input aria-label="Product title" placeholder="Title" required maxLength={300} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+        <button type="submit" className="secondary" disabled={busy}>
+          Create product
+        </button>
+      </form>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
   )
 }

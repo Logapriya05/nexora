@@ -60,6 +60,7 @@ Spring Boot modular monolith (:8080)
   audit     -> domain (AuditEvent, AuditAction) -> service (AuditService, joins the caller's transaction) -> api (AuditController)
   alerts    -> domain (PriceAlert, AlertCondition) -> service (AlertEvaluator: called by ingestion and matching; AlertService)
                -> api (AlertController)
+  catalog also has CategoryAdminService -> CategoryAdminController; products are created by matching (MatchingService.createProduct)
   follows   -> service (FollowService) -> api (FollowController)
   mockseller -> MockSellerController (synthetic seller API, read by the worker over HTTP)
   common    -> PageResponse, Problem Details exception handler, RequestIdFilter, Clock
