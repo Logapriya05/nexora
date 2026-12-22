@@ -329,3 +329,20 @@ Format: context, decision, alternatives, consequences.
 - **Measured** with 0.1 CPU and 512 MB: start 89 s; first day imported and history filled 104 s after that; start page 0.2 s; starting a
   demo account 2.1 s; comparing 8 items in 4 stores 1.3 to 3.7 s; 264 MB of memory.
 - **Consequences:** about 520 new prices a day. The live site allows 300,000 combinations in the multi-store search instead of 50,000.
+
+## D34. Real mandi prices, next to the shop offers instead of among them (2026-12-22)
+- **Context:** The site had only simulated prices. data.gov.in publishes the day's wholesale prices of India's agricultural markets under a licence
+  that allows this use. The Department of Consumer Affairs also publishes shop prices, but asks for permission first and has no API.
+- **Decision:** A module of its own with its own tables and page. The price of 100 kg of loose tomatoes at a market is not an offer for a product in the catalog;
+  mixing them would make wholesale look like the cheapest shop and break "never merge different things".
+- **Not the normal import:** that one saves a row per transaction and matches it to a product. 17,000 rows a day need neither, so they are written
+  in chunks of 2,000 with arrays, in one transaction. A visitor sees the old day or the new one, never half of it.
+- **Cleaning:** only impossible rows are rejected. A rule "eight times the median is wrong" was tried on the first day: it found 19 rows, among them
+  cashew nuts in Mumbai at a believable price where the other markets were the odd ones. The median makes such a rule unnecessary.
+- **Storage:** names once in `mandi_series`, prices with a number of it. The first day took 1.8 MB plus 4.4 MB of names. Single prices are deleted after 30 days
+  and the medians stay, because the free database holds 0.5 GB.
+- **Schedule:** due when no fetch has succeeded since the last 21:00 in India, checked every minute; half an hour of pause after a failure. A GitHub workflow wakes the
+  sleeping site for it.
+- **The key** can only be sent in the address, so exceptions of the HTTP client are replaced by own messages; a test checks that no log line contains it.
+- **Alternatives:** scraping agmarknet.gov.in (it answered our request with 403); simulating more (not real).
+- **Consequences:** a second kind of price that alerts and shopping lists do not know. The site depends on a personal key in Render.

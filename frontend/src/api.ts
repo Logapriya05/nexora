@@ -388,6 +388,56 @@ export function fetchHome(signal?: AbortSignal) {
   return getJson<Home>('/api/v1/home', signal)
 }
 
+// ------------------------------------------------------------- mandi prices
+
+/** Real wholesale prices from data.gov.in, in rupees per kilogram. */
+export interface MandiCommodity {
+  name: string
+  /** The middle price of all markets. */
+  pricePerKg: number
+  previousPricePerKg: number | null
+  markets: number
+}
+
+export interface MandiOverview {
+  enabled: boolean
+  priceDate: string | null
+  lastFetch: { finishedAt: string; received: number; saved: number; rejected: number } | null
+  states: string[]
+  commodities: MandiCommodity[]
+}
+
+export interface MandiMarketPrice {
+  market: string
+  district: string
+  state: string
+  variety: string
+  grade: string
+  lowestPerKg: number
+  highestPerKg: number
+  usualPerKg: number
+}
+
+export interface MandiDay {
+  date: string
+  pricePerKg: number
+  markets: number
+}
+
+export function fetchMandiOverview(state: string, signal?: AbortSignal) {
+  return getJson<MandiOverview>(`/api/v1/mandi-prices?${new URLSearchParams({ state })}`, signal)
+}
+
+export function fetchMandiMarkets(commodity: string, state: string, page: number, signal?: AbortSignal) {
+  const qs = new URLSearchParams({ commodity, state, page: String(page), size: String(PAGE_SIZE) })
+  return getJson<Page<MandiMarketPrice>>(`/api/v1/mandi-prices/markets?${qs}`, signal)
+}
+
+export function fetchMandiHistory(commodity: string, state: string, days: number, signal?: AbortSignal) {
+  const qs = new URLSearchParams({ commodity, state, days: String(days) })
+  return getJson<MandiDay[]>(`/api/v1/mandi-prices/history?${qs}`, signal)
+}
+
 export function fetchListings(id: number, signal?: AbortSignal) {
   return getJson<Listing[]>(`/api/v1/products/${id}/listings`, signal)
 }

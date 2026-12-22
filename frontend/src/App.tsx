@@ -9,6 +9,7 @@ import { FollowedView } from './FollowedView'
 import { ImportView } from './ImportView'
 import { ListingsView } from './ListingsView'
 import { ListsView } from './ListsView'
+import { MandiView } from './MandiView'
 import { ReviewView } from './ReviewView'
 import { SourcesView } from './SourcesView'
 import { UsersView } from './UsersView'
@@ -19,7 +20,7 @@ import { CategoriesView } from './CategoriesView'
 import { Icon, type IconName } from './Icon'
 import logoOnDark from './assets/logo-on-dark.png'
 
-type Tab = 'home' | 'product' | 'search' | 'catalog' | 'listings' | 'following' | 'lists' | 'alerts' | 'review' | 'feeds' | 'import' | 'sources' | 'categories' | 'users' | 'account' | 'audit' | 'login'
+type Tab = 'home' | 'product' | 'search' | 'catalog' | 'listings' | 'mandi' | 'following' | 'lists' | 'alerts' | 'review' | 'feeds' | 'import' | 'sources' | 'categories' | 'users' | 'account' | 'audit' | 'login'
 
 function canOpen(tab: Tab, user: User | null): boolean {
   if (tab === 'review') return user !== null && (user.roles.includes('REVIEWER') || user.roles.includes('ADMIN'))
@@ -34,6 +35,7 @@ const SHOP: View[] = [
   { id: 'home', label: 'Home', icon: 'home', about: '' },
   { id: 'catalog', label: 'Catalog', icon: 'catalog', about: 'Compare what every store asks for the same product.' },
   { id: 'listings', label: 'Listings', icon: 'listings', about: 'Every offer as the seller wrote it, with its match status and price history.' },
+  { id: 'mandi', label: 'Mandi prices', icon: 'mandi', about: 'Real wholesale prices from India’s markets, published every day by the government.' },
   { id: 'following', label: 'Following', icon: 'following', about: 'Products you keep an eye on.' },
   { id: 'lists', label: 'Shopping lists', icon: 'lists', about: 'Find the cheapest way to buy everything on a list, fees and coupons included.' },
   { id: 'alerts', label: 'Price alerts', icon: 'alerts', about: 'Know when a price reaches your target.' },
@@ -165,13 +167,17 @@ export default function App() {
       <div className="content">
         <header className="topbar">
           <p className="notice">
-            {user?.guest ? (
+            {tab === 'mandi' ? (
               <>
-                <strong>Your private demo.</strong> Change anything you like; it is deleted after a day. Prices are simulated.
+                <strong>Real prices.</strong> This page shows official wholesale prices. Prices in the rest of NEXORA are simulated.
+              </>
+            ) : user?.guest ? (
+              <>
+                <strong>Your private demo.</strong> Change anything you like; it is deleted after a day. Shop prices are simulated.
               </>
             ) : (
               <>
-                <strong>Simulated prices.</strong> Brands, stores and prices are made up for this demo.
+                <strong>Simulated prices.</strong> Brands, stores and shop prices are made up for this demo.
               </>
             )}
           </p>
@@ -217,6 +223,7 @@ export default function App() {
         <ProductView key={route.detail} productId={Number(route.detail)} onAlertCreated={user ? alertsChanged : undefined} />
       )}
       {tab === 'listings' && <ListingsView />}
+      {tab === 'mandi' && <MandiView chosen={route.detail} />}
       {user && tab === 'following' && <FollowedView key={user.id} />}
       {user && tab === 'lists' && <ListsView key={user.id} compareAtOnce={user.guest} />}
       {user && tab === 'alerts' && <AlertsView key={user.id} onChanged={alertsChanged} />}

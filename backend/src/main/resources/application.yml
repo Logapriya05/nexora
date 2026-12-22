@@ -82,6 +82,10 @@ nexora:
   showcase:
     # A full simulated catalog with new prices every day, and a demo without signing up (DECISIONS.md D33).
     enabled: ${NEXORA_SHOWCASE:false}
+  mandi:
+    # Real wholesale prices, read every evening (DECISIONS.md D34). Empty key: switched off.
+    api-key: ${NEXORA_MANDI_API_KEY:}
+    base-url: ${NEXORA_MANDI_URL:https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070}
   ingestion:
     max-rows: ${NEXORA_INGESTION_MAX_ROWS:5000}
     allowed-currencies: INR

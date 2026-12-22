@@ -15,7 +15,7 @@ decimal-safe money, and explainable results.
 > left out on purpose, because no read was slow enough to need it.
 > See [docs/known-limitations.md](docs/known-limitations.md).
 
-All brands, stores and prices are **simulated**; the site says so on every page. Press **Try the demo** there to compare a ready shopping list without signing up.
+All brands, stores and shop prices are **simulated**; the site says so. The page **Mandi prices** is **real**: official wholesale prices from data.gov.in, read every evening. Press **Try the demo** there to compare a ready shopping list without signing up.
 
 ## What it does
 
@@ -24,6 +24,7 @@ All brands, stores and prices are **simulated**; the site says so on every page.
 - Keeps every observed price with its time and source, and marks old prices as aging or stale.
 - Compares a shopping list as one store, several stores or cheapest per item, with delivery, fees and coupons, and explains the result.
 - Shows today's biggest price drops, measured against what the same store asked over the last 30 days.
+- Shows real wholesale prices of about 1,800 Indian markets, rejects impossible values and keeps their history.
 - Notifies inside the app when a price falls below a target.
 
 [docs/demo.md](docs/demo.md) shows all of it in about four minutes.
@@ -190,6 +191,9 @@ frontend build on every pull request and on `main`, then starts the image and ru
 | POST | `/api/v1/auth/register`, `/login`, `/logout` | Create a USER account; start and end a session |
 | POST | `/api/v1/auth/demo` | Start a private demo account and log in; only with `NEXORA_SHOWCASE=true` |
 | GET | `/api/v1/home` | Start page: counts, biggest price drops, categories |
+| GET | `/api/v1/mandi-prices?state=` | Real wholesale prices of the newest day: typical price per kg of every product, for India or one state |
+| GET | `/api/v1/mandi-prices/markets?commodity=&state=&page=&size=` | The price at each market |
+| GET | `/api/v1/mandi-prices/history?commodity=&state=&days=` | Typical price per day, newest first |
 | GET | `/api/v1/categories` | Category list (flat, with `parentId`) |
 | GET | `/api/v1/products?query=&category=&brand=&attribute=&storeId=&minPrice=&maxPrice=&availability=&freshness=&sort=&page=&size=` | Search with pagination (`size` 1–50). `attribute=storage_gb:128` can be repeated; `sort` is `NAME`, `PRICE_ASC` or `PRICE_DESC`. One offer must meet all offer filters; only in-stock offers count unless `availability` is given |
 | GET | `/api/v1/product-attributes` | Common attribute values for the filter |
@@ -273,6 +277,7 @@ fields such as `runId`, `listId`, `jobId`, `durationMs`, set `NEXORA_LOG_FORMAT=
 
 ![Start page with today's price drops](docs/screenshots/home.png)
 ![Product page: every store and the price history](docs/screenshots/product.png)
+![Real mandi prices with the markets of one product](docs/screenshots/mandi.png)
 ![Shopping list comparison with explained multi-store plan](docs/screenshots/optimization.png)
 ![Catalog](docs/screenshots/catalog.png)
 ![Review queue: the listing next to the suggested product](docs/screenshots/review.png)

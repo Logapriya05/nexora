@@ -63,6 +63,7 @@ Spring Boot modular monolith (:8080)
   catalog also has CategoryAdminService -> CategoryAdminController; products are created by matching (MatchingService.createProduct)
   follows   -> service (FollowService) -> api (FollowController)
   mockseller -> MockSellerController (synthetic seller API, read by the worker over HTTP)
+  mandi     -> MandiUpdater -> MandiFetchService -> MandiClient (data.gov.in) + MandiStore; MandiController reads
   common    -> RateLimitFilter (token buckets in memory, inside the security chain), PageResponse, Problem Details exception handler, RequestIdFilter, Clock
       |
       v
