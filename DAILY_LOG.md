@@ -320,4 +320,18 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | Memory under load (30 users, 25 s), 512 MB limit | 343 MB at most, no restart |
 
 ### Next task
-The owner creates the accounts and the service; then check the live site.
+Done, see below.
+
+### Online
+The owner created the Neon database (PostgreSQL 16, Singapore) and the Render service from `render.yaml`: <https://nexora-h4aa.onrender.com>.
+
+| Check on the live site | Result |
+|---|---|
+| First start | 18 migrations applied, started in 56 s, health UP |
+| Catalog, product page, listings, health as a guest | 200, in 0.4 to 1.1 s; catalog and product also opened in a browser |
+| Admin area and `/actuator/metrics` as a guest | 401 |
+| Login limit | one address refused after 11 quick attempts (429); other addresses let through; forged headers do not help |
+| Smoke test with the demo accounts | not run yet: it needs the owner's demo password |
+
+### Next task
+The owner logs in once as the administrator, or runs the smoke test against the live site.

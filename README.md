@@ -9,7 +9,7 @@ decimal-safe money, and explainable results.
 
 > **Status: complete against the build spec, checked point by point in [docs/spec-check.md](docs/spec-check.md).** Catalog, CSV and network ingestion, conservative matching with a review queue,
 > price history with freshness, shopping lists and an explainable optimizer (greedy baseline, single-store and bounded
-> exhaustive multi-store plans) work end to end. Login with roles, in-app price alerts, partner feeds, rate limits and import retries are built. It has not been deployed. Redis is
+> exhaustive multi-store plans) work end to end. Login with roles, in-app price alerts, partner feeds, rate limits and import retries are built. It runs at **<https://nexora-h4aa.onrender.com>** (free hosting: the first visit after a pause takes one to three minutes). Redis is
 > left out on purpose, because no read was slow enough to need it.
 > See [docs/known-limitations.md](docs/known-limitations.md).
 
@@ -95,7 +95,7 @@ changing `NEXORA_DB_PASSWORD` later has no effect on an existing volume.
 
 ## Put it online
 
-[docs/deployment.md](docs/deployment.md): free hosting on Render with a Neon database, and what to expect from it.
+[docs/deployment.md](docs/deployment.md): free hosting on Render with a Neon database, and what to expect from it. Live: <https://nexora-h4aa.onrender.com>.
 
 ## Run for development
 
