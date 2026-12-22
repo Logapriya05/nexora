@@ -31,7 +31,10 @@ public class PostgresContainerConfig {
 
     @Bean
     DynamicPropertyRegistrar fakeSellerUrl(FakeSellerServer server) {
-        return registry -> registry.add("nexora.mock-seller.base-url", server::url);
+        return registry -> {
+            registry.add("nexora.mock-seller.base-url", server::url);
+            registry.add("nexora.mandi.base-url", server::url);
+        };
     }
 
     /**

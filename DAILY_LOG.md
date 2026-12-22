@@ -359,3 +359,17 @@ None open.
 | axe-core (WCAG 2 A and AA) on 26 views, at 1440 and 390 pixels | no violations, no sideways scrolling |
 | Smoke test with the showcase switched on | 13 of 13 checks |
 | Showcase switched on over a database that already had the demo data | all 515 offers matched, the old demo offers discontinued |
+
+### Real mandi prices
+- Page **Mandi prices** and a row on the start page: official wholesale prices from data.gov.in, read every evening (DECISIONS.md D34).
+- Off until `NEXORA_MANDI_API_KEY` is set. A GitHub workflow wakes the live site at 21:07 in India.
+
+| Command or check | Result |
+|---|---|
+| `./mvnw verify` | all tests pass; new: MandiPriceTest, MandiIT |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| The 17,289 real rows of 22 December, downloaded once and served by a local server | 17,234 saved, 55 rejected, 1.6 s |
+| axe-core (WCAG 2 A and AA) on the start page and two mandi views, at 1440 and 390 pixels | no violations, no sideways scrolling |
+| The workflow's script against new prices, prices of the day before and an unreachable site | passes, fails, fails |
+
+Not checked yet: reading data.gov.in from Render, which needs the key there.

@@ -22,7 +22,7 @@ Checked on 2026-12-22; free plans change, so read their pages again.
 ## 2. Application
 
 1. Create an account on Render with your GitHub login and allow access to the `nexora` repository.
-2. **New > Blueprint**, choose the repository. Render reads [render.yaml](../render.yaml) and asks for four values:
+2. **New > Blueprint**, choose the repository. Render reads [render.yaml](../render.yaml) and asks for five values:
 
 | Name | Value |
 |---|---|
@@ -30,6 +30,9 @@ Checked on 2026-12-22; free plans change, so read their pages again.
 | `NEXORA_DB_USER` | the user from Neon |
 | `NEXORA_DB_PASSWORD` | the password from Neon |
 | `NEXORA_DEMO_PASSWORD` | a new, long password. It opens all four demo accounts, the administrator too, so do not publish it |
+| `NEXORA_MANDI_API_KEY` | your key from [data.gov.in](https://www.data.gov.in/user/myaccount), for the real mandi prices. Without it that page stays empty |
+
+   Render asks for these only when the Blueprint is created. On a service that already runs, add a new one under **Environment** in the service.
 
 3. The first start takes several minutes. Then `https://<name>.onrender.com/actuator/health` answers `{"status":"UP"}`.
 

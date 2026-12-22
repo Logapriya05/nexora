@@ -1,0 +1,37 @@
+# The free hosting sleeps when nobody visits. Opening the site after 21:00 in India lets it read the day's mandi prices.
+# The source only offers the current day, so a missed evening leaves a gap in the history.
+name: Mandi prices
+
+on:
+  schedule:
+    - cron: "37 15 * * *" # 21:07 in India
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SITE: https://nexora-h4aa.onrender.com
+    steps:
+      - name: Open the site and wait for the evening's prices
+        run: |
+          due=$(TZ=Asia/Kolkata date -d "21:00" +%s)
+          if [ "$due" -gt "$(date +%s)" ]; then due=$((due - 86400)); fi # started late, after midnight
+          for attempt in $(seq 1 36); do
+            answer=$(curl -fsS --max-time 120 "$SITE/api/v1/mandi-prices") || answer='{}'
+            if [ "$(jq -r '.enabled' <<< "$answer")" = false ]; then
+              echo "::notice::The site has no NEXORA_MANDI_API_KEY, so there is nothing to wait for."
+              exit 0
+            fi
+            read_at=$(jq -r '.lastFetch.finishedAt // empty' <<< "$answer")
+            if [ -n "$read_at" ] && [ "$(date -d "$read_at" +%s)" -ge "$due" ]; then
+              echo "Read at $read_at: $(jq -c '{priceDate, lastFetch}' <<< "$answer")"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "No new mandi prices; last read: ${read_at:-never}. The reason is in the log of the application."
+          exit 1

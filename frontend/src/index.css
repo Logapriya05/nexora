@@ -185,6 +185,14 @@ tbody tr.selected > :first-child { box-shadow: inset 3px 0 var(--brand); }
 .points h3 { margin: 0 0 0.3rem; }
 .points p { margin: 0; color: var(--muted); }
 
+/* Mandi prices */
+.mandi-source { margin: 0 0 1.25rem; padding: 0.8rem 1rem; border-radius: var(--radius); background: #e9f8ef; font-size: 0.9rem; }
+.mandi-source p { margin: 0; }
+.mandi-today .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.mandi-today .tile strong { font-size: 1.1rem; }
+.mandi-list { max-height: 34rem; overflow-y: auto; }
+.mandi-list thead th { position: sticky; top: 0; background: #fff; }
+
 /* Product page */
 .product { display: grid; gap: 1.25rem; margin-top: 1rem; }
 .crumbs { margin: 0; font-size: 0.9rem; color: var(--muted); }
@@ -277,6 +285,7 @@ tfoot tr:first-child td { padding-top: 0.7rem; }
 @media (max-width: 1150px) {
   .layout, .lists-layout { grid-template-columns: minmax(0, 1fr); }
   .home .cards { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .mandi-today .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .hero { grid-template-columns: minmax(0, 1fr) 240px; gap: 1.5rem; padding: 2rem; }
 }
 @media (max-width: 860px) {
@@ -304,7 +313,8 @@ tfoot tr:first-child td { padding-top: 0.7rem; }
   .points { grid-template-columns: minmax(0, 1fr); }
   .price-chart text { font-size: 17px; }
   .detail .with-picture .picture { display: none; }
-  .tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tiles, .mandi-today .tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mandi-list th { white-space: normal; }
   .tile { flex-direction: column; align-items: flex-start; }
   .product-top { flex-direction: column; gap: 1.25rem; }
   .product-top .picture { width: 100%; height: 170px; }

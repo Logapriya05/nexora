@@ -24,11 +24,13 @@ public class FakeSellerServer {
 
     private final HttpServer server;
     private final AtomicInteger requests = new AtomicInteger();
+    private volatile String lastQuery;
     private volatile IntFunction<Answer> script = n -> Answer.status(404);
 
     public FakeSellerServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", exchange -> {
+            lastQuery = exchange.getRequestURI().getQuery();
             Answer answer = script.apply(requests.incrementAndGet());
             byte[] body = answer.body().getBytes(StandardCharsets.UTF_8);
             answer.headers().forEach(exchange.getResponseHeaders()::add);
@@ -48,6 +50,10 @@ public class FakeSellerServer {
 
     public int requests() {
         return requests.get();
+    }
+
+    public String lastQuery() {
+        return lastQuery;
     }
 
     public String url() {

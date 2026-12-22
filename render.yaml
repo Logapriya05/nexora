@@ -41,3 +41,6 @@ services:
         sync: false
       - key: NEXORA_DEMO_PASSWORD
         sync: false
+      # Personal key of data.gov.in for the real mandi prices (DECISIONS.md D34). Without it that page stays empty.
+      - key: NEXORA_MANDI_API_KEY
+        sync: false

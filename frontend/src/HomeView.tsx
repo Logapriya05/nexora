@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { fetchHome, formatDateTime, formatMoney, type Home, type PriceDrop, type User } from './api'
 import { DemoButton } from './DemoButton'
+import { MandiToday } from './MandiToday'
 import { ProductImage } from './ProductImage'
 import { goTo, hrefTo } from './route'
 
@@ -117,6 +118,8 @@ export function HomeView({ user, demo, onDemo }: { user: User | null; demo: bool
               </div>
             </section>
           )}
+
+          <MandiToday />
 
           <section>
             <div className="section-head">

@@ -55,6 +55,13 @@ Honest list of what is missing or partial. Updated on 2026-12-22.
 - Only `INR` prices are accepted.
 - The product search "lowest price" still includes AGING/STALE offers; offers carry a freshness badge instead.
 
+## Mandi prices
+- Wholesale prices of loose produce. They are not compared with shop offers, not used by the shopping list and cannot have alerts.
+- The source offers only the current day. An evening on which the site or the source was down stays a gap.
+- The unit is assumed, not stated by the API ([data-sources.md](data-sources.md)). A few products are sold by other units and look odd.
+- Names are shown as published, misspellings included, so one product can appear under two names.
+- Two application instances would both fetch. The result is the same, but the source gets twice the requests.
+
 ## Not built
 - Redis cache-aside (product detail / comparison summaries) once a measured hot read justifies it, with outage fallback.
 - Text search is substring matching (`pg_trgm` index): no ranking, spelling tolerance or word order. One and two letter terms
