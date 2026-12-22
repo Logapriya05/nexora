@@ -28,6 +28,15 @@ jobs:
           cache: maven
       # Unit tests, then the *IT classes against a PostgreSQL container (Testcontainers).
       - run: ./mvnw -B verify
+      - name: Test coverage in the job summary
+        run: |
+          awk -F, 'NR > 1 { lm += $8; lc += $9; bm += $6; bc += $7 }
+            END { printf "Coverage: %.1f %% of lines, %.1f %% of branches\n", 100 * lc / (lm + lc), 100 * bc / (bm + bc) }' \
+            target/site/jacoco/jacoco.csv | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: backend/target/site/jacoco
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createCategory, fetchCategories, renameCategory, type Category } from './api'
+import { LoadError } from './LoadError'
 
 /** Parents before children, with the depth for indentation. */
 function inTreeOrder(all: Category[], parentId: number | null = null, depth = 0): { category: Category; depth: number }[] {
@@ -58,11 +59,7 @@ export function CategoriesView() {
           Add
         </button>
       </form>
-      {error && (
-        <p className="status error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <LoadError message={error} canRetry={categories === null} />}
       {!categories && !error && <p className="status">Loading…</p>}
       {categories && (
         <table className="plain">

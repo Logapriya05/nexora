@@ -20,6 +20,7 @@ import {
 import { OptimizationPanel } from './OptimizationPanel'
 import { ProductImage } from './ProductImage'
 import { hrefTo } from './route'
+import { LoadError } from './LoadError'
 
 type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T }
 
@@ -83,11 +84,7 @@ export function ListsView({ compareAtOnce = false }: { compareAtOnce?: boolean }
           </p>
         )}
         {lists.state === 'loading' && <p className="status">Loading lists…</p>}
-        {lists.state === 'error' && (
-          <p className="status error" role="alert">
-            {lists.message}
-          </p>
-        )}
+        {lists.state === 'error' && <LoadError message={lists.message} />}
         {lists.state === 'ready' && lists.data.length === 0 && (
           <p className="status">No lists yet. Create one, then add products to compare stores.</p>
         )}
@@ -207,11 +204,7 @@ function ListDetailPanel({
 
   if (list.state === 'loading') return <p className="status">Loading list…</p>
   if (list.state === 'error')
-    return (
-      <p className="status error" role="alert">
-        {list.message}
-      </p>
-    )
+    return <LoadError message={list.message} />
 
   const detail = list.data
   return (

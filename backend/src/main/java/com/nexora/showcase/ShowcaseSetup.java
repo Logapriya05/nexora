@@ -1,6 +1,6 @@
 package com.nexora.showcase;
 
-import com.nexora.matching.service.ProductNormalizer;
+import com.nexora.normalization.ProductNormalizer;
 import com.nexora.showcase.ShowcaseCatalog.Product;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -71,15 +71,21 @@ class ShowcaseSetup {
             if (id != null) {
                 jdbc.update("update canonical_products set image_key = ? where id = ? and image_key is distinct from ?",
                         p.image(), id, p.image());
+                addAttributes(id, p); // a newer version may read more from the same title
                 continue;
             }
             long newId = jdbc.queryForObject("""
                     insert into canonical_products (category_id, brand, model, normalized_title, image_key)
                     values (?, ?, ?, ?, ?) returning id
                     """, Long.class, categories.get(p.category()), p.brand(), p.model(), p.normalizedTitle(), p.image());
-            p.attributes().forEach((key, value) -> jdbc.update("insert into product_attributes "
-                    + "(canonical_product_id, attribute_key, normalized_value) values (?, ?, ?)", newId, key, value));
+            addAttributes(newId, p);
         }
+    }
+
+    private void addAttributes(long productId, Product p) {
+        p.attributes().forEach((key, value) -> jdbc.update("insert into product_attributes "
+                + "(canonical_product_id, attribute_key, normalized_value) values (?, ?, ?) on conflict do nothing",
+                productId, key, value));
     }
 
     private void prepareStores(long sourceId) {

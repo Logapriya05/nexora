@@ -27,7 +27,8 @@ Sample: [samples/demo-prices.csv](../samples/demo-prices.csv).
 ## Identity attributes read from the title
 `storage_gb` (`128GB`, `1TB`; `8GB RAM` is ignored), `net_weight_g` (`5 kg` → 5000; a bare `5G` is a network,
 not grams), `volume_ml` (`1 L` → 1000), `pack_count` (`pack of 6`, `6 pcs`), `color` (common colour words,
-brand words excluded: "Harvest **Gold**" is not a colour), `form_factor` (`in-ear` for earbuds/TWS, `over-ear`).
+brand words excluded: "Harvest **Gold**" is not a colour), `form_factor` (`in-ear` for earbuds/TWS, `over-ear`),
+`length_mm` (`43 inch` → 1092, `24 cm` → 240; two different lengths give none), `generation` (`2nd Gen` → 2; `USB 3.2 Gen 2` is a port and is ignored).
 Two different values for one key, or a column that contradicts the title, rejects the row (`ATTRIBUTE_CONFLICT`).
 
 ## What happens to each row

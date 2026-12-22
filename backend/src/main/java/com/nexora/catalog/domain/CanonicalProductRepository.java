@@ -4,6 +4,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -33,6 +35,11 @@ public interface CanonicalProductRepository
             order by count(a) desc, a.attributeKey, a.normalizedValue
             """)
     List<AttributeValue> findCommonAttributes(Pageable limit);
+
+    /** Product search: the categories are fetched with the page, not one by one. */
+    @Override
+    @EntityGraph(attributePaths = "category")
+    Page<CanonicalProduct> findAll(Specification<CanonicalProduct> spec, Pageable pageable);
 
     /** The attributes of one page of products in one query. */
     @Query("select a from ProductAttribute a where a.product.id in :productIds order by a.attributeKey")

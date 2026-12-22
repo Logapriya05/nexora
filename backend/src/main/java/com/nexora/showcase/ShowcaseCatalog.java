@@ -1,6 +1,6 @@
 package com.nexora.showcase;
 
-import com.nexora.matching.service.ProductNormalizer;
+import com.nexora.normalization.ProductNormalizer;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;

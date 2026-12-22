@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { fetchAuditEvents, formatDateTime, type AuditEvent, type Page } from './api'
+import { LoadError } from './LoadError'
 
 const ACTIONS = [
   'MATCH_APPROVED',
   'MATCH_REJECTED',
+  'MATCH_REASSIGNED',
   'PRODUCT_CREATED',
   'CATEGORY_CREATED',
   'CATEGORY_RENAMED',
@@ -13,6 +15,7 @@ const ACTIONS = [
   'SOURCE_OWNER_CHANGED',
   'IMPORT_STARTED',
   'IMPORT_RETRIED',
+  'IMPORT_CANCELLED',
   'USER_ROLES_CHANGED',
   'USER_DISABLED',
   'USER_ENABLED',
@@ -58,11 +61,7 @@ export function AuditView() {
           ))}
         </select>
       </div>
-      {error && (
-        <p className="status error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <LoadError message={error} />}
       {!events && !error && <p className="status">Loading…</p>}
       {events && events.content.length === 0 && <p className="status">No actions recorded yet.</p>}
       {events && events.content.length > 0 && (

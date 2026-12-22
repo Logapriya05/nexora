@@ -61,6 +61,24 @@ class EffectiveCostCalculatorTest {
     }
 
     @Test
+    void couponForCertainProductsCountsOnlyThem() {
+        Coupon any = percent("RICE10", "10", null, "300.00");
+        Coupon rice = new Coupon(any.code(), any.type(), any.value(), null, any.minSubtotal(), any.validFrom(), any.validTo(),
+                true, java.util.Set.of(1L));
+        StoreTerms t = terms(1, "0.00", null, "0.00", null, rice);
+        Line rice400 = new Line(demand(1, 1), offer(10, 1, 1, "400.00", "0"));
+        Line rice200 = new Line(demand(1, 1), offer(11, 1, 1, "200.00", "0"));
+        Line phone = new Line(demand(2, 1), offer(12, 1, 2, "9000.00", "0"));
+
+        assertThat(calculator.price(t, List.of(rice400, phone), NOW).discount()).isEqualByComparingTo("40.00");
+        // The phone does not help to reach the coupon's minimum.
+        assertThat(calculator.price(t, List.of(rice200, phone), NOW).discount()).isEqualByComparingTo("0.00");
+        OrderCost without = calculator.price(t, List.of(phone), NOW);
+        assertThat(without.discount()).isEqualByComparingTo("0.00");
+        assertThat(without.notes()).anyMatch(n -> n.contains("only for certain products"));
+    }
+
+    @Test
     void percentageRoundsHalfUpOnce() {
         Coupon c = percent("P", "5", null, "0");
         assertThat(c.check(inr("10.10"), NOW).discount()).isEqualByComparingTo("0.51"); // 0.505 -> 0.51

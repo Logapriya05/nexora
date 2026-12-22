@@ -1,8 +1,8 @@
-package com.nexora.matching.service;
+package com.nexora.normalization;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.nexora.matching.service.ProductNormalizer.AttributeExtraction;
+import com.nexora.normalization.ProductNormalizer.AttributeExtraction;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -50,6 +50,22 @@ class ProductNormalizerTest {
         assertThat(fromTitle("Oil 1.5 litre", "X").attributes()).containsEntry("volume_ml", "1500");
         assertThat(fromTitle("Juice 250ml pack of 6", "X").attributes())
                 .containsEntry("volume_ml", "250").containsEntry("pack_count", "6");
+    }
+
+    @Test
+    void readsLengthInMillimetres() {
+        assertThat(fromTitle("Vividra 43 inch 4K Smart TV", "Vividra").attributes()).containsEntry("length_mm", "1092");
+        assertThat(fromTitle("Fry Pan 24 cm", "X").attributes()).containsEntry("length_mm", "240");
+        assertThat(fromTitle("Fry Pan 24cm", "X").attributes()).containsEntry("length_mm", "240");
+        assertThat(fromTitle("Tray 20 cm x 30 cm", "X").attributes()).doesNotContainKey("length_mm");
+    }
+
+    @Test
+    void readsTheGenerationOfAProductButNotOfAPort() {
+        assertThat(fromTitle("Sonique Buds (2nd Gen)", "Sonique").attributes()).containsEntry("generation", "2");
+        assertThat(fromTitle("Sonique Buds 2nd generation", "Sonique").attributes()).containsEntry("generation", "2");
+        assertThat(fromTitle("Sonique Buds Gen 2", "Sonique").attributes()).containsEntry("generation", "2");
+        assertThat(fromTitle("Fast Cable USB 3.2 Gen 2", "X").attributes()).doesNotContainKey("generation");
     }
 
     @Test

@@ -10,5 +10,7 @@ public enum MatchDecisionType {
     /** Manual: reviewer linked the listing to a product. */
     APPROVED,
     /** Manual: reviewer said the listing matches no existing product. */
-    REJECTED
+    REJECTED,
+    /** Manual: reviewer moved an already decided listing to another product. */
+    REASSIGNED
 }

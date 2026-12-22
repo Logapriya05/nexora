@@ -1,5 +1,6 @@
 package com.nexora.matching.service;
 
+import com.nexora.normalization.ProductNormalizer;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -26,7 +27,7 @@ import java.util.Set;
  */
 public final class ProductMatcher {
 
-    public static final String RULE_VERSION = "rules-v1";
+    public static final String RULE_VERSION = "rules-v2";
     static final double BRAND_WEIGHT = 0.30;
     static final double MODEL_WEIGHT = 0.35;
     static final double ATTRIBUTE_WEIGHT = 0.20;

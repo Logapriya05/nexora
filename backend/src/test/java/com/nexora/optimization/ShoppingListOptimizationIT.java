@@ -80,6 +80,30 @@ class ShoppingListOptimizationIT {
     }
 
     @Test
+    void aCouponForCertainProductsIsUsedOnlyForThem() throws Exception {
+        long listId = createList("Limited coupon");
+        addItem(listId, 6, 1).andExpect(status().isCreated());
+        double before = total(listId);
+        jdbc.update("insert into store_coupons (store_id, code, discount_type, discount_value, min_subtotal, currency, valid_from, valid_to)"
+                + " select store_id, 'ONLY', 'FLAT', 5, 0, 'INR', now() - interval '1 day', now() + interval '1 day'"
+                + " from store_cost_rules on conflict do nothing");
+        try {
+            jdbc.update("insert into store_coupon_products select id, 4 from store_coupons where code = 'ONLY'");
+            assertThat(total(listId)).isEqualTo(before);
+            jdbc.update("update store_coupon_products set canonical_product_id = 6"
+                    + " where coupon_id in (select id from store_coupons where code = 'ONLY')");
+            assertThat(total(listId)).isEqualTo(before - 5);
+        } finally {
+            jdbc.update("delete from store_coupons where code = 'ONLY'");
+        }
+    }
+
+    private double total(long listId) throws Exception {
+        return json.readTree(mvc.perform(post("/api/v1/shopping-lists/{id}/optimization-runs", listId))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("recommendedTotal").asDouble();
+    }
+
+    @Test
     void storeLimitOfOneFallsBackToTheSingleStorePlan() throws Exception {
         long listId = createList("One delivery");
         for (long productId : new long[] {1, 4, 6, 8}) {

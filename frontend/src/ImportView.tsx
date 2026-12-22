@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
+  cancelJob,
   fetchImportSources,
   fetchJobErrors,
   fetchJobs,
@@ -144,7 +145,7 @@ export function ImportView({ area }: { area: ImportArea }) {
             key={`${selected.id}-${selected.status}`}
             area={area}
             job={selected}
-            onRetried={show}
+            onChanged={show}
           />
         )}
       </aside>
@@ -152,9 +153,9 @@ export function ImportView({ area }: { area: ImportArea }) {
   )
 }
 
-function JobDetail({ area, job, onRetried }: { area: ImportArea; job: IngestionJob; onRetried: (job: IngestionJob) => void }) {
-  const [retrying, setRetrying] = useState(false)
-  const [retryError, setRetryError] = useState<string | null>(null)
+function JobDetail({ area, job, onChanged }: { area: ImportArea; job: IngestionJob; onChanged: (job: IngestionJob) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Errors>({ state: 'loading' })
 
   useEffect(() => {
@@ -167,14 +168,14 @@ function JobDetail({ area, job, onRetried }: { area: ImportArea; job: IngestionJ
     return () => controller.abort()
   }, [area, job.id])
 
-  async function retry() {
-    setRetrying(true)
-    setRetryError(null)
+  async function run(action: (jobId: number) => Promise<IngestionJob>) {
+    setBusy(true)
+    setActionError(null)
     try {
-      onRetried(await retryJob(job.id))
+      onChanged(await action(job.id))
     } catch (e) {
-      setRetryError((e as Error).message)
-      setRetrying(false)
+      setActionError((e as Error).message)
+      setBusy(false)
     }
   }
 
@@ -190,21 +191,28 @@ function JobDetail({ area, job, onRetried }: { area: ImportArea; job: IngestionJ
           {job.status === 'PENDING' ? 'Waiting for the import worker…' : 'Importing…'}
         </p>
       )}
+      {job.status === 'PENDING' && area === 'admin' && (
+        <p>
+          <button type="button" className="secondary" disabled={busy} onClick={() => run(cancelJob)}>
+            Cancel this import
+          </button>
+        </p>
+      )}
       {job.failureReason && <p className="status error">{job.failureReason}</p>}
       {job.retryable && area === 'partner' && (
         <p className="status">Some rows failed for a temporary reason. Upload the file again; saved prices are not duplicated.</p>
       )}
       {job.retryable && area === 'admin' && (
         <p>
-          <button type="button" disabled={retrying} onClick={retry}>
-            {retrying ? 'Retrying…' : 'Retry this import'}
+          <button type="button" disabled={busy} onClick={() => run(retryJob)}>
+            {busy ? 'Retrying…' : 'Retry this import'}
           </button>{' '}
           <span className="muted">{job.kind === 'FETCH' ? 'Reads the source again.' : 'Runs the stored file again.'} Prices already saved are not duplicated.</span>
         </p>
       )}
-      {retryError && (
+      {actionError && (
         <p className="error" role="alert">
-          {retryError}
+          {actionError}
         </p>
       )}
       <dl className="attributes">

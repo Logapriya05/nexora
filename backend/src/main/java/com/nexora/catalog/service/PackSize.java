@@ -1,7 +1,7 @@
 package com.nexora.catalog.service;
 
 import com.nexora.catalog.api.CatalogDtos.UnitPriceDto;
-import com.nexora.matching.service.ProductNormalizer;
+import com.nexora.normalization.ProductNormalizer;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -29,6 +29,10 @@ public final class PackSize {
         String pieces = attributes.get(ProductNormalizer.PACK_COUNT);
         if (pieces != null) {
             parts.add(pieces + " pieces");
+        }
+        String generation = attributes.get(ProductNormalizer.GENERATION);
+        if (generation != null) {
+            parts.add("generation " + generation);
         }
         String color = attributes.get(ProductNormalizer.COLOR);
         if (color != null) {

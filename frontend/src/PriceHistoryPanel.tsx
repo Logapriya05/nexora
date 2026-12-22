@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchPriceHistory, formatDate, formatDateTime, formatMoney, type PriceHistory } from './api'
 import { FreshnessBadge } from './FreshnessBadge'
+import { LoadError } from './LoadError'
 
 type State = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: PriceHistory }
 
@@ -27,11 +28,7 @@ export function PriceHistoryPanel({ listingId }: { listingId: number }) {
 
   if (view.state === 'loading') return <p className="status">Loading price history…</p>
   if (view.state === 'error')
-    return (
-      <p className="status error" role="alert">
-        {view.message}
-      </p>
-    )
+    return <LoadError message={view.message} />
 
   const { listing, from, to, points, summary } = view.data
   const money = (v: number | null) => formatMoney(v, listing.currency)

@@ -23,7 +23,7 @@ Import, normalize, match (or review), save the price, search and compare, shoppi
 - **Tax:** listed prices are taken as they are. Tax that a seller adds on top is not in the data, and every comparison says so.
 
 ## Categories and what makes a variant
-The demo has electronics (smartphones, headphones) and groceries (staples). The same attributes are read for every category; a product
+The small demo has electronics and groceries. The live site has 157 products of a simulated market, from fruits and vegetables to televisions. The same attributes are read for every category; a product
 defines the ones that identify it.
 
 | Kind of product | Attributes that must agree |
@@ -31,8 +31,10 @@ defines the ones that identify it.
 | Smartphones | `storage_gb`, `color` |
 | Headphones | `form_factor` (in-ear, over-ear), `color` |
 | Food and liquids | `net_weight_g` or `volume_ml`, `pack_count` |
+| Televisions, pans, knives | `length_mm` (from inches or centimetres) |
+| Any device whose title states it | `generation` ("2nd Gen") |
 
-Brand and model are compared for all of them. Clothing sizes and device generations are not read as attributes; a generation is part of the model.
+Brand and model are compared for all of them. Clothing sizes are not read as attributes.
 
 ## States of a listing
 | State | Meaning |
@@ -40,6 +42,9 @@ Brand and model are compared for all of them. Clothing sizes and device generati
 | `IN_STOCK`, `OUT_OF_STOCK`, `DISCONTINUED` | What the source says. Only `IN_STOCK` counts for the lowest price, comparisons and alerts |
 | Fresh, aging, stale | Last observed within 24 hours, within 7 days, or longer ago. Shown on every price |
 | Unknown price | Does not exist: a row without a valid price is rejected, and the last known price ages |
+
+## Mandi prices
+Real wholesale prices of loose produce, on a page of their own. They are not offers for catalog products, so they are never matched or compared with shops.
 
 ## Out of scope
 Scraping sites that do not allow it, machine-learning matching, checkout and payment, Spark or Hadoop, several regions, and

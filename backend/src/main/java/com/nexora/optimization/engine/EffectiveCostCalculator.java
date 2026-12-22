@@ -57,7 +57,7 @@ public final class EffectiveCostCalculator {
 
         Coupon.Check best = null;
         for (Coupon coupon : terms.coupons()) {
-            Coupon.Check check = coupon.check(subtotal, now);
+            Coupon.Check check = coupon.check(lines, now);
             if (!check.eligible()) {
                 notes.add("Coupon not applied: " + check.reason());
             } else if (best == null || check.discount().compareTo(best.discount()) > 0

@@ -4,6 +4,7 @@ import { DemoButton } from './DemoButton'
 import { MandiToday } from './MandiToday'
 import { ProductImage } from './ProductImage'
 import { goTo, hrefTo } from './route'
+import { LoadError } from './LoadError'
 
 const count = new Intl.NumberFormat('en-IN')
 
@@ -77,11 +78,7 @@ export function HomeView({ user, demo, onDemo }: { user: User | null; demo: bool
         )}
       </section>
 
-      {error && (
-        <p className="status error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <LoadError message={error} />}
       {!home && !error && <p className="status">Loading today’s prices…</p>}
 
       {home && (

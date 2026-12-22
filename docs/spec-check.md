@@ -24,7 +24,7 @@ Checked on 2026-12-22. Test names are classes in `backend/src/test`.
 | Guest, user, partner, reviewer, administrator | Built; checked on the server for every path in `AuthIT` |
 | Ingestion: validate, normalize, deduplicate, match, record failures, retry, pause | Built |
 | Permitted public API | Mandi prices from data.gov.in, under the Government Open Data License - India. The seller API stays synthetic |
-| Low-confidence listings | Held for review; a reviewer can create the product (D29) |
+| Low-confidence listings | Held for review; a reviewer can create the product (D29) or correct an earlier decision (D36) |
 | Search, filters, sorting, paging, lists, follow, alerts | Built. Alerts appear in the app, not by email |
 | Optimizer | Greedy baseline, single store, bounded exhaustive search. Delivery region and stock quantity are not modelled |
 | Security: hashing, ownership, roles, audit, rate limits, upload limits | Built. There is no file export, so formula injection does not apply |

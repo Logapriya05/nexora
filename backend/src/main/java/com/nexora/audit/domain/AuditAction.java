@@ -4,6 +4,7 @@ package com.nexora.audit.domain;
 public enum AuditAction {
     MATCH_APPROVED(EntityType.LISTING),
     MATCH_REJECTED(EntityType.LISTING),
+    MATCH_REASSIGNED(EntityType.LISTING),
     PRODUCT_CREATED(EntityType.PRODUCT),
     CATEGORY_CREATED(EntityType.CATEGORY),
     CATEGORY_RENAMED(EntityType.CATEGORY),
@@ -13,6 +14,7 @@ public enum AuditAction {
     SOURCE_OWNER_CHANGED(EntityType.SOURCE),
     IMPORT_STARTED(EntityType.INGESTION_JOB),
     IMPORT_RETRIED(EntityType.INGESTION_JOB),
+    IMPORT_CANCELLED(EntityType.INGESTION_JOB),
     USER_ROLES_CHANGED(EntityType.USER),
     USER_DISABLED(EntityType.USER),
     USER_ENABLED(EntityType.USER);

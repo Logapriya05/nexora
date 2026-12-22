@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { fetchUsers, updateUser, type Page, type Role, type UserAdmin } from './api'
+import { LoadError } from './LoadError'
 
 const EXTRA_ROLES: { role: Role; label: string }[] = [
   { role: 'PARTNER', label: 'Partner' },
@@ -51,11 +52,7 @@ export function UsersView({ ownId }: { ownId: number }) {
         <input aria-label="Search users" placeholder="Search by email or name" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} />
         <button type="submit">Search</button>
       </form>
-      {error && (
-        <p className="status error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <LoadError message={error} canRetry={users === null} />}
       {!users && !error && <p className="status">Loading…</p>}
       {users?.content.length === 0 && <p className="status">No users match.</p>}
       {users && users.content.length > 0 && (

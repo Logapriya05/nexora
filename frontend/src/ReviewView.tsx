@@ -14,8 +14,9 @@ import {
   type ProductSummary,
   type ReviewItem,
 } from './api'
+import { LoadError } from './LoadError'
 
-type Status = 'NEEDS_REVIEW' | 'PENDING'
+type Status = 'NEEDS_REVIEW' | 'PENDING' | 'MATCHED' | 'REJECTED'
 
 /** Listings the matcher was not sure about. A reviewer links each one to a product or rejects it. */
 export function ReviewView() {
@@ -57,14 +58,12 @@ export function ReviewView() {
           <select aria-label="Queue" value={status} onChange={(e) => show(e.target.value as Status)}>
             <option value="NEEDS_REVIEW">Needs review (possible match found)</option>
             <option value="PENDING">Pending (no matching product)</option>
+            <option value="MATCHED">Matched (correct a wrong match)</option>
+            <option value="REJECTED">Rejected (link it after all)</option>
           </select>
         </div>
         {done && <p role="status">{done}</p>}
-        {error && (
-          <p className="status error" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <LoadError message={error} canRetry={queue === null} />}
         {!queue && !error && <p className="status">Loading the queue…</p>}
         {queue && queue.content.length === 0 && <p className="status">Nothing to review here.</p>}
         {queue && queue.content.length > 0 && (
@@ -73,7 +72,7 @@ export function ReviewView() {
               <thead>
                 <tr>
                   <th>Listing</th>
-                  <th>Suggested product</th>
+                  <th>{status === 'MATCHED' ? 'Linked product' : 'Suggested product'}</th>
                   <th className="num">Score</th>
                 </tr>
               </thead>
@@ -136,6 +135,8 @@ function Decision({ item, onDecided }: { item: ReviewItem; onDecided: (message: 
   const [product, setProduct] = useState<{ id: number; title: string } | null>(
     item.suggestedProductId === null ? null : { id: item.suggestedProductId, title: item.suggestedProductTitle ?? '' },
   )
+  // Already matched or rejected: the only thing left to do is move it to the right product.
+  const decided = item.matchStatus === 'MATCHED' || item.matchStatus === 'REJECTED'
   const [query, setQuery] = useState(item.brand ?? '')
   const [found, setFound] = useState<ProductSummary[] | null>(null)
   const [note, setNote] = useState('')
@@ -152,12 +153,12 @@ function Decision({ item, onDecided }: { item: ReviewItem; onDecided: (message: 
     }
   }
 
-  async function decide(action: 'APPROVE' | 'REJECT') {
+  async function decide(action: 'APPROVE' | 'REJECT' | 'REASSIGN') {
     setBusy(true)
     setError(null)
     try {
-      await decideReview(item.listingId, action, action === 'APPROVE' ? product!.id : null, note)
-      onDecided(action === 'APPROVE' ? `Linked “${item.title}” to ${product!.title}.` : `Rejected “${item.title}”.`)
+      await decideReview(item.listingId, action, action === 'REJECT' ? null : product!.id, note)
+      onDecided(action === 'REJECT' ? `Rejected “${item.title}”.` : `Linked “${item.title}” to ${product!.title}.`)
     } catch (err) {
       setError((err as Error).message)
       setBusy(false)
@@ -171,7 +172,7 @@ function Decision({ item, onDecided }: { item: ReviewItem; onDecided: (message: 
         {item.storeName} · {item.sourceName}
       </p>
       <Comparison item={item} productId={product?.id ?? null} />
-      <h3>Why it was held</h3>
+      <h3>{decided ? 'Last decision' : 'Why it was held'}</h3>
       {item.reasons ? (
         <ul className="notes">
           {item.reasons.split('; ').map((reason) => (
@@ -213,14 +214,26 @@ function Decision({ item, onDecided }: { item: ReviewItem; onDecided: (message: 
         </p>
       )}
       <div className="filters">
-        <button type="button" disabled={busy || product === null} onClick={() => decide('APPROVE')}>
-          Approve match
-        </button>
-        <button type="button" className="secondary" disabled={busy} onClick={() => decide('REJECT')}>
-          Reject listing
-        </button>
+        {decided ? (
+          <button
+            type="button"
+            disabled={busy || product === null || product.id === item.suggestedProductId}
+            onClick={() => decide('REASSIGN')}
+          >
+            Move to this product
+          </button>
+        ) : (
+          <>
+            <button type="button" disabled={busy || product === null} onClick={() => decide('APPROVE')}>
+              Approve match
+            </button>
+            <button type="button" className="secondary" disabled={busy} onClick={() => decide('REJECT')}>
+              Reject listing
+            </button>
+          </>
+        )}
       </div>
-      <NewProduct item={item} onCreated={onDecided} />
+      {!decided && <NewProduct item={item} onCreated={onDecided} />}
     </div>
   )
 }
