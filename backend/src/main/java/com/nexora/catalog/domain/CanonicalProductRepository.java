@@ -1,5 +1,6 @@
 package com.nexora.catalog.domain;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +19,14 @@ public interface CanonicalProductRepository
         String getValue();
     }
 
+    /**
+     * Held until the transaction ends: people creating products of one brand take turns, so the second one sees the
+     * product of the first. There is no unique constraint because spelling differences are resolved in Java.
+     */
+    @Query(value = "select 1 from (select pg_advisory_xact_lock(hashtext('product-brand:' || :brand))) locked",
+            nativeQuery = true)
+    int lockBrand(@Param("brand") String brand);
+
     @Query("""
             select a.attributeKey as key, a.normalizedValue as value from ProductAttribute a
             group by a.attributeKey, a.normalizedValue
@@ -30,10 +39,10 @@ public interface CanonicalProductRepository
     Optional<CanonicalProduct> findWithDetailsById(Long id);
 
     /**
-     * Matching candidates: same brand (case-insensitive), attributes loaded in the same query. Written out because
+     * Matching candidates: products with one of these lower-case brands, attributes loaded in the same query. Written out because
      * a derived "IgnoreCase" query compares upper(brand), which cannot use the index on lower(brand).
      */
     @EntityGraph(attributePaths = {"attributes"})
-    @Query("select p from CanonicalProduct p where lower(p.brand) = lower(:brand) and p.status = :status")
-    List<CanonicalProduct> findCandidatesByBrand(@Param("brand") String brand, @Param("status") ProductStatus status);
+    @Query("select p from CanonicalProduct p where lower(p.brand) in :brands and p.status = :status")
+    List<CanonicalProduct> findCandidatesByBrand(@Param("brands") Collection<String> brands, @Param("status") ProductStatus status);
 }

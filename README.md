@@ -76,8 +76,8 @@ Different ports (for example when PostgreSQL or something else already uses 5432
 | guest | none | read the catalog, listings and price history |
 | `demo@nexora.local`, or anyone who registers | USER | own shopping lists, optimization runs, followed products and price alerts |
 | `partner@nexora.local` | USER, PARTNER | upload feeds into the sources assigned to them (**My feeds**) |
-| `reviewer@nexora.local` | USER, REVIEWER | match review queue |
-| `admin@nexora.local` | USER, ADMIN | review queue, sources, imports and retries, users and roles, audit trail, metrics |
+| `reviewer@nexora.local` | USER, REVIEWER | match review queue, creating products for listings that have none |
+| `admin@nexora.local` | USER, ADMIN | review queue, sources, imports and retries, categories, users and roles, audit trail, metrics |
 
 The four demo accounts use `NEXORA_DEMO_PASSWORD`; until it is set once they cannot log in. An administrator grants roles in the
 **Users** tab. Without the demo accounts, the first administrator is made in the database:
@@ -142,6 +142,9 @@ frontend build on every pull request and on `main`.
 | GET | `/api/v1/partner/feeds`, `/{id}`, `/{id}/errors` | The partner's own feeds, status and row errors; 404 for anyone else's |
 | GET | `/api/v1/admin/match-reviews?status=NEEDS_REVIEW` | Review queue with suggested product, score and reasons |
 | POST | `/api/v1/admin/match-reviews/{listingId}/decision` | `{"action":"APPROVE","productId":1}` or `{"action":"REJECT"}` |
+| POST | `/api/v1/admin/match-reviews/{listingId}/product` | Create the product a listing has no match for (`categoryId`, `brand`, `model`, `title`) |
+| POST | `/api/v1/admin/categories` | Add a category (`name`, optional `parentId`) |
+| PATCH | `/api/v1/admin/categories/{id}` | Rename it: `{"name":"Phones"}`; the slug stays |
 | GET | `/api/v1/admin/audit-events?action=&entityType=&entityId=&page=&size=` | Who did what: review decisions, new sources, imports |
 | GET, POST | `/api/v1/shopping-lists` | The logged-in user's lists; create `{"name":"Monthly order"}` |
 | GET, PATCH, DELETE | `/api/v1/shopping-lists/{id}` | List with items (and lowest in-stock price); rename; delete |

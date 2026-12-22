@@ -4,6 +4,9 @@ import { fetchAuditEvents, formatDateTime, type AuditEvent, type Page } from './
 const ACTIONS = [
   'MATCH_APPROVED',
   'MATCH_REJECTED',
+  'PRODUCT_CREATED',
+  'CATEGORY_CREATED',
+  'CATEGORY_RENAMED',
   'SOURCE_CREATED',
   'SOURCE_PAUSED',
   'SOURCE_RESUMED',

@@ -261,6 +261,15 @@ Phase 2, step 1: Testcontainers for PostgreSQL so the integration tests run in e
 | `npm run lint`, `npm run build` (frontend) | OK |
 | Playwright against the running jar and Vite | grant and remove a role, add a source, assign a partner, upload as the partner (11 saved, 4 rejected): no console errors |
 
+### Gap 4: categories, products from unmatched listings
+- Categories tab, "Not in the catalog?" form in the review queue (D29).
+
+| Command | Result |
+|---|---|
+| `mvn verify` (backend) | BUILD SUCCESS. 488 tests (385 unit/web, 103 PostgreSQL), 0 failures |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| Playwright against the running jar and Vite | add and rename a category; create a product, 3 listings linked: no console errors |
+
 ### Next task
-Categories and new products in the admin area, rate limits, metrics and a concurrent load test. Not decided yet: deployment and
-Redis, both only with the owner's approval.
+Rate limits, saved preferences, metrics and a concurrent load test. Not decided yet: deployment and Redis, both only with the
+owner's approval.

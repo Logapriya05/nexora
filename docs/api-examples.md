@@ -322,3 +322,13 @@ api -F sourceId=2 -F file=@samples/demo-prices.csv http://localhost:8080/api/v1/
 ```
 The upload answers `202 Accepted` with a `PENDING` job; read `/api/v1/partner/feeds/{id}` until it is finished. Another
 partner's source or feed answers 404. The new role works at once in sessions that are already open.
+
+## Create a product for a listing without a match
+
+```bash
+api -H 'Content-Type: application/json' -d '{"categoryId":2,"brand":"Novatek","model":"X2","title":"Novatek X2 512GB Black"}' \
+    http://localhost:8080/api/v1/admin/match-reviews/21/product
+# 201 {"productId":9,"listingsMatched":3}
+```
+The identity attributes (512 GB, black) come from the listing. The same variant from other sources was waiting too, so
+three listings were linked. If the product exists already the answer is 409 and names it.

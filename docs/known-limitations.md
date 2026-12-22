@@ -44,7 +44,8 @@ Honest list of what is missing or partial. Updated at the end of Phase 2 (2026-1
 - The only network source is a synthetic seller API served by this application itself. A real one needs its own `SourceFetcher`
   and terms that allow the use.
 - Matching is rule-based (`rules-v1`) with a small hard-coded brand alias list. Unmatched listings are never turned
-  into new canonical products automatically; creating products is not exposed in the API yet.
+  into new canonical products automatically; a reviewer creates them. After that up to 200 waiting listings of the brand are
+  matched again. Products cannot be edited or merged, and categories cannot be moved or deleted, in the app.
 - A review decision cannot be undone from the app: an approved or rejected listing leaves the queue for good.
 - The audit trail covers review decisions, source changes, import starts and role changes. Logins and changes made with SQL are not in it,
   and rows are append-only by application code, not by a database permission.

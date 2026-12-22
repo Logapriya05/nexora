@@ -17,6 +17,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Seller-independent identity of a product. Listings from stores point at this;
@@ -55,6 +56,16 @@ public class CanonicalProduct {
     private List<ProductAttribute> attributes = new ArrayList<>();
 
     protected CanonicalProduct() {
+    }
+
+    public CanonicalProduct(Category category, String brand, String model, String normalizedTitle,
+                            Map<String, String> identityAttributes) {
+        this.category = category;
+        this.brand = brand;
+        this.model = model;
+        this.normalizedTitle = normalizedTitle;
+        this.status = ProductStatus.ACTIVE;
+        identityAttributes.forEach((key, value) -> attributes.add(new ProductAttribute(this, key, value)));
     }
 
     public Long getId() { return id; }

@@ -266,3 +266,12 @@ Format: context, decision, alternatives, consequences.
   The rows of all administrators are locked during a change, which covers two administrators demoting each other at the same time.
 - **Alternatives:** API keys for partners (needed for automatic uploads, but another secret to issue, store and revoke); a
   many-to-many table of partners and sources (no use for it yet).
+
+## D29. A reviewer creates products; the rules then look at waiting listings again (2026-12-22)
+- **Context:** For a listing without a match the spec allows creating a product or holding it for review "according to policy".
+- **Decision:** The policy stays: hold, never create automatically, because a wrong product splits the price comparison. A reviewer
+  creates it from the listing in one step. The identity attributes are copied from the listing and cannot be typed, so product and
+  listing cannot contradict each other. Waiting listings of the same brand are then matched by the normal rules.
+- **Duplicates:** the same brand, model and attributes answers 409. Spelling is compared in Java, so a unique constraint cannot
+  help; a PostgreSQL advisory lock per brand makes simultaneous requests take turns.
+- **Consequences:** Listings already in NEEDS_REVIEW are not matched again; the reviewer picks the new product for them.

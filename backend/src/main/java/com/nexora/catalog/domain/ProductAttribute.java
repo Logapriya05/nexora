@@ -31,6 +31,12 @@ public class ProductAttribute {
     protected ProductAttribute() {
     }
 
+    ProductAttribute(CanonicalProduct product, String attributeKey, String normalizedValue) {
+        this.product = product;
+        this.attributeKey = attributeKey;
+        this.normalizedValue = normalizedValue;
+    }
+
     public Long getId() { return id; }
     public CanonicalProduct getProduct() { return product; }
     public String getAttributeKey() { return attributeKey; }

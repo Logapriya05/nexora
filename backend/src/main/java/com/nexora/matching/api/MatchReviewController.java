@@ -7,13 +7,17 @@ import com.nexora.identity.service.CurrentUser;
 import com.nexora.matching.domain.MatchDecision;
 import com.nexora.matching.domain.MatchDecisionRepository;
 import com.nexora.matching.service.MatchingService;
+import com.nexora.matching.service.MatchingService.CreatedProduct;
+import com.nexora.matching.service.MatchingService.NewProduct;
 import com.nexora.matching.service.MatchingService.ReviewAction;
 import com.nexora.pricing.domain.Listing;
 import com.nexora.pricing.domain.ListingRepository;
 import com.nexora.pricing.domain.MatchStatus;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -28,6 +32,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,6 +40,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Review queue for listings the matcher was not sure about. Needs REVIEWER or ADMIN (SecurityConfig). */
@@ -54,6 +60,10 @@ public class MatchReviewController {
 
     public record DecisionDto(Long id, Long listingId, Long productId, String decision, String ruleVersion,
                               BigDecimal score, String reasons, Long reviewerId, Instant decidedAt) {
+    }
+
+    public record CreateProductRequest(@NotNull @Min(1) Long categoryId, @NotBlank @Size(max = 120) String brand,
+                                       @NotBlank @Size(max = 120) String model, @NotBlank @Size(max = 300) String title) {
     }
 
     private final ListingRepository listings;
@@ -107,6 +117,16 @@ public class MatchReviewController {
         MatchDecision d = matching.review(listingId, request.action(), request.productId(), currentUser.requireId(),
                 request.note());
         return toDto(d);
+    }
+
+    @Operation(summary = "Create the product this listing has no match for, and link the listing to it",
+            description = "Identity attributes come from the listing. Waiting listings of the same brand are matched again. "
+                    + "409 if such a product exists already or the listing is decided")
+    @PostMapping("/{listingId}/product")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CreatedProduct createProduct(@PathVariable @Min(1) Long listingId, @Valid @RequestBody CreateProductRequest request) {
+        return matching.createProduct(listingId,
+                new NewProduct(request.categoryId(), request.brand(), request.model(), request.title()), currentUser.requireId());
     }
 
     static DecisionDto toDto(MatchDecision d) {

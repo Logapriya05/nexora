@@ -23,6 +23,15 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpec
     @Query("select l from Listing l where l.id = :id")
     Optional<Listing> findByIdForUpdate(@Param("id") Long id);
 
+    /** Listings of a brand that had no product, locked in id order so that two transactions cannot wait for each other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select l from Listing l
+            where l.matchStatus = com.nexora.pricing.domain.MatchStatus.PENDING and lower(l.brand) = lower(:brand)
+            order by l.id
+            """)
+    List<Listing> findPendingByBrandForUpdate(@Param("brand") String brand, Pageable limit);
+
     /** Listing search: store and source are fetched with the page (no N+1). */
     @Override
     @EntityGraph(attributePaths = {"store", "store.source"})

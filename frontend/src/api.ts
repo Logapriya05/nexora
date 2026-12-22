@@ -400,6 +400,18 @@ export function setSourceStatus(sourceId: number, status: 'ACTIVE' | 'PAUSED') {
   return sendJson<Source>('PATCH', `/api/v1/admin/sources/${sourceId}`, { status })
 }
 
+export function createProductFromListing(listingId: number, product: { categoryId: number; brand: string; model: string; title: string }) {
+  return sendJson<{ productId: number; listingsMatched: number }>('POST', `/api/v1/admin/match-reviews/${listingId}/product`, product)
+}
+
+export function createCategory(name: string, parentId: number | null) {
+  return sendJson<Category>('POST', '/api/v1/admin/categories', { name, parentId })
+}
+
+export function renameCategory(id: number, name: string) {
+  return sendJson<Category>('PATCH', `/api/v1/admin/categories/${id}`, { name })
+}
+
 export const SOURCE_TYPES = ['CSV', 'PARTNER_FEED', 'PUBLIC_API', 'MOCK'] as const
 
 export function createSource(name: string, sourceType: string, termsReference: string) {

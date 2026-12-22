@@ -180,7 +180,7 @@ public class CatalogService {
                 offer == null ? null : offer.currency());
     }
 
-    private static CategoryDto toDto(Category c) {
+    static CategoryDto toDto(Category c) {
         return new CategoryDto(c.getId(), c.getParentId(), c.getName(), c.getSlug());
     }
 
