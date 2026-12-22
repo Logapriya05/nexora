@@ -118,7 +118,7 @@ export function AlertsView({ onChanged }: { onChanged: () => void }) {
                   {deliveries.content.map((d) => (
                     <tr key={d.id} className={d.read ? undefined : 'unread'}>
                       <td>
-                        {d.productTitle}
+                        {d.productTitle}{' '}
                         {!d.read && <span className="badge">new</span>}
                       </td>
                       <td>{d.storeName}</td>

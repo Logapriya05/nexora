@@ -65,7 +65,7 @@ export function CatalogView({ onAlertCreated }: { onAlertCreated?: () => void })
 
   return (
     <>
-      <form className="filters" onSubmit={submit}>
+      <form className="filters search" onSubmit={submit}>
         <input
           aria-label="Search products"
           placeholder="Search by name, brand or model"
@@ -73,6 +73,11 @@ export function CatalogView({ onAlertCreated }: { onAlertCreated?: () => void })
           value={draft.query}
           onChange={(e) => setDraft({ ...draft, query: e.target.value })}
         />
+        <button type="submit">Search</button>
+        <button type="button" className="secondary" onClick={reset}>
+          Clear
+        </button>
+        <div className="filter-grid">
         <select
           aria-label="Category"
           value={draft.category}
@@ -108,8 +113,10 @@ export function CatalogView({ onAlertCreated }: { onAlertCreated?: () => void })
             </option>
           ))}
         </select>
-        <input aria-label="Minimum price" placeholder="Min ₹" inputMode="decimal" className="price" value={draft.minPrice} onChange={set('minPrice')} />
-        <input aria-label="Maximum price" placeholder="Max ₹" inputMode="decimal" className="price" value={draft.maxPrice} onChange={set('maxPrice')} />
+        <div className="price-range">
+          <input aria-label="Minimum price" placeholder="Min ₹" inputMode="decimal" value={draft.minPrice} onChange={set('minPrice')} />
+          <input aria-label="Maximum price" placeholder="Max ₹" inputMode="decimal" value={draft.maxPrice} onChange={set('maxPrice')} />
+        </div>
         <select aria-label="Availability" value={draft.availability} onChange={set('availability')}>
           <option value="">In-stock offers</option>
           <option value="OUT_OF_STOCK">Out-of-stock offers</option>
@@ -126,10 +133,7 @@ export function CatalogView({ onAlertCreated }: { onAlertCreated?: () => void })
           <option value="PRICE_ASC">Price: low to high</option>
           <option value="PRICE_DESC">Price: high to low</option>
         </select>
-        <button type="submit">Search</button>
-        <button type="button" className="secondary" onClick={reset}>
-          Clear
-        </button>
+        </div>
       </form>
 
       <main className="layout">
@@ -149,7 +153,7 @@ export function CatalogView({ onAlertCreated }: { onAlertCreated?: () => void })
                 <thead>
                   <tr>
                     <th>Product</th>
-                    <th>Category</th>
+                    <th className="wide-only">Category</th>
                     <th className="num">Offers in stock</th>
                     <th className="num">Lowest price</th>
                   </tr>
@@ -167,9 +171,9 @@ export function CatalogView({ onAlertCreated }: { onAlertCreated?: () => void })
                         </button>
                         <div className="muted">{p.title}</div>
                       </td>
-                      <td>{p.categorySlug}</td>
+                      <td className="wide-only">{categories.find((c) => c.slug === p.categorySlug)?.name ?? p.categorySlug}</td>
                       <td className="num">{p.inStockOfferCount}</td>
-                      <td className="num">{formatMoney(p.lowestPrice, p.currency)}</td>
+                      <td className="num price-cell">{formatMoney(p.lowestPrice, p.currency)}</td>
                     </tr>
                   ))}
                 </tbody>

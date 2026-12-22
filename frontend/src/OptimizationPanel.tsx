@@ -39,7 +39,7 @@ export function OptimizationPanel({ run }: { run: OptimizationRun }) {
             onClick={() => setShown(p.type)}
           >
             <span className="plan-name">
-              {LABELS[p.type]}
+              {LABELS[p.type]}{' '}
               {p.type === run.recommendedPlan && <span className="badge">recommended</span>}
             </span>
             <span className="plan-total">{p.status === 'FEASIBLE' ? formatMoney(p.total, cur) : p.status.toLowerCase()}</span>
@@ -117,7 +117,7 @@ function PlanDetail({ plan, currency }: { plan: Plan; currency: string }) {
               {order.lines.map((l) => (
                 <tr key={l.listingId}>
                   <td>
-                    {l.productName}
+                    {l.productName}{' '}
                     <FreshnessBadge freshness={l.freshness} />
                     <div className="muted">{l.listingTitle}</div>
                   </td>

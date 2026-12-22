@@ -13,6 +13,8 @@ import { ReviewView } from './ReviewView'
 import { SourcesView } from './SourcesView'
 import { UsersView } from './UsersView'
 import { CategoriesView } from './CategoriesView'
+import { Icon, type IconName } from './Icon'
+import logoOnDark from './assets/logo-on-dark.png'
 
 type Tab = 'catalog' | 'listings' | 'following' | 'lists' | 'alerts' | 'review' | 'feeds' | 'import' | 'sources' | 'categories' | 'users' | 'account' | 'audit' | 'login'
 
@@ -23,22 +25,32 @@ function canOpen(tab: Tab, user: User | null): boolean {
   return true
 }
 
+type View = { id: Tab; label: string; icon: IconName; about: string }
+
+const SHOP: View[] = [
+  { id: 'catalog', label: 'Catalog', icon: 'catalog', about: 'Search products and compare what every store asks for them.' },
+  { id: 'listings', label: 'Listings', icon: 'listings', about: 'Every offer as the seller wrote it, with its match status and price history.' },
+  { id: 'following', label: 'Following', icon: 'following', about: 'Products you keep an eye on.' },
+  { id: 'lists', label: 'Shopping lists', icon: 'lists', about: 'Find the cheapest way to buy everything on a list, fees and coupons included.' },
+  { id: 'alerts', label: 'Price alerts', icon: 'alerts', about: 'Know when a price reaches your target.' },
+]
+const MANAGE: View[] = [
+  { id: 'review', label: 'Review queue', icon: 'review', about: 'Listings the matcher was not sure about.' },
+  { id: 'feeds', label: 'My feeds', icon: 'import', about: 'Upload your price files and see what happened to every row.' },
+  { id: 'import', label: 'Import CSV', icon: 'import', about: 'Upload price files and see what happened to every row.' },
+  { id: 'sources', label: 'Sources', icon: 'sources', about: 'Where prices come from and how current they are.' },
+  { id: 'categories', label: 'Categories', icon: 'categories', about: 'How the catalog is organised.' },
+  { id: 'users', label: 'Users', icon: 'users', about: 'Roles and account status.' },
+  { id: 'audit', label: 'Audit trail', icon: 'audit', about: 'Who changed what, newest first.' },
+]
+const ACCOUNT = { label: 'Your account', about: 'Your name, shopping preferences and password.' }
+
 /** Only what is worth showing; the backend enforces roles on every request. */
-function tabsFor(user: User | null): { id: Tab; label: string }[] {
+function menuFor(user: User | null): { title: string; views: View[] }[] {
   return [
-    { id: 'catalog', label: 'Catalog' },
-    { id: 'listings', label: 'Listings' },
-    { id: 'following', label: 'Following' },
-    { id: 'lists', label: 'Shopping lists' },
-    { id: 'alerts', label: 'Price alerts' },
-    ...(canOpen('review', user) ? [{ id: 'review' as const, label: 'Review queue' }] : []),
-    ...(canOpen('feeds', user) ? [{ id: 'feeds' as const, label: 'My feeds' }] : []),
-    ...(canOpen('import', user) ? [{ id: 'import' as const, label: 'Import CSV' }] : []),
-    ...(canOpen('sources', user) ? [{ id: 'sources' as const, label: 'Sources' }] : []),
-    ...(canOpen('categories', user) ? [{ id: 'categories' as const, label: 'Categories' }] : []),
-    ...(canOpen('users', user) ? [{ id: 'users' as const, label: 'Users' }] : []),
-    ...(canOpen('audit', user) ? [{ id: 'audit' as const, label: 'Audit trail' }] : []),
-  ]
+    { title: 'Shop', views: SHOP },
+    { title: 'Manage', views: MANAGE.filter((v) => canOpen(v.id, user)) },
+  ].filter((group) => group.views.length > 0)
 }
 
 export default function App() {
@@ -87,56 +99,77 @@ export default function App() {
 
   const needsLogin = user === null && (tab === 'following' || tab === 'lists' || tab === 'alerts' || tab === 'account' || tab === 'login' || !canOpen(tab, null))
 
+  const page = tab === 'account' ? ACCOUNT : [...SHOP, ...MANAGE].find((v) => v.id === tab)
+
   return (
     <div className="app">
-      <header>
-        <h1>NEXORA</h1>
-        <p className="tagline">Price intelligence and shopping optimization</p>
-        {checked && (
-          <div className="account">
-            {user ? (
-              <>
-                <button type="button" className="link" title="Your account" onClick={() => setTab('account')}>
-                  {user.displayName}
+      <div className="side">
+        <img className="logo" src={logoOnDark} alt="NEXORA" width="480" height="101" />
+        <nav aria-label="Views">
+          {menuFor(user).map((group) => (
+            <div key={group.title} className="menu-group">
+              <p className="menu-title">{group.title}</p>
+              {group.views.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  className={v.id === tab ? 'menu-item active' : 'menu-item'}
+                  aria-current={v.id === tab ? 'page' : undefined}
+                  onClick={() => setTab(v.id)}
+                >
+                  <Icon name={v.icon} />
+                  {v.label}
+                  {v.id === 'alerts' && user && unread > 0 && (
+                    <span className="count" aria-label={`${unread} unread`}>
+                      {unread}
+                    </span>
+                  )}
                 </button>
-                <button type="button" className="secondary" onClick={handleLogout}>
-                  Log out
+              ))}
+            </div>
+          ))}
+        </nav>
+      </div>
+
+      <div className="content">
+        <header className="topbar">
+          <p className="notice">
+            <strong>Demo data.</strong> All brands, stores and prices shown here are synthetic.
+          </p>
+          {checked && (
+            <div className="account">
+              {user ? (
+                <>
+                  <button type="button" className="profile" title="Your account" onClick={() => setTab('account')}>
+                    <span className="avatar" aria-hidden="true">
+                      {user.displayName.trim().charAt(0).toUpperCase()}
+                    </span>
+                    {user.displayName}
+                  </button>
+                  <button type="button" className="secondary" onClick={handleLogout}>
+                    Log out
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setTab('login')}>
+                  Log in
                 </button>
-              </>
-            ) : (
-              <button type="button" onClick={() => setTab('login')}>
-                Log in
-              </button>
-            )}
+              )}
+            </div>
+          )}
+        </header>
+
+        {logoutError && (
+          <p className="error" role="alert">
+            {logoutError}
+          </p>
+        )}
+        {page && !needsLogin && (
+          <div className="page-head">
+            <h1>{page.label}</h1>
+            <p>{page.about}</p>
           </div>
         )}
-      </header>
-
-      {logoutError && (
-        <p className="error" role="alert">
-          {logoutError}
-        </p>
-      )}
-      <p className="notice">Demo data: all brands, stores and prices shown here are synthetic.</p>
-
-      <nav className="tabs" aria-label="Views">
-        {tabsFor(user).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={t.id === tab ? 'tab active' : 'tab'}
-            aria-current={t.id === tab ? 'page' : undefined}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-            {t.id === 'alerts' && user && unread > 0 && (
-              <span className="count" aria-label={`${unread} unread`}>
-                {unread}
-              </span>
-            )}
-          </button>
-        ))}
-      </nav>
 
       {tab === 'catalog' && <CatalogView onAlertCreated={user ? alertsChanged : undefined} />}
       {tab === 'listings' && <ListingsView />}
@@ -160,6 +193,7 @@ export default function App() {
           }}
         />
       )}
+      </div>
     </div>
   )
 }

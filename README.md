@@ -1,5 +1,7 @@
 # NEXORA: Price Intelligence & Shopping Optimization
 
+![NEXORA logo](frontend/src/assets/logo.png)
+
 [![CI](https://github.com/Logapriya05/nexora/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Logapriya05/nexora/actions/workflows/ci.yml)
 
 NEXORA tracks the same product across several sellers, keeps a timestamped price history,

@@ -64,8 +64,20 @@ export function ListingsView() {
 
   return (
     <>
-      <form className="filters" onSubmit={submit}>
+      <form className="filters search" onSubmit={submit}>
         <input aria-label="Search listings" placeholder="Search title or brand" maxLength={100} value={draft.query} onChange={set('query')} />
+        <button type="submit">Search</button>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            setDraft(EMPTY)
+            setFilters(EMPTY)
+          }}
+        >
+          Clear
+        </button>
+        <div className="filter-grid three">
         <select aria-label="Store" value={draft.storeId} onChange={set('storeId')}>
           <option value="">All stores</option>
           {stores.map((s) => (
@@ -98,25 +110,17 @@ export function ListingsView() {
             </option>
           ))}
         </select>
-        <input aria-label="Minimum price" placeholder="Min ₹" inputMode="decimal" className="price" value={draft.minPrice} onChange={set('minPrice')} />
-        <input aria-label="Maximum price" placeholder="Max ₹" inputMode="decimal" className="price" value={draft.maxPrice} onChange={set('maxPrice')} />
+        <div className="price-range">
+          <input aria-label="Minimum price" placeholder="Min ₹" inputMode="decimal" value={draft.minPrice} onChange={set('minPrice')} />
+          <input aria-label="Maximum price" placeholder="Max ₹" inputMode="decimal" value={draft.maxPrice} onChange={set('maxPrice')} />
+        </div>
         <select aria-label="Sort" value={draft.sort} onChange={set('sort')}>
           <option value="OBSERVED_DESC">Newest observation</option>
           <option value="PRICE_ASC">Price: low to high</option>
           <option value="PRICE_DESC">Price: high to low</option>
           <option value="TITLE_ASC">Title</option>
         </select>
-        <button type="submit">Search</button>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => {
-            setDraft(EMPTY)
-            setFilters(EMPTY)
-          }}
-        >
-          Clear
-        </button>
+        </div>
       </form>
 
       <main className="layout">
@@ -149,16 +153,16 @@ export function ListingsView() {
                           {l.title}
                         </button>
                         <div className="muted">
-                          {l.storeName} · {label(l.availability)}
+                          {l.storeName} · {label(l.availability)}{' '}
                           {l.synthetic && <span className="badge">synthetic</span>}
                         </div>
                       </td>
                       <td>
                         <span className={`match match-${l.matchStatus.toLowerCase()}`}>{label(l.matchStatus)}</span>
                       </td>
-                      <td className="num">{formatMoney(l.price, l.currency)}</td>
+                      <td className="num price-cell">{formatMoney(l.price, l.currency)}</td>
                       <td>
-                        {formatDateTime(l.lastObservedAt)}
+                        {formatDateTime(l.lastObservedAt)}{' '}
                         <FreshnessBadge freshness={l.freshness} />
                       </td>
                     </tr>

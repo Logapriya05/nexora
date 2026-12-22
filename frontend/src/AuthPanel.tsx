@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { login, register, type User } from './api'
+import logo from './assets/logo.png'
 
 /** Log in, or create an account and log in with it. */
 export function AuthPanel({ onLogin }: { onLogin: (user: User) => void }) {
@@ -25,7 +26,11 @@ export function AuthPanel({ onLogin }: { onLogin: (user: User) => void }) {
 
   return (
     <main className="auth results">
-      <h2>{creating ? 'Create an account' : 'Log in'}</h2>
+      <img src={logo} alt="NEXORA, price intelligence and shopping optimization" width="720" height="160" />
+      <h1>{creating ? 'Create an account' : 'Welcome back'}</h1>
+      <p className="muted">
+        {creating ? 'Save shopping lists, follow products and set price alerts.' : 'Log in to see your lists, followed products and alerts.'}
+      </p>
       <form onSubmit={submit}>
         <label>
           Email

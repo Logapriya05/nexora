@@ -331,7 +331,19 @@ The owner created the Neon database (PostgreSQL 16, Singapore) and the Render se
 | Catalog, product page, listings, health as a guest | 200, in 0.4 to 1.1 s; catalog and product also opened in a browser |
 | Admin area and `/actuator/metrics` as a guest | 401 |
 | Login limit | one address refused after 11 quick attempts (429); other addresses let through; forged headers do not help |
-| Smoke test with the demo accounts | not run yet: it needs the owner's demo password |
+| Sample import twice, matching, price history and shopping list comparison as administrator | as in the smoke test: 11 rows saved and 4 explained, then 11 duplicates; best plan INR 27819.00 |
+| All 11 pages as administrator | no errors |
 
 ### Next task
-The owner logs in once as the administrator, or runs the smoke test against the live site.
+None open.
+
+### New look
+- The owner's logo sets the colours: violet for actions, dark navy for the menu. The 11 tabs became a menu on the left in two groups; every page has a title.
+- Search is one row with the filters below it. On a phone the menu scrolls sideways above the page. The font (Plus Jakarta Sans, OFL) is served by the application itself.
+- No change to the backend or to what the pages do.
+
+| Command or check | Result |
+|---|---|
+| `npm run lint`, `npm run build` (frontend) | OK |
+| axe-core (WCAG 2 A and AA) on 14 views | no violations |
+| Every page at 1440 and 390 pixels wide (Playwright) | no console errors; the page never scrolls sideways, wide tables scroll inside their panel |

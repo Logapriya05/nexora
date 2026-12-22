@@ -89,7 +89,7 @@ export function ReviewView() {
                         {item.title}
                       </button>
                       <div className="muted">
-                        {item.storeName} · {formatMoney(item.price, item.currency)}
+                        {item.storeName} · {formatMoney(item.price, item.currency)}{' '}
                         {item.synthetic && <span className="badge">synthetic</span>}
                       </div>
                     </td>
@@ -275,10 +275,10 @@ function Comparison({ item, productId }: { item: ReviewItem; productId: number |
           </tr>
           {keys.map((key) => (
             <tr key={key}>
-              <th scope="row">{key}</th>
+              <th scope="row">{key.replace(/_/g, ' ')}</th>
               <td>{item.attributes[key] ?? 'not stated'}</td>
               <td>
-                {shown ? (attributes[key] ?? 'not defined') : '—'}
+                {shown ? (attributes[key] ?? 'not defined') : '—'}{' '}
                 {shown && item.attributes[key] !== attributes[key] && <span className="badge">differs</span>}
               </td>
             </tr>

@@ -52,12 +52,12 @@ export function ProductDetailPanel({
         {onAlertCreated && <FollowButton productId={product.id} onChanged={onFollowChanged} />}
       </div>
       <p className="muted">
-        {product.category.name} · {product.status}
+        {product.category.name} · {product.status.toLowerCase()}
       </p>
       <dl className="attributes">
         {product.attributes.map((a) => (
           <div key={a.key}>
-            <dt>{a.key}</dt>
+            <dt>{a.key.replace(/_/g, ' ')}</dt>
             <dd>{a.value}</dd>
           </div>
         ))}
@@ -81,7 +81,7 @@ export function ProductDetailPanel({
             {listings.map((l) => (
               <tr key={l.id} className={l.id === historyFor ? 'selected' : undefined}>
                 <td>
-                  {l.storeName}
+                  {l.storeName}{' '}
                   {l.synthetic && <span className="badge">synthetic</span>}
                   <div className="muted">{l.title}</div>
                   <div>{l.availability.replace(/_/g, ' ').toLowerCase()}</div>
@@ -93,7 +93,7 @@ export function ProductDetailPanel({
                   </div>
                 </td>
                 <td>
-                  {new Date(l.lastObservedAt).toLocaleDateString('en-IN')}
+                  {new Date(l.lastObservedAt).toLocaleDateString('en-IN')}{' '}
                   <FreshnessBadge freshness={l.freshness} />
                   <div>
                     <button type="button" className="link" onClick={() => setHistoryFor(l.id)}>
