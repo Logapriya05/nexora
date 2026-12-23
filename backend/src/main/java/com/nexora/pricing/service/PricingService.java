@@ -81,7 +81,7 @@ public class PricingService {
         if (c.minPrice() != null && c.maxPrice() != null && c.minPrice().compareTo(c.maxPrice()) > 0) {
             throw new InvalidRequestException("minPrice must not be greater than maxPrice");
         }
-        Specification<Listing> spec = Specification.where(null);
+        Specification<Listing> spec = Specification.unrestricted();
         if (c.query() != null && !c.query().isBlank()) {
             spec = spec.and(ListingSpecifications.titleContains(c.query()));
         }

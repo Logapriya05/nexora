@@ -47,8 +47,7 @@ What happens when something breaks is tested too: [failure-drills.md](failure-dr
 
 ## Known vulnerabilities
 The workflow [dependencies.yml](../.github/workflows/dependencies.yml) compares every Java library that ships with the application, and the npm packages, with public
-lists of known vulnerabilities: when a library changes, and every Monday. High and critical ones make it fail,
-except four that do not apply here; every run prints them with the reason (DECISIONS.md D41).
+lists of known vulnerabilities: when a library changes, and every Monday. High and critical ones make it fail, without exceptions (DECISIONS.md D42).
 
 ## Frontend
 `npm run lint` and `npm run build` (with type check) run in CI. There are no unit tests for the pages. CI starts the finished image and

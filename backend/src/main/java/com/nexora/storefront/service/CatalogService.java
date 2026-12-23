@@ -135,7 +135,7 @@ public class CatalogService {
 
     /** Returns empty when the requested category does not exist. */
     private Optional<Specification<CanonicalProduct>> buildSpecification(ProductSearchCriteria criteria) {
-        Specification<CanonicalProduct> spec = Specification.where(null);
+        Specification<CanonicalProduct> spec = Specification.unrestricted();
         if (hasText(criteria.query())) {
             spec = spec.and(ProductSpecifications.textContains(criteria.query()));
         }

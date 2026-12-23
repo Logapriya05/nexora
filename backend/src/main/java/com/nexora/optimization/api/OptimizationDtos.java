@@ -10,7 +10,8 @@ import java.util.List;
 
 /**
  * The optimization contract. A run response is also stored as JSON (optimization_runs.result_json),
- * so field changes must stay backward compatible with stored runs.
+ * so field changes must stay backward compatible with stored runs. A new field must not be a primitive:
+ * Jackson 3 refuses to read a run that lacks it.
  */
 public final class OptimizationDtos {
 

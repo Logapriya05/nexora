@@ -1,7 +1,5 @@
 package com.nexora.optimization.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nexora.catalog.domain.ProductAttribute;
 import com.nexora.catalog.service.PackSize;
 import com.nexora.common.api.ConflictException;
@@ -54,6 +52,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Loads a list's demand, the matching offers and store rules, runs the pure {@link ShoppingOptimizer},
@@ -195,7 +195,7 @@ public class OptimizationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Optimization run", runId));
         try {
             return json.readValue(run.getResultJson(), OptimizationRunDto.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Stored optimization run " + runId + " cannot be read", e);
         }
     }
@@ -260,7 +260,7 @@ public class OptimizationService {
     private String write(OptimizationRunDto dto) {
         try {
             return json.writeValueAsString(dto);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Cannot serialize optimization run", e);
         }
     }

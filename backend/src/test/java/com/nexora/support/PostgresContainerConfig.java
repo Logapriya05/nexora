@@ -2,13 +2,13 @@ package com.nexora.support;
 
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
-import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcBuilderCustomizer;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresContainerConfig {
@@ -19,8 +19,8 @@ public class PostgresContainerConfig {
     /** {@code @ServiceConnection} replaces spring.datasource.* with the container's random port. */
     @Bean
     @ServiceConnection
-    PostgreSQLContainer<?> postgres() {
-        return new PostgreSQLContainer<>(IMAGE);
+    PostgreSQLContainer postgres() {
+        return new PostgreSQLContainer(IMAGE);
     }
 
     /** The mock seller's address for the import worker; these tests run no web server of their own. */

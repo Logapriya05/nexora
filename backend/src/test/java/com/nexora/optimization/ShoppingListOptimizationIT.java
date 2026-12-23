@@ -9,8 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nexora.support.PostgresIntegrationTest;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +20,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Lists and optimization end to end against PostgreSQL with the demo seed (V100 listings, V102 store rules).
@@ -65,8 +65,8 @@ class ShoppingListOptimizationIT {
         assertThat(run.get("singleStore").get("total").decimalValue()).isEqualByComparingTo("28180.00");
         // DemoMart X2 + Buds (27,498, DEMO500 applies) and QuickCart rice + oil (818, free delivery, fee 15).
         assertThat(run.get("multiStore").get("total").decimalValue()).isEqualByComparingTo("27831.00");
-        assertThat(run.get("recommendedPlan").asText()).isEqualTo("MULTI_STORE");
-        assertThat(run.get("status").asText()).isEqualTo("COMPLETED");
+        assertThat(run.get("recommendedPlan").asString()).isEqualTo("MULTI_STORE");
+        assertThat(run.get("status").asString()).isEqualTo("COMPLETED");
         assertThat(run.get("summary").toString()).contains("saves INR 349.00").contains("saves INR 558.00");
         assertThat(run.get("warnings").toString()).contains("synthetic");
         assertThat(run.get("stats").get("outOfStockExcluded").asInt()).isEqualTo(1);

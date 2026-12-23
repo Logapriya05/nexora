@@ -7,8 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nexora.mockseller.MockSellerController;
 import com.nexora.support.FakeSellerServer;
 import com.nexora.support.FakeSellerServer.Answer;
@@ -25,6 +23,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** The queue, the worker and network retries, with the real mock-seller data behind a real HTTP server. */
 @PostgresIntegrationTest
@@ -90,9 +90,9 @@ class SourceFetchIT {
     }
 
     private JsonNode finished(JsonNode job) throws Exception {
-        assertThat(job.get("status").asText()).isEqualTo("PENDING");
+        assertThat(job.get("status").asString()).isEqualTo("PENDING");
         String path = JOBS + "/" + job.get("id").asLong();
-        await().pollInSameThread().atMost(Duration.ofSeconds(20)).until(() -> !List.of("PENDING", "RUNNING").contains(read(path).get("status").asText()));
+        await().pollInSameThread().atMost(Duration.ofSeconds(20)).until(() -> !List.of("PENDING", "RUNNING").contains(read(path).get("status").asString()));
         return read(path);
     }
 
@@ -103,8 +103,8 @@ class SourceFetchIT {
     @Test
     void readsAllPagesThroughTheSamePipelineAsFiles() throws Exception {
         JsonNode job = finished(fetch(202));
-        assertThat(job.get("status").asText()).isEqualTo("COMPLETED");
-        assertThat(job.get("kind").asText()).isEqualTo("FETCH");
+        assertThat(job.get("status").asString()).isEqualTo("COMPLETED");
+        assertThat(job.get("kind").asString()).isEqualTo("FETCH");
         assertThat(job.get("listingsCreated").asInt()).isEqualTo(9);
         assertThat(jdbc.queryForList("select sp.external_product_id || ' ' || l.match_status || coalesce(' ' || l.canonical_product_id, '')"
                 + " from listings l join source_products sp on sp.id = l.source_product_id where sp.source_id = ? order by 1",
@@ -125,7 +125,7 @@ class SourceFetchIT {
             default -> page(n - 3);
         });
         JsonNode job = finished(fetch(202));
-        assertThat(job.get("status").asText()).isEqualTo("COMPLETED");
+        assertThat(job.get("status").asString()).isEqualTo("COMPLETED");
         assertThat(job.get("listingsCreated").asInt()).isEqualTo(9);
         assertThat(seller.requests()).isEqualTo(5);
     }
@@ -134,11 +134,11 @@ class SourceFetchIT {
     void aSourceThatStaysDownFailsTheJobSavesNothingAndCanBeRetriedLater() throws Exception {
         seller.answer(n -> n == 1 ? page(0) : Answer.status(503));
         JsonNode job = finished(fetch(202));
-        assertThat(job.get("status").asText()).isEqualTo("FAILED");
+        assertThat(job.get("status").asString()).isEqualTo("FAILED");
         assertThat(job.get("retryable").asBoolean()).isTrue();
         assertThat(seller.requests()).isEqualTo(5); // page 0 once, page 1 four times
         JsonNode error = read(JOBS + "/" + job.get("id").asLong() + "/errors").get("content").get(0);
-        assertThat(error.get("errorCode").asText()).isEqualTo("SOURCE_UNAVAILABLE");
+        assertThat(error.get("errorCode").asString()).isEqualTo("SOURCE_UNAVAILABLE");
         assertThat(error.get("attemptCount").asInt()).isEqualTo(4);
         assertThat(jdbc.queryForObject("select count(*) from source_products where source_id = ?", Integer.class, sourceId)).isZero();
 
@@ -163,10 +163,10 @@ class SourceFetchIT {
         long job = jdbc.queryForObject("insert into ingestion_jobs (source_id, status, kind) values (?, 'PENDING', 'FETCH')"
                 + " returning id", Long.class, sourceId);
         await().pollInSameThread().during(Duration.ofMillis(500)).atMost(Duration.ofSeconds(2))
-                .until(() -> read(JOBS + "/" + job).get("status").asText().equals("PENDING"));
+                .until(() -> read(JOBS + "/" + job).get("status").asString().equals("PENDING"));
         assertThat(recorder.queueDueFetches(Duration.ofHours(1))).isZero();
         jdbc.update("update sources set status = 'ACTIVE' where id = ?", sourceId);
-        await().pollInSameThread().until(() -> read(JOBS + "/" + job).get("status").asText().equals("COMPLETED"));
+        await().pollInSameThread().until(() -> read(JOBS + "/" + job).get("status").asString().equals("COMPLETED"));
     }
 
     @Test
@@ -188,7 +188,7 @@ class SourceFetchIT {
                         .param("sourceId", "" + sourceId).param("async", "true"))
                 .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString());
         JsonNode done = finished(job);
-        assertThat(done.get("status").asText()).isEqualTo("COMPLETED");
+        assertThat(done.get("status").asString()).isEqualTo("COMPLETED");
         assertThat(done.get("listingsCreated").asInt()).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from ingestion_payloads where job_id = ?", Integer.class,
                 job.get("id").asLong())).isZero();

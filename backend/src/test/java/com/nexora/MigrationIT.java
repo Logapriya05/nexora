@@ -18,12 +18,12 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Migration paths that the application tests (always a fresh database plus seed) do not cover. */
 class MigrationIT {
 
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(PostgresContainerConfig.IMAGE);
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(PostgresContainerConfig.IMAGE);
 
     @BeforeAll
     static void start() {
