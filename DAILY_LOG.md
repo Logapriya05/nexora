@@ -448,3 +448,12 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | `./mvnw verify` | 616 tests pass (463 + 153) |
 | Dashboard in a browser during a load test | all 12 panels show data; Prometheus reads the backend with the token |
 | Download link on a product page | saves `nexora-prices-48.csv` |
+
+### Final check of the whole project
+- Files of the page are kept by browsers, a content security policy limits scripts to this address, and `HEAD /` answers 200 (DECISIONS.md D48). Test numbers in docs/testing.md brought up to date.
+
+| Command or check | Result |
+|---|---|
+| `./mvnw test` and the integration tests, side by side | 619 tests pass (463 + 156); new: PageFilesIT |
+| `npm run lint`, `npm run build`, `npm audit` (frontend) | OK, 0 known vulnerabilities |
+| All pages as guest, demo visitor and administrator in a browser, with the policy | no blocked script, font or picture; Swagger UI shows its operations |

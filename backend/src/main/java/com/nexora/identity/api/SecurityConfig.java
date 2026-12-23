@@ -29,6 +29,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
@@ -41,6 +42,12 @@ public class SecurityConfig {
     /** GET requests that need no login. The API documentation is derived from this list too. */
     static final String[] GUEST_READS = {"/api/v1/home", "/api/v1/categories", "/api/v1/product-attributes",
             "/api/v1/products/**", "/api/v1/listings/**", "/api/v1/sources", "/api/v1/stores", "/api/v1/mandi-prices/**"};
+
+    private static final String[] PAGE_FILES = {"/", "/index.html", "/favicon.svg", "/assets/**"};
+
+    /** The page and Swagger UI load everything from this address, so a script from anywhere else is an attack. */
+    private static final String CONTENT_SECURITY_POLICY = "default-src 'self'; img-src 'self' data:; object-src 'none'; "
+            + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AccountService accounts, CsrfTokenRepository csrfTokens,
@@ -61,9 +68,14 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         // The React build, when it is packaged into the application (see Dockerfile). It holds no data.
-                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.svg", "/assets/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, PAGE_FILES).permitAll()
+                        // Link previews and uptime checks ask with HEAD first.
+                        .requestMatchers(HttpMethod.HEAD, PAGE_FILES).permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .anyRequest().authenticated())
+                .headers(headers -> headers
+                        .contentSecurityPolicy(policy -> policy.policyDirectives(CONTENT_SECURITY_POLICY))
+                        .referrerPolicy(policy -> policy.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))
                 .securityContext(context -> context.securityContextRepository(contexts))
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(eagerCsrfHandler()))
                 .addFilterBefore(new AccountRefreshFilter(accounts), AnonymousAuthenticationFilter.class)

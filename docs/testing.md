@@ -1,13 +1,13 @@
 # Testing
 
-Measured on 2026-12-22 with `./mvnw verify` in the cloud container (Java 21, PostgreSQL 16 in Docker), 84 seconds.
+Measured on 2026-12-23 with `./mvnw verify` in the cloud container (Java 21, PostgreSQL 16, Redis and Kafka in Docker).
 
 | Kind | Runs with | Tests | Result |
 |---|---|---|---|
-| Unit and web-layer tests | `mvnw test`, no Docker | 445 | all pass |
-| Integration tests (`*IT`): the whole application on a real PostgreSQL | `mvnw verify`, needs Docker | 139 | all pass |
+| Unit and web-layer tests | `mvnw test`, no Docker | 463 | all pass |
+| Integration tests (`*IT`): the whole application on a real PostgreSQL | `mvnw verify`, needs Docker | 156 | all pass |
 
-300 of the 424 are the same optimizer test with 300 random lists, compared with a brute-force search.
+300 of the 619 are the same optimizer test with 300 random lists, compared with a brute-force search.
 
 ## Coverage
 95 % of the lines and 84 % of the branches, both kinds of tests together (JaCoCo; report in `backend/target/site/jacoco` and in every CI run).
@@ -43,6 +43,7 @@ There is no minimum that fails the build: the number shows where to look, and a 
 | `RedisCacheIT`, `KafkaImportIT` | old prices after an import, a job that runs twice or never, and pages that need Redis or Kafka. All other tests run without the two |
 | `MetricsAccessIT` | metrics that strangers can read, or a metrics token that opens more than the metrics |
 | `CsvWriterTest` | a seller's product name that runs as a formula in a spreadsheet |
+| `PageFilesIT` | pages without a content security policy, and answers of the API kept by a browser |
 | `MigrationIT` | migrations that need the demo data or cannot run on a database with old data |
 | `ShoppingOptimizerTest.multiStoreEqualsBruteForceOnRandomSmallCases` | a plan that is not the cheapest |
 
