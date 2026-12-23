@@ -325,6 +325,7 @@ fields such as `runId`, `listId`, `jobId`, `durationMs`, set `NEXORA_LOG_FORMAT=
 
 - [DAILY_LOG.md](DAILY_LOG.md): what was done each day, with real command results
 - [DECISIONS.md](DECISIONS.md): architecture decisions and trade-offs
+- [docs/matching-accuracy.md](docs/matching-accuracy.md): precision and recall of the matching on real product names
 - [docs/testing.md](docs/testing.md): what is tested, how, and how much of the code
 - [docs/performance/README.md](docs/performance/README.md): index tuning and a load test, with measured results
 - [docs/scope.md](docs/scope.md): users, journeys, definitions, and what is out of scope

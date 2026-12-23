@@ -8,7 +8,6 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -18,7 +17,8 @@ import java.util.Set;
  * <ol>
  *   <li>A candidate whose identity attribute differs from the listing's (256 GB vs 128 GB,
  *       5 kg vs 1 kg) is excluded outright. Similar names never override a variant difference.</li>
- *   <li>Score = 0.30 brand + 0.35 model + 0.20 attribute agreement + 0.15 title similarity.</li>
+ *   <li>Score = 0.30 brand + 0.35 model + 0.20 attribute agreement + 0.15 title similarity. A model that is only
+ *       found in the title counts in full if it is a maker's code (DSC-W150), and 0.7 if it is a name (Z5 Lite).</li>
  *   <li>Auto-match only when the score reaches the auto threshold, the model matches, no identity
  *       attribute is missing on either side, and no other candidate is within {@link #AMBIGUITY_MARGIN}.</li>
  *   <li>Otherwise the best candidate is suggested for manual review, or, below the review
@@ -27,7 +27,7 @@ import java.util.Set;
  */
 public final class ProductMatcher {
 
-    public static final String RULE_VERSION = "rules-v2";
+    public static final String RULE_VERSION = "rules-v3";
     static final double BRAND_WEIGHT = 0.30;
     static final double MODEL_WEIGHT = 0.35;
     static final double ATTRIBUTE_WEIGHT = 0.20;
@@ -132,9 +132,11 @@ public final class ProductMatcher {
     private static Scored score(ListingIdentity listing, Candidate c) {
         String productModel = ProductNormalizer.compactModel(c.model());
         boolean modelExact = listing.model() != null && listing.model().equals(productModel);
-        boolean modelInTitle = !modelExact && containsSequence(listing.titleTokens(),
-                ProductNormalizer.titleTokens(c.model()));
-        double modelScore = modelExact ? 1.0 : modelInTitle ? MODEL_IN_TITLE_CREDIT : 0.0;
+        int modelAt = modelExact ? -1 : indexOfModel(listing.titleTokens(), productModel);
+        boolean modelInTitle = modelAt >= 0;
+        boolean codeInTitle = modelInTitle && isModelCode(c.model())
+                && !namesAnotherProduct(listing.titleTokens().subList(0, modelAt));
+        double modelScore = modelExact || codeInTitle ? 1.0 : modelInTitle ? MODEL_IN_TITLE_CREDIT : 0.0;
 
         Set<String> missing = new HashSet<>(c.attributes().keySet());
         missing.removeAll(listing.attributes().keySet());
@@ -161,15 +163,37 @@ public final class ProductMatcher {
         return (double) intersection.size() / union.size();
     }
 
-    static boolean containsSequence(List<String> tokens, List<String> sequence) {
-        if (sequence.isEmpty() || sequence.size() > tokens.size()) {
-            return false;
-        }
-        for (int i = 0; i + sequence.size() <= tokens.size(); i++) {
-            if (Objects.equals(tokens.subList(i, i + sequence.size()), sequence)) {
-                return true;
+    /**
+     * Where the model starts in the title, or -1. Whole words that together spell the model count, because sellers
+     * split codes differently: "PS-LX350H" is PSLX350H. A part of a word never counts.
+     */
+    static int indexOfModel(List<String> tokens, String compactModel) {
+        for (int from = 0; from < tokens.size() && !compactModel.isEmpty(); from++) {
+            StringBuilder words = new StringBuilder();
+            for (int i = from; i < tokens.size() && words.length() < compactModel.length(); i++) {
+                words.append(tokens.get(i));
+                if (compactModel.contentEquals(words)) {
+                    return from;
+                }
             }
         }
-        return false;
+        return -1;
+    }
+
+    /**
+     * A maker's code such as DSC-W150, which stands for one product. A name such as "Z5 Lite" or "iPhone 15" does not:
+     * another word behind it ("iPhone 15 Pro") makes it a different product.
+     */
+    static boolean isModelCode(String model) {
+        String compact = ProductNormalizer.compactModel(model);
+        return !model.trim().contains(" ") && compact.length() >= 6
+                && compact.chars().filter(Character::isDigit).count() >= 3
+                && compact.chars().anyMatch(Character::isLetter);
+    }
+
+    /** "Leather case for DSC-W150" is not the camera. */
+    private static boolean namesAnotherProduct(List<String> wordsBeforeModel) {
+        return wordsBeforeModel.contains("for") || wordsBeforeModel.contains("fits")
+                || wordsBeforeModel.contains("compatible");
     }
 }

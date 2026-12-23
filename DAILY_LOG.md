@@ -465,3 +465,12 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | Command or check | Result |
 |---|---|
 | `./mvnw verify` with MandiPriceTest, ArchitectureTest and MandiIT | 28 tests pass, 2 of them new |
+
+### Accuracy of the matching on real names
+- First measurement with labelled real product names (Abt-Buy), and `rules-v3` for the main weakness it showed (DECISIONS.md D50). Numbers and limits: docs/matching-accuracy.md.
+
+| Command or check | Result |
+|---|---|
+| MatchingAccuracyTest with `rules-v2` | 50 of 51 automatic links right, 4.6 % of the listings linked |
+| MatchingAccuracyTest with `rules-v3` | 203 of 205 automatic links right, 18.7 % linked; right product linked or suggested for 72.8 % |
+| `./mvnw verify` | 627 tests pass (469 + 158), 6 of them new |

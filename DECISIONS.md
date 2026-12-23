@@ -499,3 +499,12 @@ Format: context, decision, alternatives, consequences.
 - **Private, not public:** the first answer to a visitor carries the CSRF cookie, which a shared cache in front of the site must not keep.
 - **Not open:** `HEAD` on the API, which the rate limits do not count.
 - **Consequences:** a script, font or picture from another address needs a change of the policy. Swagger UI works, but one inline style of its own is blocked.
+
+## D50. A maker's code in the title counts in full (2026-12-23)
+- **Context:** On 1,092 real listings ([docs/matching-accuracy.md](docs/matching-accuracy.md)) only 4.6 % were linked without a person. Sellers split codes differently (`PS-LX350H`, `PSLX350H`), and a model found only in the
+  title could hardly reach the threshold.
+- **Decision:** Whole words of the title that together spell the model count as the model. If it is a maker's code (one word, at least 6 letters and digits, 3 of them digits), it counts like a model column, unless `for`, `fits` or
+  `compatible` stands before it: a case for a camera is not the camera. The rules are now `rules-v3`; earlier decisions keep their version. All other conditions for an automatic link stay.
+- **Names keep 0.7:** behind "iPhone 15" another word can follow that makes it a different product.
+- **Alternatives:** a lower threshold (links weak title matches too); guessing the maker behind `LG Electronics`, or ignoring a missing colour (more links, but the matcher would guess).
+- **Consequences:** 18.7 % linked automatically instead of 4.6 %, 99.0 % of the links right. Stored listings are not matched again because of the new rules, only when their title or attributes change or a product of the brand is created.

@@ -57,7 +57,8 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
 - The stored file of a job that is never retried stays in the database (up to 5 MB each); there is no clean-up.
 - The only network source is a synthetic seller API served by this application itself. A real one needs its own `SourceFetcher`
   and terms that allow the use.
-- Matching is rule-based (`rules-v2`) with a small hard-coded brand alias list. Units are read as gigabytes, grams, millilitres, millimetres and pieces.
+- Matching links few listings without a person: 18.7 % on real electronics names, with 99.0 % of the links right ([measurement](matching-accuracy.md)).
+- Matching is rule-based (`rules-v3`) with a small hard-coded brand alias list. Units are read as gigabytes, grams, millilitres, millimetres and pieces.
   Clothing sizes are not attributes, and a title with two different lengths or generations gives none. Unmatched listings are never turned
   into new canonical products automatically; a reviewer creates them. After that up to 200 waiting listings of the brand are
   matched again. Products cannot be edited or merged, and categories cannot be moved or deleted, in the app.
