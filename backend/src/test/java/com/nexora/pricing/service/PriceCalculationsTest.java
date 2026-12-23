@@ -70,7 +70,8 @@ class PriceCalculationsTest {
         FreshnessPolicy policy = new FreshnessPolicy(new PricingProperties(Duration.ofHours(24), Duration.ofDays(7)),
                 Clock.fixed(now, ZoneOffset.UTC));
         assertThat(policy.classify(now.minus(Duration.ofHours(24)))).isEqualTo(Freshness.FRESH);
-        assertThat(policy.classify(now.minus(Duration.ofHours(25)))).isEqualTo(Freshness.AGING);
-        assertThat(policy.classify(now.minus(Duration.ofDays(8)))).isEqualTo(Freshness.STALE);
+        assertThat(policy.classify(now.minus(Duration.ofHours(24)).minusMillis(1))).isEqualTo(Freshness.AGING);
+        assertThat(policy.classify(now.minus(Duration.ofDays(7)))).isEqualTo(Freshness.AGING);
+        assertThat(policy.classify(now.minus(Duration.ofDays(7)).minusMillis(1))).isEqualTo(Freshness.STALE);
     }
 }

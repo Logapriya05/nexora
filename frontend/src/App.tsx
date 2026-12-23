@@ -56,7 +56,7 @@ function tabOf(view: string): Tab {
   return [...SHOP, ...MANAGE].find((v) => v.id === view)?.id ?? OTHER_TABS.find((t) => t === view) ?? 'home'
 }
 
-const ACCOUNT = { label: 'Your account', about: 'Your name, shopping preferences and password.' }
+const ACCOUNT = { label: 'Your account', about: 'Your name, shopping preferences, password and data.' }
 
 /** Only what is worth showing; the backend enforces roles on every request. */
 function menuFor(user: User | null): { title: string; views: View[] }[] {
@@ -109,13 +109,17 @@ export default function App() {
 
   const alertsChanged = useCallback(() => setAlertVersion((v) => v + 1), [])
 
+  function loggedOut() {
+    setUser(null)
+    setUnread(0)
+    goTo('home')
+  }
+
   async function handleLogout() {
     setLogoutError(null)
     try {
       await logout()
-      setUser(null)
-      setUnread(0)
-      goTo('home')
+      loggedOut()
     } catch (e) {
       setLogoutError((e as Error).message)
     }
@@ -233,7 +237,7 @@ export default function App() {
       {user && tab === 'sources' && <SourcesView />}
       {user && tab === 'categories' && <CategoriesView />}
       {user && tab === 'users' && <UsersView ownId={user.id} />}
-      {user && tab === 'account' && <AccountView key={user.id} guest={user.guest} onRenamed={(displayName) => setUser({ ...user, displayName })} />}
+      {user && tab === 'account' && <AccountView key={user.id} guest={user.guest} onRenamed={(displayName) => setUser({ ...user, displayName })} onDeleted={loggedOut} />}
       {user && tab === 'audit' && <AuditView />}
       {checked && needsLogin && (
         <AuthPanel

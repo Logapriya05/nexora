@@ -127,6 +127,16 @@ class ShowcaseIT {
         assertThat(count("select count(*) from users where guest_until is null")).isEqualTo(people);
     }
 
+    @Test
+    void demoVisitorCanDeleteTheAccountWithoutAPassword() throws Exception {
+        MockHttpSession session = startDemo();
+        long id = jdbc.queryForObject("select max(id) from users where guest_until is not null", Long.class);
+        mvc.perform(post("/api/v1/me/deletion").session(session).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isNoContent());
+        assertThat(session.isInvalid()).isTrue();
+        assertThat(count("select count(*) from users where id = " + id)).isZero();
+    }
+
     private MockHttpSession startDemo() throws Exception {
         MockHttpSession session = new MockHttpSession();
         mvc.perform(post("/api/v1/auth/demo").session(session)).andExpect(status().isCreated())

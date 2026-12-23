@@ -212,6 +212,19 @@ class IngestionJobRecorder {
         return running.size();
     }
 
+    /** Files nobody retried. Their jobs stay in the list but cannot be run again; the row locks decide against a retry. */
+    @Transactional
+    public int deleteFilesOfJobsFinishedBefore(Instant time) {
+        List<Long> expired = jdbc.queryForList("""
+                select j.id from ingestion_jobs j join ingestion_payloads p on p.job_id = j.id
+                where j.completed_at < ? order by j.id for update of j""", Long.class, Timestamp.from(time));
+        for (Long jobId : expired) {
+            jdbc.update("update ingestion_jobs set retryable = false where id = ?", jobId);
+            deletePayload(jobId);
+        }
+        return expired.size();
+    }
+
     private void deletePayload(long jobId) {
         jdbc.update("delete from ingestion_payloads where job_id = ?", jobId);
     }

@@ -508,3 +508,23 @@ Format: context, decision, alternatives, consequences.
 - **Names keep 0.7:** behind "iPhone 15" another word can follow that makes it a different product.
 - **Alternatives:** a lower threshold (links weak title matches too); guessing the maker behind `LG Electronics`, or ignoring a missing colour (more links, but the matcher would guess).
 - **Consequences:** 18.7 % linked automatically instead of 4.6 %, 99.0 % of the links right. Stored listings are not matched again because of the new rules, only when their title or attributes change or a product of the brand is created.
+
+## D51. Users can take their data along and delete their account (2026-12-23)
+- **Context:** Visitors can register, but an account could only be disabled, and nobody could see everything stored about them.
+- **Decision:** `GET /me/export` gives one JSON file: account, preferences, lists, comparisons, follows, alerts, notifications (the newest 1,000 comparisons and notifications).
+  `POST /me/deletion` asks for the password again and deletes the account with all of that in one transaction. Every open session ends at its next request.
+- **Work for the site stays:** an audit event or match decision needs its author. Such an account is emptied instead: no name, email, password, lists or alerts; only the id is left.
+- **Roles:** an account with a role besides USER is refused, so the last administrator cannot vanish by accident.
+- **Own module:** `privacy` reads the tables of other modules with SQL. The alternative, a method in each module, would spread one promise over five places. A new table with personal data must be added there.
+- **POST, not DELETE:** the password belongs in a body, and a body of DELETE has no defined meaning.
+- **Consequences:** deleted for good; there is no waiting time to change one's mind. Copies made before still hold the account ([docs/backup.md](docs/backup.md)).
+
+## D52. Files of failed imports are kept for 30 days (2026-12-23)
+- **Context:** The uploaded file is stored so that a failed job can run again. Nobody deleted it when the retry never came.
+- **Decision:** Every six hours the files of jobs that finished more than 30 days ago are deleted, and these jobs can no longer be retried. The job, its counts and row errors stay.
+- **Consequences:** After that the file has to be uploaded again, which is safe because saved prices are not duplicated.
+
+## D53. The packages of the image are checked too (2026-12-23)
+- **Decision:** The weekly check asks osv.dev about the Alpine packages of the finished image, and the image build installs Alpine's newest fixes first.
+- **Alternatives:** Trivy or Grype find more kinds of problems, but are one more tool to trust and update. The data for Alpine is the same.
+- **Consequences:** Two builds of the same commit can contain different package versions. The Java runtime is not an Alpine package and is not covered.

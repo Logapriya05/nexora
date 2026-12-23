@@ -9,6 +9,8 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
 - Rate limits are counted in memory by one instance and per address for guests, so many addresses together can still guess
   passwords. There is no lockout per account, because that would let anyone lock out somebody else.
 - No email verification and no reset of a forgotten password. The first administrator is made with SQL.
+- An account with a role besides USER cannot delete itself; an administrator removes the role first. If someone decided matches or changed sources,
+  those records stay without a name (DECISIONS.md D51).
 - Registration answers 409 for a used email, which reveals that the account exists.
 - Sessions live in the server's memory: a restart logs everyone out, and a second instance would need a shared store.
 
@@ -54,7 +56,7 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
   A waiting job can be cancelled, a running one cannot be stopped; pausing a source stops new imports and keeps its queued jobs waiting. About 80 new rows per
   second against 20,000 products in the cloud container ([measurements](performance/README.md)). Each row is its own transaction.
 - Interrupted jobs are detected at startup, which assumes a single application instance.
-- The stored file of a job that is never retried stays in the database (up to 5 MB each); there is no clean-up.
+- The stored file of a failed job is deleted after 30 days (`nexora.ingestion.file-retention`). After that the job cannot be retried; upload the file again.
 - The only network source is a synthetic seller API served by this application itself. A real one needs its own `SourceFetcher`
   and terms that allow the use.
 - Matching links few listings without a person: 18.7 % on real electronics names, with 99.0 % of the links right ([measurement](matching-accuracy.md)).
@@ -86,9 +88,10 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
 - Text search is substring matching (`pg_trgm` index): no ranking, spelling tolerance or word order. One and two letter terms
   cannot use the index. Sorting listings by title sorts the whole result.
 - Multi-currency. Prices are stored with a currency code, but the lowest-price summary assumes one currency.
-- The Compose file is for one local machine: no HTTPS, no backups, one app instance. The free hosting setup sleeps when nobody
+- The Compose file is for one local machine: no HTTPS, no automatic backups ([backup.md](backup.md)), one app instance. The free hosting setup sleeps when nobody
   visits and is slow to wake up ([deployment.md](deployment.md)).
-- Base images are pinned by tag, not by digest, and images are not scanned for vulnerabilities. The Java and npm libraries are, every week and when they change.
+- Base images are pinned by tag, not by digest. The Java and npm libraries and the Alpine packages of the image are checked for known vulnerabilities every week and when they change;
+  the Java runtime inside the image is not, it follows the base image.
 - Following a product only bookmarks it; notifications need a price alert.
 - Sorting the catalog by price computes the lowest offer of every matching product: about 150 ms with 20,000 products, against
   about 15 ms by name. With Redis only the first visitor waits.

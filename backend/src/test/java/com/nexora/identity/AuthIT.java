@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -199,6 +200,8 @@ class AuthIT {
             "GET,  /api/v1/product-attributes,                200, 200, 200, 200, 200",
             "GET,  /api/v1/followed-products,                 401, 200, 200, 200, 200",
             "GET,  /api/v1/price-alerts,                      401, 200, 200, 200, 200",
+            "GET,  /api/v1/me/export,                         401, 200, 200, 200, 200",
+            "POST, /api/v1/me/deletion,                       401, 400, 400, 400, 400",
             "GET,  /api/v1/optimization-runs/999999,          401, 404, 404, 404, 404",
             "GET,  /api/v1/admin/match-reviews,               401, 403, 200, 200, 403",
             "POST, /api/v1/admin/match-reviews/999999/decision, 401, 403, 400, 400, 403",
@@ -306,6 +309,77 @@ class AuthIT {
         user.send(get("/api/v1/auth/session")).andExpect(jsonPath("$.user.displayName").value("New Name"));
         registered("other").send(get("/api/v1/me")).andExpect(jsonPath("$.preferences").isEmpty());
         new Browser().send(get("/api/v1/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theExportHoldsTheCallersDataAndNobodyElses() throws Exception {
+        Browser user = registered("export");
+        long list = createList(user);
+        user.post("/api/v1/shopping-lists/" + list + "/items", Map.of("productId", 6, "quantity", 3)).andExpect(status().isCreated());
+        user.post("/api/v1/shopping-lists/" + list + "/optimization-runs", Map.of()).andExpect(status().isCreated());
+        user.send(MockMvcRequestBuilders.put("/api/v1/followed-products/6")).andExpect(status().is2xxSuccessful());
+
+        String body = user.send(get("/api/v1/me/export")).andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"nexora-my-data.json\""))
+                .andExpect(jsonPath("$.account.email").value("export@it.example"))
+                .andExpect(jsonPath("$.account.roles[0]").value("USER"))
+                .andExpect(jsonPath("$.shoppingLists[0].name").value("Mine"))
+                .andExpect(jsonPath("$.shoppingLists[0].items[0].quantity").value(3))
+                .andExpect(jsonPath("$.comparisons.length()").value(1))
+                .andExpect(jsonPath("$.followedProducts.length()").value(1))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContainIgnoringCase("password").doesNotContain("$2");
+        registered("other").send(get("/api/v1/me/export")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.shoppingLists").isEmpty()).andExpect(jsonPath("$.comparisons").isEmpty())
+                .andExpect(jsonPath("$.followedProducts").isEmpty());
+    }
+
+    @Test
+    void deletingTheAccountNeedsThePasswordAndEndsEverySession() throws Exception {
+        Browser here = registered("leaver");
+        Browser elsewhere = new Browser();
+        elsewhere.login("leaver@it.example", PASSWORD).andExpect(status().isOk());
+        long list = createList(here);
+        here.post("/api/v1/shopping-lists/" + list + "/items", Map.of("productId", 6, "quantity", 1)).andExpect(status().isCreated());
+        here.post("/api/v1/shopping-lists/" + list + "/optimization-runs", Map.of()).andExpect(status().isCreated());
+
+        here.post("/api/v1/me/deletion", Map.of()).andExpect(status().isBadRequest());
+        here.post("/api/v1/me/deletion", Map.of("password", "wrong")).andExpect(status().isBadRequest());
+        here.send(get("/api/v1/shopping-lists/" + list)).andExpect(status().isOk());
+
+        here.post("/api/v1/me/deletion", Map.of("password", PASSWORD)).andExpect(status().isNoContent());
+        here.send(get("/api/v1/me")).andExpect(status().isUnauthorized());
+        elsewhere.send(get("/api/v1/me")).andExpect(status().isUnauthorized());
+        new Browser().login("leaver@it.example", PASSWORD).andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("select count(*) from users where email = 'leaver@it.example'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from shopping_lists where id = ?", Integer.class, list)).isZero();
+        registered("leaver"); // the address is free again
+    }
+
+    @Test
+    void anAccountWithRecordedWorkIsEmptiedAndOneWithARoleIsRefused() throws Exception {
+        Browser browser = registered("worker");
+        long id = jdbc.queryForObject("select id from users where email = 'worker@it.example'", Long.class);
+        jdbc.update("insert into user_roles (user_id, role) values (?, 'REVIEWER')", id);
+        browser.post("/api/v1/me/deletion", Map.of("password", PASSWORD)).andExpect(status().isConflict());
+
+        jdbc.update("delete from user_roles where user_id = ? and role = 'REVIEWER'", id);
+        long event = jdbc.queryForObject("insert into audit_events (actor_id, action, entity_type, entity_id, created_at)"
+                + " values (?, 'CATEGORY_RENAMED', 'CATEGORY', 1, now()) returning id", Long.class, id);
+        long aboutThem = jdbc.queryForObject("insert into audit_events (actor_id, action, entity_type, entity_id, metadata, created_at)"
+                + " values (1, 'USER_ENABLED', 'USER', ?, '{\"email\":\"worker@it.example\"}', now()) returning id", Long.class, id);
+        try {
+            browser.post("/api/v1/me/deletion", Map.of("password", PASSWORD)).andExpect(status().isNoContent());
+            assertThat(jdbc.queryForObject("select metadata::text from audit_events where id = ?", String.class, aboutThem)).isEqualTo("{}");
+            assertThat(jdbc.queryForMap("select email, display_name, password_hash, status from users where id = ?", id))
+                    .containsEntry("email", "deleted-" + id + "@deleted.invalid").containsEntry("display_name", "Deleted account")
+                    .containsEntry("password_hash", null).containsEntry("status", "DISABLED");
+            browser.send(get("/api/v1/me")).andExpect(status().isUnauthorized());
+            new Browser().login("deleted-" + id + "@deleted.invalid", PASSWORD).andExpect(status().isUnauthorized());
+        } finally {
+            jdbc.update("delete from audit_events where id in (?, ?)", event, aboutThem);
+            jdbc.update("delete from users where id = ?", id);
+        }
     }
 
     @Test

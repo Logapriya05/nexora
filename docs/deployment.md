@@ -11,7 +11,20 @@ Checked on 2026-12-22; free plans change, so read their pages again.
 - Do not keep it awake with a monitoring service: Neon's free plan covers about 400 hours a month at its smallest size, less than a whole month.
 - [daily-prices.yml](../.github/workflows/daily-prices.yml) opens the site at about 06:05 in India, so the new prices are there before the first
   visitor. GitHub pauses such schedules after 60 days without a commit; missed days are filled in at the next visit.
-- There are no backups. Keep only demo data in it.
+- There are no automatic backups. The mandi prices cannot be fetched again later, so copy the database now and then: [backup.md](backup.md).
+
+### What runs there, and what does not
+
+| Part | Live site | How to see it |
+|---|---|---|
+| Application, React pages, PostgreSQL | yes | the site itself |
+| Real mandi prices | yes, every evening | page "Mandi prices" |
+| Simulated catalog and demo without signing up | yes (`NEXORA_SHOWCASE=true`) | "Try the demo" |
+| Redis cache | no | `docker compose --profile extras up -d` and `NEXORA_REDIS_URL` |
+| Kafka for import jobs | no, the job table is used | the same with `NEXORA_KAFKA_SERVERS` |
+| Prometheus and Grafana | no | `docker compose --profile monitoring up -d` and `NEXORA_METRICS_TOKEN` |
+
+The optional parts are tested in every CI run with real Redis and Kafka containers, and tried by hand with Grafana. They need more memory than the free plan has.
 
 ## 1. Database
 
