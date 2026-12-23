@@ -409,3 +409,15 @@ Format: context, decision, alternatives, consequences.
 - **Alternatives:** Spring Boot 4 now (the lasting answer, but a new major version of Spring, Jackson and springdoc: a change of its own); ignoring by library instead of by finding
   (would hide the next one).
 - **Consequences:** a new finding in Spring 6.2 will probably have no free fix. Then the move to Spring Boot 4 is due.
+
+## D42. Spring Boot 4.2 instead of 3.5 (2026-12-23)
+- **Context:** Spring Boot 3.5 gets no free fixes since June 2026, and four high or critical findings in it had to be accepted (D41). The build spec names Spring Boot 3.x;
+  it was written for a version that was still supported.
+- **Decision:** Spring Boot 4.2.1 with Spring Framework 7.1, Spring Security 7.2, Hibernate 7.4, Tomcat 11, Jackson 3.1 and springdoc 3.3. Free fixes until December 2027.
+  The version overrides, the accepted findings and their test from D41 are gone.
+- **Kept on purpose:** errors still name the called path (`instance`). Spring 7.1 no longer fills it in, so `ProblemInstanceAdvice` does.
+- **Changed for clients:** errors without a type of their own leave out `"type":"about:blank"` (the standard says the same when it is missing); text after the end of a JSON
+  body is refused with 400; `/actuator/health/liveness` and `/actuator/health/readiness` answer.
+- **Jackson 3:** a missing value for a primitive field is an error, no longer 0 or false. The mock seller's `inStock` is therefore a `Boolean`, so that an incomplete product
+  is still reported as one failed record and does not stop the whole import.
+- **Alternatives:** 4.0 (free fixes end on 2026-12-31); 4.1 (July 2027); keeping Jackson 2 with the bridge module (already deprecated).

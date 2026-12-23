@@ -418,3 +418,13 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 |---|---|
 | `./mvnw verify` | 584 tests pass (445 + 139); 95 % of lines, 84 % of branches |
 | Guest and customer on `/actuator/metrics/`, with a slash at the end | 401 and 403 |
+
+### Spring Boot 4.2
+- From Spring Boot 3.5.16 to 4.2.1, with Spring 7.1, Hibernate 7.4, Tomcat 11 and Jackson 3 (DECISIONS.md D42). No migration, no change in the frontend.
+
+| Command or check | Result |
+|---|---|
+| All tests of `./mvnw verify` | 583 tests pass (444 + 139). One fewer than before: the test that guarded the accepted findings of D41 |
+| The same 144 requests to the old and the new version over the same database | the same answers, apart from the differences listed in D42 |
+| `scripts/smoke-test.mjs` on a database created by the old version | 13 of 13 checks pass; a comparison stored by the old version opens |
+| Start on one core with the class archive, two runs each | 14.4 and 18.7 s before, 16.0 and 14.6 s after; about 400 MB of memory both |

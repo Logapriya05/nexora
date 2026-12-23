@@ -8,8 +8,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nexora.support.PostgresIntegrationTest;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -36,6 +34,8 @@ import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * CSV import end to end against PostgreSQL with the demo seed. Each test registers its own
@@ -112,7 +112,7 @@ class IngestionApiIT {
     @Test
     void importIsPartialOnBadRowsAndIdempotentOnRerun() throws Exception {
         JsonNode first = importCsv();
-        assertThat(first.get("status").asText()).isEqualTo("PARTIALLY_FAILED");
+        assertThat(first.get("status").asString()).isEqualTo("PARTIALLY_FAILED");
         assertThat(first.get("recordsSeen").asInt()).isEqualTo(5);
         assertThat(first.get("recordsFailed").asInt()).isEqualTo(1);
         assertThat(first.get("listingsCreated").asInt()).isEqualTo(3);
@@ -211,7 +211,7 @@ class IngestionApiIT {
             jdbc.execute("create trigger it_refuse_t3 before insert on match_decisions"
                     + " for each row execute function it_refuse_t3()");
             first = importCsv();
-            assertThat(first.get("status").asText()).isEqualTo("PARTIALLY_FAILED");
+            assertThat(first.get("status").asString()).isEqualTo("PARTIALLY_FAILED");
             assertThat(first.get("recordsFailed").asInt()).isEqualTo(2);
             assertThat(first.get("listingsCreated").asInt()).isEqualTo(2);
             assertThat(jdbc.queryForList("select error_code from ingestion_errors where job_id = ? and retryable",

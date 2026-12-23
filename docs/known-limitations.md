@@ -1,10 +1,9 @@
 # Known limitations
 
-Honest list of what is missing or partial. Updated on 2026-12-22.
+Honest list of what is missing or partial. Updated on 2026-12-23.
 
 ## Library versions
-- Spring Boot 3.5 no longer gets free fixes. Four high or critical findings in it stay open because NEXORA does not use the parts concerned (DECISIONS.md D41).
-  The lasting answer is the move to Spring Boot 4.
+- Spring Boot 4.2 gets free fixes until the end of 2027 (DECISIONS.md D42). After that the next version is due.
 
 ## Login limits (Phase 2)
 - Rate limits are counted in memory by one instance and per address for guests, so many addresses together can still guess

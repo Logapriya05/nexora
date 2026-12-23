@@ -25,7 +25,7 @@ public class MockSellerFetcher implements SourceFetcher {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Item(String sku, String name, String brandName, String modelCode, Map<String, String> variant,
-                String priceInr, String deliveryInr, boolean inStock, String asOf, Seller seller) {
+                String priceInr, String deliveryInr, Boolean inStock, String asOf, Seller seller) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -89,7 +89,7 @@ public class MockSellerFetcher implements SourceFetcher {
         fields.put("price", item.priceInr());
         fields.put("shipping_cost", item.deliveryInr());
         fields.put("currency", "INR");
-        fields.put("availability", item.inStock() ? "IN_STOCK" : "OUT_OF_STOCK");
+        fields.put("availability", Boolean.TRUE.equals(item.inStock()) ? "IN_STOCK" : "OUT_OF_STOCK");
         fields.put("observed_at", item.asOf());
         return new SourceRecord(number, item.sku(), fields, null);
     }

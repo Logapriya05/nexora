@@ -10,8 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nexora.support.PostgresIntegrationTest;
 import jakarta.servlet.http.Cookie;
 import java.util.Map;
@@ -32,6 +30,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** Login, CSRF, roles and ownership through the real filter chain: no mocked users and no test CSRF token. */
 @PostgresIntegrationTest
@@ -72,7 +72,10 @@ class AuthIT {
         }
 
         ResultActions send(MockHttpServletRequestBuilder request) throws Exception {
-            request.session(session);
+            request.session(session).with(sent -> {
+                sent.setRequestedSessionId(session.getId()); // as the session cookie does; without it the id is not replaced
+                return sent;
+            });
             if (csrf != null) {
                 request.cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
             }

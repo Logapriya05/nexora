@@ -34,7 +34,7 @@ All brands, stores and shop prices are **simulated**; the site says so. The page
 
 | Layer | Choice |
 |---|---|
-| Backend | Java 21, Spring Boot 3.5, Maven (wrapper included), Spring Data JPA, Bean Validation, Spring Security (session cookie), Actuator |
+| Backend | Java 21, Spring Boot 4.2, Maven (wrapper included), Spring Data JPA, Bean Validation, Spring Security (session cookie), Actuator |
 | Database | PostgreSQL 16, schema managed by Flyway (`ddl-auto=validate`) |
 | Frontend | React 19 + TypeScript, Vite |
 | Local infra | Docker Compose: PostgreSQL, and optionally the whole app in one container |
