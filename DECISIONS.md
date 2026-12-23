@@ -487,3 +487,12 @@ Format: context, decision, alternatives, consequences.
 - **Request times** are counted at nine limits from 10 ms to 5 s, which is enough for a 95 % line and much smaller than Micrometer's full histogram. Below 10 ms the line is an estimate.
 - **Alternatives:** an open endpoint (tells strangers about traffic and errors); a second port for the metrics (the health check of the hosting would move with it).
 - **Consequences:** Grafana takes about 160 MB of memory and Prometheus 25 MB, and both images together are a download of about 350 MB. Not used on the live site.
+
+## D48. Delivery of the page: cached files, a content security policy, HEAD (2026-12-23)
+- **Context:** A check of the live site found three gaps. Browsers loaded the script, fonts and pictures again on every visit, because Spring Security forbids caching everywhere. Nothing told the browser which scripts may
+  run. `HEAD /` was answered with 401, which link previews and uptime checks take for a site that is down.
+- **Decision:** `/assets/**` may be kept for a year, because the build puts a hash of the content into every file name; `index.html` and the API stay uncached. The policy allows only files of this address and `data:` pictures.
+  `HEAD` is open for the files of the page.
+- **Private, not public:** the first answer to a visitor carries the CSRF cookie, which a shared cache in front of the site must not keep.
+- **Not open:** `HEAD` on the API, which the rate limits do not count.
+- **Consequences:** a script, font or picture from another address needs a change of the policy. Swagger UI works, but one inline style of its own is blocked.
