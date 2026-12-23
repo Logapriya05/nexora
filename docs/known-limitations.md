@@ -38,7 +38,7 @@ Honest list of what is missing or partial. Updated on 2026-12-22.
   multi-store result when it ran.
 - Delivery constraints (region, delivery date) are not modelled; trade-offs shown are cost, number of stores and freshness.
 - Redis was not added: no read is hot enough to justify it yet (DECISIONS.md D18).
-- The start page can be up to a minute old, and one visitor per minute waits while it is read again (DECISIONS.md D39).
+- The start page can be up to a minute old, and one visitor per minute waits while it is read again (DECISIONS.md D40).
 
 ## Day 2 scope limits
 - Imports are limited to 5,000 rows / 5 MB. The background worker runs one job at a time, so a large file delays the jobs behind it.
@@ -58,6 +58,12 @@ Honest list of what is missing or partial. Updated on 2026-12-22.
 - A reviewer's REJECTED listing is matched again only if its title or identity attributes change in a later import.
 - Only `INR` prices are accepted.
 - The product search "lowest price" still includes AGING/STALE offers; offers carry a freshness badge instead.
+
+## Buy now or wait
+- It compares today with the last 60 days and predicts nothing. It knows no festivals, sale dates or seasons.
+- It is tried only on simulated prices, whose offers come back regularly. How often it is right for real shops is unknown.
+- Item prices only, without delivery and coupons. Whether a store had the product in stock on a past day is not stored, so a past low price may not have been available.
+- The real mandi prices have no such advice: their history began on 22 December 2026.
 
 ## Mandi prices
 - Wholesale prices of loose produce. They are not compared with shop offers, not used by the shopping list and cannot have alerts.

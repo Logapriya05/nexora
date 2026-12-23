@@ -6,7 +6,7 @@ import java.time.Instant;
 import org.springframework.stereotype.Component;
 
 /**
- * The start page is the same for everybody, so it is read once and shared for a short time (DECISIONS.md D39).
+ * The start page is the same for everybody, so it is read once and shared for a short time (DECISIONS.md D40).
  * Kept in the memory of this instance: a restart or a second instance only means reading it once more.
  */
 @Component
