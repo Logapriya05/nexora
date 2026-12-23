@@ -37,7 +37,13 @@ for (const [i, { vulns = [] }] of results.entries()) {
     const severity = vulnerability.database_specific?.severity ?? 'UNKNOWN'
     total++
     if (!['LOW', 'MODERATE'].includes(severity)) serious++
-    console.log(`${severity}  ${libraries[i].name} ${libraries[i].version}  ${id}  ${vulnerability.summary ?? ''}`)
+    const fixes = vulnerability.affected
+      ?.filter((affected) => affected.package.name === libraries[i].name)
+      .flatMap((affected) => affected.ranges ?? [])
+      .flatMap((range) => range.events)
+      .flatMap((event) => event.fixed ?? [])
+    console.log(`${severity}  ${libraries[i].name} ${libraries[i].version}  ${id}  ${vulnerability.summary?.trim() ?? ''}`)
+    console.log(`    fixed in: ${fixes?.length ? [...new Set(fixes)].join(', ') : 'no version named'}`)
   }
 }
 console.log(`${libraries.length} Java libraries checked: ${total} known vulnerabilities, ${serious} of them high or critical`)
