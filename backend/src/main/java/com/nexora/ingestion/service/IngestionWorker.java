@@ -24,6 +24,7 @@ class IngestionWorker {
     private final IngestionService ingestion;
     private final Duration fetchInterval;
     private final Duration kafkaGrace;
+    private final Duration fileRetention;
     private final boolean kafka;
     private final Clock clock;
 
@@ -31,6 +32,7 @@ class IngestionWorker {
                     @Value("${spring.kafka.bootstrap-servers:}") String kafkaServers, Clock clock) {
         this.kafka = !kafkaServers.isBlank();
         this.kafkaGrace = properties.kafkaGrace();
+        this.fileRetention = properties.fileRetention();
         this.clock = clock;
         this.recorder = recorder;
         this.ingestion = ingestion;
@@ -67,6 +69,14 @@ class IngestionWorker {
             if (queued > 0) {
                 log.info("Queued {} scheduled fetch(es)", queued);
             }
+        }
+    }
+
+    @Scheduled(fixedDelayString = "PT6H", initialDelayString = "PT3M")
+    void deleteOldFiles() {
+        int deleted = recorder.deleteFilesOfJobsFinishedBefore(clock.instant().minus(fileRetention));
+        if (deleted > 0) {
+            log.info("Deleted {} stored import file(s) older than {} days", deleted, fileRetention.toDays());
         }
     }
 }

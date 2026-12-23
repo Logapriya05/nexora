@@ -19,6 +19,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param fetchMaxDelay     longest wait; a source that asks for more is given up on, and the job can be retried later
  * @param fetchInterval     how often fetchable sources are read without anyone asking; 0 = only on request
  * @param kafkaGrace       with Kafka: how long a job may wait for its message before the worker takes it from the table
+ * @param fileRetention    how long the file of an import that failed is kept for a retry
  */
 @ConfigurationProperties("nexora.ingestion")
 public record IngestionProperties(
@@ -31,5 +32,6 @@ public record IngestionProperties(
         @DefaultValue("500ms") Duration fetchRetryDelay,
         @DefaultValue("30s") Duration fetchMaxDelay,
         @DefaultValue("0") Duration fetchInterval,
-        @DefaultValue("30s") Duration kafkaGrace) {
+        @DefaultValue("30s") Duration kafkaGrace,
+        @DefaultValue("30d") Duration fileRetention) {
 }
