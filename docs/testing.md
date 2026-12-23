@@ -4,13 +4,13 @@ Measured on 2026-12-22 with `./mvnw verify` in the cloud container (Java 21, Pos
 
 | Kind | Runs with | Tests | Result |
 |---|---|---|---|
-| Unit and web-layer tests | `mvnw test`, no Docker | 424 | all pass |
-| Integration tests (`*IT`): the whole application on a real PostgreSQL | `mvnw verify`, needs Docker | 131 | all pass |
+| Unit and web-layer tests | `mvnw test`, no Docker | 445 | all pass |
+| Integration tests (`*IT`): the whole application on a real PostgreSQL | `mvnw verify`, needs Docker | 139 | all pass |
 
 300 of the 424 are the same optimizer test with 300 random lists, compared with a brute-force search.
 
 ## Coverage
-94 % of the lines and 84 % of the branches, both kinds of tests together (JaCoCo; report in `backend/target/site/jacoco` and in every CI run).
+95 % of the lines and 84 % of the branches, both kinds of tests together (JaCoCo; report in `backend/target/site/jacoco` and in every CI run).
 There is no minimum that fails the build: the number shows where to look, and a test written only to raise it proves nothing.
 
 | Module | Lines | Branches |
@@ -47,7 +47,8 @@ What happens when something breaks is tested too: [failure-drills.md](failure-dr
 
 ## Known vulnerabilities
 The workflow [dependencies.yml](../.github/workflows/dependencies.yml) compares every Java library that ships with the application, and the npm packages, with public
-lists of known vulnerabilities: when a library changes, and every Monday. High and critical ones make it fail.
+lists of known vulnerabilities: when a library changes, and every Monday. High and critical ones make it fail,
+except four that do not apply here; every run prints them with the reason (DECISIONS.md D41).
 
 ## Frontend
 `npm run lint` and `npm run build` (with type check) run in CI. There are no unit tests for the pages. CI starts the finished image and

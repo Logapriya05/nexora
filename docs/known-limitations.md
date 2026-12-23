@@ -2,6 +2,10 @@
 
 Honest list of what is missing or partial. Updated on 2026-12-22.
 
+## Library versions
+- Spring Boot 3.5 no longer gets free fixes. Four high or critical findings in it stay open because NEXORA does not use the parts concerned (DECISIONS.md D41).
+  The lasting answer is the move to Spring Boot 4.
+
 ## Login limits (Phase 2)
 - Rate limits are counted in memory by one instance and per address for guests, so many addresses together can still guess
   passwords. There is no lockout per account, because that would let anyone lock out somebody else.

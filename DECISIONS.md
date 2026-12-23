@@ -397,3 +397,15 @@ Format: context, decision, alternatives, consequences.
 - **Alternatives:** Redis (another server for one value, and there is one instance; D18 and D24 still hold); a second index next to the unique one (the same columns twice);
   a table of daily averages (every import would have to keep it right); clearing the result after each import (a row-by-row import would clear it all the time).
 - **Consequences:** new prices appear on the start page up to a minute late; product pages are not affected. The index is about 60 % larger. V15 locks the table while it builds.
+
+## D41. Newer libraries than Spring Boot 3.5.16 brings, and four accepted findings (2026-12-23)
+- **Context:** The first run of the vulnerability check found 28 known vulnerabilities, 18 of them high or critical. Open-source support of Spring Boot 3.5
+  ended with 3.5.16 (June 2026), so nobody updates the versions it chooses.
+- **Decision:** `backend/pom.xml` sets fixed versions of Tomcat, Jackson, the PostgreSQL driver, Log4j API and Commons Lang, each within the same major line. That closes
+  every finding outside Spring itself.
+- **Accepted:** five findings in Spring are fixed only in Spring Boot 4 or in paid releases. Four are high or critical, and each needs a part that NEXORA does not use:
+  `EndpointRequest`/`PathRequest`, `XsltView`, view fragments as server-sent events, and WebFlux on Jetty. `scripts/check-dependencies.mjs` names them with the reason and
+  prints them in every run. `ArchitectureTest` fails if the code starts to use one of the classes. The fifth is moderate and concerns forms rendered on the server.
+- **Alternatives:** Spring Boot 4 now (the lasting answer, but a new major version of Spring, Jackson and springdoc: a change of its own); ignoring by library instead of by finding
+  (would hide the next one).
+- **Consequences:** a new finding in Spring 6.2 will probably have no free fix. Then the move to Spring Boot 4 is due.

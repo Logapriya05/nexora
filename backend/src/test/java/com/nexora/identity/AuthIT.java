@@ -206,6 +206,7 @@ class AuthIT {
             "POST, /api/v1/admin/ingestion-jobs/999999/retry, 401, 403, 403, 404, 403",
             "GET,  /mock-seller/v1/products,                  200, 200, 200, 200, 200",
             "GET,  /actuator/metrics,                         401, 403, 403, 200, 403",
+            "GET,  /actuator/metrics/,                        401, 403, 403, 404, 403",
             "GET,  /api/v1/admin/users,                       401, 403, 403, 200, 403",
             "PATCH, /api/v1/admin/users/999999,               401, 403, 403, 404, 403",
             "PUT,  /api/v1/admin/sources/999999/owner,        401, 403, 403, 404, 403",
