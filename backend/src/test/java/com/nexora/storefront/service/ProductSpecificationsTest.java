@@ -1,4 +1,4 @@
-package com.nexora.catalog.service;
+package com.nexora.storefront.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

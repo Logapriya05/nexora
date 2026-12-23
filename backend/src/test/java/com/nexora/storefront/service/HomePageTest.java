@@ -1,4 +1,4 @@
-package com.nexora.catalog.service;
+package com.nexora.storefront.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -7,8 +7,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.nexora.catalog.service.HomeService.HomeDto;
-import com.nexora.catalog.service.HomeService.StatsDto;
+import com.nexora.storefront.service.HomeService.HomeDto;
+import com.nexora.storefront.service.HomeService.StatsDto;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

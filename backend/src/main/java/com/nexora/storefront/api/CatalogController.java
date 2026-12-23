@@ -1,17 +1,17 @@
-package com.nexora.catalog.api;
+package com.nexora.storefront.api;
 
 import com.nexora.catalog.api.CatalogDtos.AttributeDto;
 import com.nexora.catalog.api.CatalogDtos.CategoryDto;
-import com.nexora.catalog.api.CatalogDtos.ListingDto;
-import com.nexora.catalog.api.CatalogDtos.ProductDetailDto;
-import com.nexora.catalog.api.CatalogDtos.ProductSummaryDto;
-import com.nexora.catalog.service.CatalogService;
-import com.nexora.catalog.service.ProductSearchCriteria;
-import com.nexora.catalog.service.ProductSort;
 import com.nexora.common.api.InvalidRequestException;
 import com.nexora.common.api.PageResponse;
 import com.nexora.pricing.domain.Availability;
 import com.nexora.pricing.service.Freshness;
+import com.nexora.storefront.api.StorefrontDtos.ListingDto;
+import com.nexora.storefront.api.StorefrontDtos.ProductDetailDto;
+import com.nexora.storefront.api.StorefrontDtos.ProductSummaryDto;
+import com.nexora.storefront.service.CatalogService;
+import com.nexora.storefront.service.ProductSearchCriteria;
+import com.nexora.storefront.service.ProductSort;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;

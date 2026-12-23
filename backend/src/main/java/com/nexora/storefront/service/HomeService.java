@@ -1,4 +1,4 @@
-package com.nexora.catalog.service;
+package com.nexora.storefront.service;
 
 import com.nexora.pricing.service.FreshnessPolicy;
 import java.math.BigDecimal;

@@ -1,4 +1,4 @@
-package com.nexora.catalog.service;
+package com.nexora.storefront.service;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;

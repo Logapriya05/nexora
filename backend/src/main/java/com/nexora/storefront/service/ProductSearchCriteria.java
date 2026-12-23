@@ -1,4 +1,4 @@
-package com.nexora.catalog.service;
+package com.nexora.storefront.service;
 
 import com.nexora.pricing.domain.Availability;
 import com.nexora.pricing.service.Freshness;

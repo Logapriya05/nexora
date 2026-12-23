@@ -1,6 +1,6 @@
-package com.nexora.catalog.service;
+package com.nexora.storefront.service;
 
-import com.nexora.catalog.service.HomeService.HomeDto;
+import com.nexora.storefront.service.HomeService.HomeDto;
 import java.time.Clock;
 import java.time.Instant;
 import org.springframework.stereotype.Component;

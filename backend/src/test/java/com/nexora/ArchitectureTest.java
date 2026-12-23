@@ -24,8 +24,6 @@ class ArchitectureTest {
     @Test
     void modulesDoNotDependOnEachOtherInCircles() throws IOException {
         Map<String, Set<String>> uses = dependencies();
-        // Known exception: catalog pages show prices, and a price belongs to a catalog product (docs/architecture.md).
-        uses.get("catalog").remove("pricing");
         for (String module : uses.keySet()) {
             Set<String> reachable = new HashSet<>();
             uses.get(module).forEach(next -> collect(next, uses, reachable));
@@ -44,6 +42,17 @@ class ArchitectureTest {
         try (Stream<Path> files = Files.walk(ROOT)) {
             for (Path file : files.filter(f -> f.toString().endsWith("Controller.java")).toList()) {
                 assertThat(Files.readString(file)).as(file.toString()).doesNotContain("@Transactional");
+            }
+        }
+    }
+
+    /** scripts/check-dependencies.mjs accepts known vulnerabilities of these classes only because nothing here uses them. */
+    @Test
+    void springClassesWithOpenVulnerabilitiesAreNotUsed() throws IOException {
+        try (Stream<Path> files = Files.walk(ROOT)) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                assertThat(Files.readString(file)).as(file.toString())
+                        .doesNotContain("EndpointRequest", "PathRequest", "XsltView", "SseEmitter", "ServerSentEvent", "FragmentsRendering");
             }
         }
     }

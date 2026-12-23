@@ -39,7 +39,7 @@ public class CategoryAdminService {
         }
         Category category = categories.save(new Category(name.trim(), slug, parentId));
         audit.record(AuditAction.CATEGORY_CREATED, category.getId(), Map.of("name", category.getName(), "slug", slug));
-        return CatalogService.toDto(category);
+        return CategoryDto.from(category);
     }
 
     public CategoryDto rename(Long id, String name) {
@@ -49,7 +49,7 @@ public class CategoryAdminService {
             category.rename(name.trim());
             audit.record(AuditAction.CATEGORY_RENAMED, id, Map.of("before", before, "after", category.getName()));
         }
-        return CatalogService.toDto(category);
+        return CategoryDto.from(category);
     }
 
     /** "Café & Snacks" becomes "cafe-snacks". */

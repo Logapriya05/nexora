@@ -1,15 +1,13 @@
-package com.nexora.catalog.service;
+package com.nexora.storefront.service;
 
 import com.nexora.catalog.api.CatalogDtos.AttributeDto;
 import com.nexora.catalog.api.CatalogDtos.CategoryDto;
-import com.nexora.catalog.api.CatalogDtos.ListingDto;
-import com.nexora.catalog.api.CatalogDtos.ProductDetailDto;
-import com.nexora.catalog.api.CatalogDtos.ProductSummaryDto;
 import com.nexora.catalog.domain.CanonicalProduct;
 import com.nexora.catalog.domain.CanonicalProductRepository;
 import com.nexora.catalog.domain.Category;
 import com.nexora.catalog.domain.CategoryRepository;
 import com.nexora.catalog.domain.ProductAttribute;
+import com.nexora.catalog.service.PackSize;
 import com.nexora.common.api.InvalidRequestException;
 import com.nexora.common.api.PageResponse;
 import com.nexora.common.api.ResourceNotFoundException;
@@ -18,6 +16,9 @@ import com.nexora.pricing.domain.ListingRepository;
 import com.nexora.pricing.domain.OfferSummary;
 import com.nexora.pricing.service.FreshnessPolicy;
 import com.nexora.source.domain.Store;
+import com.nexora.storefront.api.StorefrontDtos.ListingDto;
+import com.nexora.storefront.api.StorefrontDtos.ProductDetailDto;
+import com.nexora.storefront.api.StorefrontDtos.ProductSummaryDto;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
@@ -59,7 +60,7 @@ public class CatalogService {
     }
 
     public List<CategoryDto> listCategories() {
-        return categories.findAllByOrderByNameAsc().stream().map(CatalogService::toDto).toList();
+        return categories.findAllByOrderByNameAsc().stream().map(CategoryDto::from).toList();
     }
 
     /** Most common first, so a large catalog still offers useful values. */
@@ -113,7 +114,7 @@ public class CatalogService {
                 product.getBrand(),
                 product.getModel(),
                 product.getNormalizedTitle(),
-                toDto(product.getCategory()),
+                CategoryDto.from(product.getCategory()),
                 product.getStatus().name(),
                 attributes,
                 offer == null ? 0 : offer.inStockOfferCount(),
@@ -194,10 +195,6 @@ public class CatalogService {
                 PackSize.describe(attributes),
                 p.getImageKey(),
                 offer == null ? null : PackSize.unitPrice(offer.lowestPrice(), attributes));
-    }
-
-    static CategoryDto toDto(Category c) {
-        return new CategoryDto(c.getId(), c.getParentId(), c.getName(), c.getSlug());
     }
 
     private ListingDto toDto(Listing l) {
