@@ -343,6 +343,9 @@ Format: context, decision, alternatives, consequences.
   and the medians stay, because the free database holds 0.5 GB.
 - **Schedule:** due when no fetch has succeeded since the last 21:00 in India, checked every minute; half an hour of pause after a failure. A GitHub workflow wakes the
   sleeping site for it.
+- **Changed on 2026-12-23:** the first scheduled evening read 16,977 rows of which 1,171 were repeats. The source has no fixed order, so repeats can
+  mean that other rows were missed; the feed is then read up to twice more and the results are joined. GitHub had not started the workflow after 40 minutes (the
+  morning one came six hours late), so there are four start times now.
 - **The key** can only be sent in the address, so exceptions of the HTTP client are replaced by own messages; a test checks that no log line contains it.
 - **Alternatives:** scraping agmarknet.gov.in (it answered our request with 403); simulating more (not real).
 - **Consequences:** a second kind of price that alerts and shopping lists do not know. The site depends on a personal key in Render.

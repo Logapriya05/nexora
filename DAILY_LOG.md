@@ -457,3 +457,11 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | `./mvnw test` and the integration tests, side by side | 619 tests pass (463 + 156); new: PageFilesIT |
 | `npm run lint`, `npm run build`, `npm audit` (frontend) | OK, 0 known vulnerabilities |
 | All pages as guest, demo visitor and administrator in a browser, with the policy | no blocked script, font or picture; Swagger UI shows its operations |
+
+### First automatic evening of the mandi prices
+- 15,748 prices of 23 December saved, but 1,171 of the 16,977 rows were repeats, which can hide missing rows. The feed is now read again in that case (DECISIONS.md D34).
+- GitHub had not started the 21:07 workflow by 21:47; opening the site by hand did. There are four start times now.
+
+| Command or check | Result |
+|---|---|
+| `./mvnw verify` with MandiPriceTest, ArchitectureTest and MandiIT | 28 tests pass, 2 of them new |

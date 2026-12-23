@@ -97,6 +97,39 @@ class MandiIT {
                 .andExpect(jsonPath("$.content[0].usualPerKg").value(90.0));
     }
 
+    /** The source changed between two pages: A arrives twice and B, which moved forward, not at all. */
+    @Test
+    void readsAgainWhenRepeatedRowsHideAnotherOne() {
+        String a = row("Kerala", "A", "Onion", TODAY, "4000");
+        String b = row("Kerala", "B", "Onion", TODAY, "4000");
+        String c = row("Kerala", "C", "Onion", TODAY, "4000");
+        source.answer(n -> Answer.json("{\"total\":3,\"records\":[" + switch (n) {
+            case 1 -> c + "," + a;
+            case 2 -> a;
+            case 3 -> a + "," + b;
+            default -> c;
+        } + "]}"));
+
+        assertThat(fetches.fetch()).isTrue();
+
+        assertThat(source.requests()).isEqualTo(4);
+        assertThat(jdbc.queryForObject("select count(*) from mandi_prices", Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select received from mandi_fetches", Integer.class)).isEqualTo(3);
+    }
+
+    @Test
+    void savesTheFirstReadWhenReadingAgainFailsOrFindsNothingNew() {
+        String a = row("Kerala", "A", "Onion", TODAY, "4000");
+        String twice = "{\"total\":2,\"records\":[" + a + "," + a + "]}";
+        source.answer(n -> n == 1 ? Answer.json(twice) : Answer.status(403));
+        assertThat(fetches.fetch()).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from mandi_prices", Integer.class)).isEqualTo(1);
+
+        source.answer(n -> Answer.json(twice));
+        assertThat(fetches.fetch()).isTrue();
+        assertThat(source.requests()).as("one extra read, not endless ones").isEqualTo(2);
+    }
+
     @Test
     void sameDayAgainReplacesPricesInsteadOfAddingThem() {
         feed(row("Kerala", "Aluva", "Onion", TODAY, "4500"));
