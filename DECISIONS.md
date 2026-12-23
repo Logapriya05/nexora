@@ -457,6 +457,8 @@ Format: context, decision, alternatives, consequences.
   - **A message lost**, or Kafka down: the worker takes jobs that wait longer than 30 s from the table. No outbox table is needed, because the waiting row is one.
   - **An unreadable message:** logged and skipped. **PostgreSQL away for a moment:** three more tries, then the message is dropped and the row still waits.
   - **A crash during an import:** the job is marked as failed at the next start and can be retried, as before (D22). The repeated message finds it finished.
+- **Without compression:** the three compression libraries of the Kafka client are left out. The messages are a few digits long, and `lz4-java` and `snappy-java` had known high vulnerabilities on
+  this day. Compressed messages in this topic could not be read.
 - **Off by default:** without `NEXORA_KAFKA_SERVERS` nothing connects and the worker does everything, which is how the free hosting runs.
 - **Alternatives:** price-change events for the alerts (D23: they are saved together with the price, and an event would only make that weaker); carrying the file in the message (up to 5 MB, and a second truth).
 - **Consequences:** a job can wait 30 s when Kafka is down, and an upload up to one second. Imports of the same source can overlap if the worker helps out; that is safe, because rows are
