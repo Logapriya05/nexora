@@ -4,7 +4,12 @@ name: Mandi prices
 
 on:
   schedule:
+    # GitHub starts scheduled runs late, once by six hours, or not at all. Whichever comes first does the work; the
+    # others see that the prices are there and stop.
     - cron: "37 15 * * *" # 21:07 in India
+    - cron: "11 16 * * *" # 21:41
+    - cron: "52 16 * * *" # 22:22
+    - cron: "33 17 * * *" # 23:03
   workflow_dispatch:
 
 permissions: {}
