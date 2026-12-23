@@ -101,6 +101,9 @@ nexora:
   pricing:
     fresh-for: 24h
     stale-after: 7d
+  home:
+    # All visitors share one start page for this long, so new prices appear there at most this much later. 0 = no sharing.
+    refresh-after: ${NEXORA_HOME_REFRESH:60s}
   alerts:
     max-alerts-per-user: 50
   follows:

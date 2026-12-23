@@ -112,7 +112,7 @@ It creates one shopping list and many optimization runs, so use the throwaway da
 
 ## Home page
 
-Measured on 2026-12-22 in the cloud container, before any fix. The start page was added after the measurements above and was
+Measured on 2026-12-22 in the cloud container, before the fix below. The start page was added after the measurements above and was
 never measured with 1,000,000 price observations. Same data and database limits as above, on a freshly built database,
 384 MB of heap. Two runs of [SpeedTest.java](SpeedTest.java), 30 requests per page after 5 warm-up requests, one at a time:
 
@@ -133,6 +133,23 @@ The home page differs a lot between runs, so only a clear improvement counts. It
 | Biggest price drops | 695 ms | reads the last 30 days of about 15,000 offers; their 149,390 prices each lie in a different place of the table |
 | Totals | 144 ms | counts every price observation |
 | Categories | 8 ms | |
+
+### After the fix
+
+Measured on 2026-12-22 with a new "before" run, because results of different days are not comparable. Each version of the database was built from scratch.
+Two runs each, median of 30 requests:
+
+| Step | Home page alone | Ten visitors at once |
+|---|---|---|
+| Before | 691 and 813 ms | 2,389 and 2,144 ms |
+| The index also carries the price (V15) | 277 and 308 ms | 783 and 1,573 ms |
+| V15, and all visitors share one result for a minute | 8 and 5 ms | 12 and 11 ms |
+
+- The query for the price drops went from 1,057 to 265 ms: an Index Only Scan with 0 heap fetches instead of 149,390 visits to the table.
+- The last row is what most visitors get. The page is still read again once a minute, and the visitor who arrives then waits for it: 403 ms right after a start.
+- The index grew from 36 to 59 MB. The effect on import speed was not measured.
+- The other eleven pages did not change beyond the differences between runs.
+- `NEXORA_HOME_REFRESH=0s` switches the sharing off, to measure the queries themselves.
 
 ## Repeat it
 

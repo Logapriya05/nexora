@@ -398,3 +398,12 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | The 157 products of the simulated market | 50 buy now, 77 usual price, 30 wait; about 6 ms per request |
 | axe-core (WCAG 2 A and AA) on the three verdicts, at 1440 and 390 pixels | no violations, no sideways scrolling |
 | The advice request fails | one line says so, the rest of the page works |
+
+### Start page with a million prices
+- The index of the price history also carries the price (V15), and all visitors share one start page for a minute (DECISIONS.md D40).
+
+| Command or check | Result |
+|---|---|
+| `./mvnw verify` | all tests pass; new: HomePageTest |
+| SpeedTest on 1,000,000 prices, home page | 691 and 813 ms before, 277 and 308 ms with the index, 8 and 5 ms when shared |
+| The same, ten visitors at once | 2.4 and 2.1 s before, 12 and 11 ms after |
