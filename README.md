@@ -24,6 +24,7 @@ All brands, stores and shop prices are **simulated**; the site says so. The page
 - Keeps every observed price with its time and source, and marks old prices as aging or stale.
 - Compares a shopping list as one store, several stores or cheapest per item, with delivery, fees and coupons, and explains the result.
 - Shows today's biggest price drops, measured against what the same store asked over the last 30 days.
+- Says on every product page whether it is a good time to buy or better to wait, by comparing today with the last 60 days.
 - Shows real wholesale prices of about 1,800 Indian markets, rejects impossible values and keeps their history.
 - Notifies inside the app when a price falls below a target.
 
@@ -209,6 +210,7 @@ frontend build on every pull request and on `main`, then starts the image and ru
 | GET | `/api/v1/products/{id}` | Product detail, identity attributes, lowest in-stock price |
 | GET | `/api/v1/products/{id}/listings` | Matched seller offers, cheapest first, with freshness |
 | GET | `/api/v1/products/{id}/price-history?from=&to=` | Price history of every matched offer, one series per seller |
+| GET | `/api/v1/products/{id}/buying-advice` | Buy now or wait: the lowest price now compared with the last 60 days |
 | GET | `/api/v1/listings?query=&storeId=&productId=&matchStatus=&availability=&freshness=&minPrice=&maxPrice=&sort=&page=&size=` | All listings, matched or not |
 | GET | `/api/v1/listings/{id}` | One listing with freshness |
 | GET | `/api/v1/listings/{id}/price-history?from=&to=` | Observations (default last 90 days, max 366 days / 1,000 points), lowest, highest, change, drops |

@@ -387,3 +387,14 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | `npm run lint`, `npm run build` (frontend) | OK |
 | New version started over a database of the version before, then a day of new prices imported | 4 migrations applied; 515 offers imported, none went to review |
 | axe-core (WCAG 2 A and AA) on 26 views, at 1440 and 390 pixels | no violations, no sideways scrolling |
+
+### Buy now or wait
+- The product page says whether today's lowest price is good, usual or dear compared with the last 60 days, with the numbers behind it (DECISIONS.md D39). No migration.
+
+| Command or check | Result |
+|---|---|
+| `./mvnw verify` | 577 tests pass (439 + 138); new: BuyingAdviceTest, ShowcaseAdviceTest, BuyingAdviceIT |
+| `npm run lint`, `npm run build` (frontend) | OK |
+| The 157 products of the simulated market | 50 buy now, 77 usual price, 30 wait; about 6 ms per request |
+| axe-core (WCAG 2 A and AA) on the three verdicts, at 1440 and 390 pixels | no violations, no sideways scrolling |
+| The advice request fails | one line says so, the rest of the page works |

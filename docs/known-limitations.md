@@ -58,6 +58,12 @@ Honest list of what is missing or partial. Updated on 2026-12-22.
 - Only `INR` prices are accepted.
 - The product search "lowest price" still includes AGING/STALE offers; offers carry a freshness badge instead.
 
+## Buy now or wait
+- It compares today with the last 60 days and predicts nothing. It knows no festivals, sale dates or seasons.
+- It is tried only on simulated prices, whose offers come back regularly. How often it is right for real shops is unknown.
+- Item prices only, without delivery and coupons. Whether a store had the product in stock on a past day is not stored, so a past low price may not have been available.
+- The real mandi prices have no such advice: their history began on 22 December 2026.
+
 ## Mandi prices
 - Wholesale prices of loose produce. They are not compared with shop offers, not used by the shopping list and cannot have alerts.
 - The source offers only the current day. An evening on which the site or the source was down stays a gap.

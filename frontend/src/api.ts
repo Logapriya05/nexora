@@ -363,6 +363,22 @@ export function fetchProductHistory(id: number, days: number, signal?: AbortSign
   return getJson<ProductHistory>(`/api/v1/products/${id}/price-history?from=${from}`, signal)
 }
 
+/** Today's lowest price compared with the last 60 days. The prices are null without enough history. */
+export interface BuyingAdvice {
+  verdict: 'BUY_NOW' | 'WAIT' | 'USUAL_PRICE' | 'NOT_ENOUGH_HISTORY' | 'NO_CURRENT_PRICE'
+  usualPrice: number | null
+  percentFromUsual: number | null
+  lowest: number | null
+  /** A day without a time, e.g. "2026-12-03". */
+  lowestOn: string | null
+  daysCompared: number
+  cheaperDays: number
+}
+
+export function fetchBuyingAdvice(id: number, signal?: AbortSignal) {
+  return getJson<BuyingAdvice>(`/api/v1/products/${id}/buying-advice`, signal)
+}
+
 // --------------------------------------------------------------- start page
 
 /** A product's cheapest offer, compared with the same store's average of the last 30 days. */
