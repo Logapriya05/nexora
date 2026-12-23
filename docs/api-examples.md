@@ -380,6 +380,11 @@ api -X PUT -H 'Content-Type: application/json' -d '{"maxStores":2,"excludeStale"
 api http://localhost:8080/api/v1/me
 # {"email":"demo@nexora.local","displayName":"Demo User","preferences":{"maxStores":2,"excludeStale":true}}
 ```
+Everything stored about the caller, and deleting the account (a wrong password answers 400, a success 204):
+```bash
+api -OJ http://localhost:8080/api/v1/me/export      # saves nexora-my-data.json
+api -X POST -H 'Content-Type: application/json' -d '{"password":"..."}' http://localhost:8080/api/v1/me/deletion
+```
 Too many calls in a minute answer 429 with a `Retry-After` header:
 ```json
 {"type":"https://nexora.local/problems/too-many-requests","title":"Too many requests","status":429,

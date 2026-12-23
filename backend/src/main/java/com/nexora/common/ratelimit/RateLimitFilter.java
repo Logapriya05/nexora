@@ -37,7 +37,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         this.limits = List.of(
                 limit("login", true, perMinute.login(), post("/api/v1/auth/login"), post("/api/v1/auth/register"),
                         post("/api/v1/auth/demo"),
-                        post("/api/v1/me/password")),
+                        post("/api/v1/me/password"), post("/api/v1/me/deletion")),
                 limit("search", false, perMinute.search(), request(HttpMethod.GET, "/api/v1/products"),
                         request(HttpMethod.GET, "/api/v1/listings"),
                         request(HttpMethod.GET, "/api/v1/home"),

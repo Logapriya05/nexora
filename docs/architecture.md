@@ -82,7 +82,8 @@ Spring Boot modular monolith (:8080)
 PostgreSQL 16 (schema by Flyway)
 ```
 
-Modules do not depend on each other in circles; `ArchitectureTest` reads the imports and fails the build otherwise. `storefront` is on top: it puts
+Modules do not depend on each other in circles; `ArchitectureTest` reads the imports and fails the build otherwise. `privacy` (export and deletion of a user's data) reads the tables of several modules with SQL and
+nothing depends on it. `storefront` is on top too: it puts
 products (`catalog`) and prices (`pricing`) together for the start page and the product pages, and nothing depends on it.
 
 

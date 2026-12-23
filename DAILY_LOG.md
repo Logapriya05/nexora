@@ -474,3 +474,13 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | MatchingAccuracyTest with `rules-v2` | 50 of 51 automatic links right, 4.6 % of the listings linked |
 | MatchingAccuracyTest with `rules-v3` | 203 of 205 automatic links right, 18.7 % linked; right product linked or suggested for 72.8 % |
 | `./mvnw verify` | 627 tests pass (469 + 158), 6 of them new |
+
+### After an outside review of the project
+- Most points of the review were done already. New: users can download their data and delete their account (DECISIONS.md D51), files of failed imports are deleted after 30 days (D52),
+  the Alpine packages of the image are checked for known vulnerabilities (D53), a tested way to back up and restore ([docs/backup.md](docs/backup.md)), and tests exactly at the limits of the price age.
+
+| Command or check | Result |
+|---|---|
+| `./mvnw test` and the integration tests, side by side | 634 tests pass (469 + 165), 7 of them new |
+| Account page in a browser as demo visitor and with a password | the file downloads, the demo account is gone afterwards, a wrong password is refused |
+| Database copied and restored into a new one | every table, constraint, index and id counter the same; the application starts on it |

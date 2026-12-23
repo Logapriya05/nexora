@@ -109,6 +109,7 @@ changing `NEXORA_DB_PASSWORD` later has no effect on an existing volume.
 
 ## Put it online
 
+[docs/backup.md](docs/backup.md): copy and restore the database.
 [docs/deployment.md](docs/deployment.md): free hosting on Render with a Neon database, and what to expect from it. Live: <https://nexora-h4aa.onrender.com>.
 
 ## Run for development
@@ -237,6 +238,8 @@ frontend build on every pull request and on `main`, then starts the image and ru
 | GET, PATCH | `/api/v1/me` | Own name and saved preferences; change the name |
 | PUT | `/api/v1/me/preferences` | `{"maxStores":2,"excludeStale":true}`, used when an optimization request leaves them out |
 | POST | `/api/v1/me/password` | Change the password; logs out every other session |
+| GET | `/api/v1/me/export` | Everything stored about the caller as a JSON file |
+| POST | `/api/v1/me/deletion` | `{"password":"..."}` deletes the own account for good; demo accounts send none; 409 with a role besides USER |
 | POST | `/api/v1/admin/sources` | Register a source (`name`, `sourceType`, `termsReference`) |
 | POST | `/api/v1/admin/ingestion-jobs` | Import a CSV (multipart `sourceId`, `file`); returns the finished job, or with `async=true` a queued one (202) |
 | POST | `/api/v1/admin/ingestion-jobs` | JSON `{"sourceId":4}`: queue reading a source over the network (202) |

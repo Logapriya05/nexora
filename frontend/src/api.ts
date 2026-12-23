@@ -590,6 +590,15 @@ export function changePassword(currentPassword: string, newPassword: string) {
   return sendJson<void>('POST', '/api/v1/me/password', { currentPassword, newPassword })
 }
 
+/** A download of everything stored about the user, as JSON. */
+export const MY_DATA_URL = '/api/v1/me/export'
+
+/** For good. A demo account has no password to send. */
+export async function deleteAccount(password: string | null): Promise<void> {
+  await sendJson<void>('POST', '/api/v1/me/deletion', { password })
+  await fetchSession()
+}
+
 // ---------------------------------------------------------------------- users
 
 export interface UserAdmin {

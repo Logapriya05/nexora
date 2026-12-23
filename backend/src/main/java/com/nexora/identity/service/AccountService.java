@@ -98,6 +98,16 @@ public class AccountService implements UserDetailsService {
         return new AccountPrincipal(account);
     }
 
+    /** Before a step that cannot be undone. A demo account has no password, so there is nothing to compare. */
+    @Transactional(readOnly = true)
+    public AccountPrincipal confirmPassword(long id, String password) {
+        UserAccount account = accounts.findWithRolesById(id).orElseThrow();
+        if (!account.isGuest() && (password == null || !passwordEncoder.matches(password, account.getPasswordHash()))) {
+            throw new InvalidRequestException("The password is not correct");
+        }
+        return new AccountPrincipal(account);
+    }
+
     public Optional<UserPreferences> findPreferences(long userId) {
         return preferences.findById(userId);
     }

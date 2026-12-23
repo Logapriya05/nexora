@@ -1,13 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { changePassword, fetchProfile, renameAccount, savePreferences, type Preferences } from './api'
+import { MY_DATA_URL, changePassword, deleteAccount, fetchProfile, renameAccount, savePreferences, type Preferences } from './api'
 
-/** The user's own name, shopping preferences and password. */
-export function AccountView({ guest, onRenamed }: { guest: boolean; onRenamed: (displayName: string) => void }) {
+interface Props {
+  guest: boolean
+  onRenamed: (displayName: string) => void
+  onDeleted: () => void
+}
+
+/** The user's own name, shopping preferences, password and data. */
+export function AccountView({ guest, onRenamed, onDeleted }: Props) {
   const [email, setEmail] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [preferences, setPreferences] = useState<Preferences>({ maxStores: 3, excludeStale: false })
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [confirmation, setConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -108,6 +116,47 @@ export function AccountView({ guest, onRenamed }: { guest: boolean; onRenamed: (
                 </button>
               </form>
             </>
+          )}
+
+          <h3>Your data</h3>
+          <p className="muted">Your account, lists, comparisons, followed products, alerts and notifications in one JSON file.</p>
+          <p>
+            <a href={MY_DATA_URL} download>
+              Download my data
+            </a>
+          </p>
+
+          <h3>Delete account</h3>
+          <p className="muted">Deletes your account, lists, followed products and alerts for good and logs you out everywhere.</p>
+          {!deleting && (
+            <button type="button" onClick={() => setDeleting(true)}>
+              Delete my account…
+            </button>
+          )}
+          {deleting && (
+            <form
+              className="filters"
+              onSubmit={(e) =>
+                run(
+                  e,
+                  async () => {
+                    await deleteAccount(guest ? null : confirmation)
+                    onDeleted()
+                  },
+                  'Account deleted.',
+                )
+              }
+            >
+              {!guest && (
+                <input type="password" aria-label="Password to confirm" placeholder="Your password" autoComplete="current-password" required value={confirmation} onChange={(e) => setConfirmation(e.target.value)} />
+              )}
+              <button type="submit" disabled={busy}>
+                Delete for good
+              </button>
+              <button type="button" disabled={busy} onClick={() => { setDeleting(false); setConfirmation('') }}>
+                Keep my account
+              </button>
+            </form>
           )}
         </>
       )}
