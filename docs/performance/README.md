@@ -151,6 +151,38 @@ Two runs each, median of 30 requests:
 - The other eleven pages did not change beyond the differences between runs.
 - `NEXORA_HOME_REFRESH=0s` switches the sharing off, to measure the queries themselves.
 
+## With Redis and Kafka
+
+Measured on 2026-12-23 in the cloud container (4 cores), same data and database limits, 384 MB of heap, one server at a time. "Before" is the version without Redis and Kafka.
+
+**Cache.** [CacheTest.java](CacheTest.java): ten visitors for 12 s who only open the start page and lists sorted by price. Two runs each.
+
+| | Before | With Redis |
+|---|---|---|
+| Products by price, p50 | 291 and 288 ms | 2.7 and 2.9 ms |
+| Products by price, p95 | 451 and 472 ms | 9.0 and 10.8 ms |
+| Start page, p50 | 2.5 and 3.4 ms | 2.5 and 2.8 ms |
+| Start page, p95 | 9.9 and 13.1 ms | 8.6 and 10.2 ms |
+| All requests per second | 54 and 53 | 2,693 and 2,451 |
+
+- The start page gained nothing: it was already kept in the application's memory.
+- 99.8 % of the price lists came from Redis, but only because the test asks for 31 different answers again and again. Real visitors are fewer and more varied, so expect much less.
+  `nexora.cache.requests` counts hits and misses on a running system. The first visitor after an import still waits as long as before.
+- With one visitor the list went from 122 to 4.7 ms (median of 30). The other pages do not use the cache.
+- With Redis stopped in between, the same list answered in 110 to 123 ms, without an error.
+
+**Import jobs.** Uploads that run in the background:
+
+| | Before | With Kafka |
+|---|---|---|
+| One-row file, from upload to finished (median of 9) | 892 and 876 ms | 53, 74 and 36 ms |
+| Three sources with 400 rows each, all finished | 8.5 and 6.7 s | 6.6, 5.5 and 5.1 s |
+
+The first row is the pause of up to a second between two looks into the table. The second row is a small gain and close to the noise: the three imports share one database, and two sources can land in the
+same partition and then wait for each other.
+
+**Cost.** The application used 668 MB of memory with both and 563 MB before, after the same tests. Switched off, they cost nothing measurable (379 against 377 MB). Redis itself took 7 MB, Kafka 183 MB.
+
 ## Repeat it
 
 ```bash

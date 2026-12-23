@@ -18,6 +18,7 @@ import com.nexora.identity.api.SecurityConfig;
 import com.nexora.identity.service.AccountService;
 import com.nexora.storefront.api.StorefrontDtos.ProductSummaryDto;
 import com.nexora.storefront.service.CatalogService;
+import com.nexora.storefront.service.ProductSearch;
 import com.nexora.storefront.service.ProductSearchCriteria;
 import com.nexora.storefront.service.ProductSort;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -46,6 +47,9 @@ class CatalogControllerTest {
     CatalogService catalog;
 
     @MockitoBean
+    ProductSearch search;
+
+    @MockitoBean
     AccountService accounts;
 
     @Test
@@ -53,7 +57,7 @@ class CatalogControllerTest {
         var row = new ProductSummaryDto(1L, "Novatek", "X2", "novatek x2 128gb black", "smartphones",
                 "ACTIVE", 2, new BigDecimal("22999.00"), new BigDecimal("23499.00"), "INR",
                 "128 GB, black", "phone", null);
-        when(catalog.searchProducts(any(), eq(ProductSort.NAME), eq(0), eq(20)))
+        when(search.search(any(), eq(ProductSort.NAME), eq(0), eq(20)))
                 .thenReturn(new PageResponse<>(List.of(row), 0, 20, 1, 1));
 
         mvc.perform(get("/api/v1/products").param("query", "x2"))
@@ -62,7 +66,7 @@ class CatalogControllerTest {
                 .andExpect(jsonPath("$.content[0].lowestPrice").value(22999.00))
                 .andExpect(jsonPath("$.totalElements").value(1));
 
-        verify(catalog).searchProducts(new ProductSearchCriteria("x2", null, null, Map.of(),
+        verify(search).search(new ProductSearchCriteria("x2", null, null, Map.of(),
                 null, null, null, null, null), ProductSort.NAME, 0, 20);
     }
 
@@ -75,7 +79,7 @@ class CatalogControllerTest {
                 .andExpect(jsonPath("$.instance").value("/api/v1/products"))
                 .andExpect(jsonPath("$.errors[0]").value(org.hamcrest.Matchers.startsWith("size:")));
 
-        verifyNoInteractions(catalog);
+        verifyNoInteractions(catalog, search);
     }
 
     @Test
@@ -83,14 +87,14 @@ class CatalogControllerTest {
         for (String[] attributes : new String[][] {{"color"}, {"color:"}, {":black"}, {"color:black", "Color:white"}}) {
             mvc.perform(get("/api/v1/products").param("attribute", attributes)).andExpect(status().isBadRequest());
         }
-        verifyNoInteractions(catalog);
+        verifyNoInteractions(catalog, search);
     }
 
     @Test
     void negativePageIsRejected() throws Exception {
         mvc.perform(get("/api/v1/products").param("page", "-1"))
                 .andExpect(status().isBadRequest());
-        verifyNoInteractions(catalog);
+        verifyNoInteractions(catalog, search);
     }
 
     @Test
@@ -113,7 +117,7 @@ class CatalogControllerTest {
 
     @Test
     void unexpectedErrorDoesNotLeakInternals() throws Exception {
-        when(catalog.searchProducts(any(), any(), anyInt(), anyInt())).thenThrow(new IllegalStateException("SQL secret"));
+        when(search.search(any(), any(), anyInt(), anyInt())).thenThrow(new IllegalStateException("SQL secret"));
 
         mvc.perform(get("/api/v1/products"))
                 .andExpect(status().isInternalServerError())

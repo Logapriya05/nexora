@@ -8,9 +8,11 @@ import com.nexora.catalog.domain.CategoryRepository;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.InvalidRequestException;
 import com.nexora.common.api.ResourceNotFoundException;
+import com.nexora.common.cache.CatalogChanged;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,8 +22,10 @@ public class CategoryAdminService {
 
     private final CategoryRepository categories;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
 
-    public CategoryAdminService(CategoryRepository categories, AuditService audit) {
+    public CategoryAdminService(CategoryRepository categories, AuditService audit, ApplicationEventPublisher events) {
+        this.events = events;
         this.categories = categories;
         this.audit = audit;
     }
@@ -38,6 +42,7 @@ public class CategoryAdminService {
             throw new ConflictException("A category with the address name '" + slug + "' already exists");
         }
         Category category = categories.save(new Category(name.trim(), slug, parentId));
+        events.publishEvent(new CatalogChanged());
         audit.record(AuditAction.CATEGORY_CREATED, category.getId(), Map.of("name", category.getName(), "slug", slug));
         return CategoryDto.from(category);
     }
@@ -47,6 +52,7 @@ public class CategoryAdminService {
         String before = category.getName();
         if (!before.equals(name.trim())) {
             category.rename(name.trim());
+            events.publishEvent(new CatalogChanged());
             audit.record(AuditAction.CATEGORY_RENAMED, id, Map.of("before", before, "after", category.getName()));
         }
         return CategoryDto.from(category);

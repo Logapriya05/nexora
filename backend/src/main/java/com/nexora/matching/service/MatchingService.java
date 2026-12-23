@@ -12,6 +12,7 @@ import com.nexora.catalog.domain.ProductStatus;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.InvalidRequestException;
 import com.nexora.common.api.ResourceNotFoundException;
+import com.nexora.common.cache.CatalogChanged;
 import com.nexora.matching.domain.MatchDecision;
 import com.nexora.matching.domain.MatchDecisionRepository;
 import com.nexora.matching.domain.MatchDecisionType;
@@ -29,6 +30,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,11 +64,13 @@ public class MatchingService {
     private final AuditService audit;
     private final AlertEvaluator alerts;
     private final MeterRegistry meters;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public MatchingService(CanonicalProductRepository products, CategoryRepository categories, ListingRepository listings,
                            MatchDecisionRepository decisions, MatchingProperties properties, AuditService audit,
-                           AlertEvaluator alerts, MeterRegistry meters, Clock clock) {
+                           AlertEvaluator alerts, MeterRegistry meters, ApplicationEventPublisher events, Clock clock) {
+        this.events = events;
         this.products = products;
         this.categories = categories;
         this.listings = listings;
@@ -141,6 +145,7 @@ public class MatchingService {
     @Transactional
     public MatchDecision review(Long listingId, ReviewAction action, Long productId, Long reviewerId, String note) {
         Listing listing = action == ReviewAction.REASSIGN ? lockDecided(listingId) : lockUndecided(listingId);
+        events.publishEvent(new CatalogChanged());
         String reason = note == null || note.isBlank() ? "manual review" : "manual review: " + note.trim();
         if (action == ReviewAction.REJECT) {
             listing.holdForReview(MatchStatus.REJECTED);
@@ -194,6 +199,7 @@ public class MatchingService {
         if (brand.isEmpty() || model.isEmpty() || title.isEmpty()) {
             throw new InvalidRequestException("brand, model and title must each contain a letter or a digit");
         }
+        events.publishEvent(new CatalogChanged());
         products.lockBrand(brand);
         Listing listing = lockUndecided(listingId);
         Category category = categories.findById(request.categoryId())

@@ -10,6 +10,7 @@ import com.nexora.storefront.api.StorefrontDtos.ListingDto;
 import com.nexora.storefront.api.StorefrontDtos.ProductDetailDto;
 import com.nexora.storefront.api.StorefrontDtos.ProductSummaryDto;
 import com.nexora.storefront.service.CatalogService;
+import com.nexora.storefront.service.ProductSearch;
 import com.nexora.storefront.service.ProductSearchCriteria;
 import com.nexora.storefront.service.ProductSort;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,9 +37,11 @@ public class CatalogController {
     static final int MAX_PAGE_SIZE = 50;
 
     private final CatalogService catalog;
+    private final ProductSearch search;
 
-    public CatalogController(CatalogService catalog) {
+    public CatalogController(CatalogService catalog, ProductSearch search) {
         this.catalog = catalog;
+        this.search = search;
     }
 
     @GetMapping("/categories")
@@ -69,7 +72,7 @@ public class CatalogController {
             @RequestParam(defaultValue = "NAME") ProductSort sort,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
-        return catalog.searchProducts(new ProductSearchCriteria(query, category, brand, parseAttributes(attribute),
+        return search.search(new ProductSearchCriteria(query, category, brand, parseAttributes(attribute),
                 storeId, minPrice, maxPrice, availability, freshness), sort, page, size);
     }
 

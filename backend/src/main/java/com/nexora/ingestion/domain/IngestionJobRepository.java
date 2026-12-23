@@ -31,6 +31,23 @@ public interface IngestionJobRepository extends JpaRepository<IngestionJob, Long
             """)
     Optional<IngestionJob> lockNextPending();
 
+    @Query(nativeQuery = true, value = """
+            select j.* from ingestion_jobs j join sources s on s.id = j.source_id
+            where j.status = 'PENDING' and s.status = 'ACTIVE' and j.started_at < :time
+            order by j.id
+            limit 1
+            for update of j skip locked
+            """)
+    Optional<IngestionJob> lockNextPendingBefore(@Param("time") Instant time);
+
+    /** This job, if it still waits and its source is active. */
+    @Query(nativeQuery = true, value = """
+            select j.* from ingestion_jobs j join sources s on s.id = j.source_id
+            where j.id = :id and j.status = 'PENDING' and s.status = 'ACTIVE'
+            for update of j
+            """)
+    Optional<IngestionJob> lockPending(@Param("id") Long id);
+
     /** SELECT ... FOR UPDATE, so two retry clicks cannot both start a job. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select j from IngestionJob j where j.id = :id")

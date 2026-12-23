@@ -144,7 +144,7 @@ Format: context, decision, alternatives, consequences.
   `/actuator/metrics`: `nexora.optimization.duration{status}`, `nexora.ingestion.duration{status}`, `nexora.ingestion.rows{outcome}`.
 - **Alternatives:** logstash-logback-encoder (extra dependency, Boot now does this); Prometheus registry (Phase 2 with CI/deploy).
 
-## D18. No Redis on Day 3 (2026-12-21, Day 3)
+## D18. No Redis on Day 3 (2026-12-21, Day 3) (changed by D43)
 - **Context:** The spec allows Redis cache-aside "only for a demonstrated hot read".
 - **Decision:** Not added. No read has been measured as hot: product detail and listings are single indexed queries, and an
   optimization run takes about 0.1 s and depends on the latest prices, so caching it would add staleness for little gain.
@@ -211,7 +211,7 @@ Format: context, decision, alternatives, consequences.
 - **Consequences:** Imports of the same product take turns for the length of one row, and each saved price costs a few more
   queries. An alert failure fails its row (changed by D32).
 
-## D24. Trigram and sort indexes, chosen by measurement; still no cache (2026-12-21, Phase 2)
+## D24. Trigram and sort indexes, chosen by measurement; still no cache (2026-12-21, Phase 2) (the cache came with D43)
 - **Context:** Search used `LIKE '%term%'` without an index, and imports were slow. Measured on 100,000 listings with the same
   PostgreSQL limits as `docker-compose.yml` (64 MB shared buffers, 256 MB memory).
 - **Decision:** `pg_trgm` GIN indexes on `lower(...)` for product and listing search, B-tree indexes for the default product and
@@ -243,7 +243,7 @@ Format: context, decision, alternatives, consequences.
   correct, and freshness changes with time. Not worth it at the current size (about 150 ms with 20,000 products).
 - **Consequences:** Sorting by price reads the offers of all matching products; other searches stay near 15 ms.
 
-## D27. The job table is the queue; fetched sources get their own retry policy (2026-12-22)
+## D27. The job table is the queue; fetched sources get their own retry policy (2026-12-22) (D44 adds Kafka as an option)
 - **Context:** The spec asks for a second source, bounded retries for timeouts and rate limits, and a scheduled worker or job queue.
   Kafka is optional there.
 - **Decision:** `ingestion_jobs` rows with status PENDING are the queue. One scheduled worker takes the oldest job of an active source with
@@ -389,7 +389,7 @@ Format: context, decision, alternatives, consequences.
 - **Alternatives:** a forecast or a trained model (60 simulated days cannot support one, and it could not explain itself); the lowest price ever as the measure (almost every
   day would say wait).
 
-## D40. The start page is shared for a minute, in the application's memory (2026-12-22)
+## D40. The start page is shared for a minute, in the application's memory (2026-12-22) (with Redis: D43)
 - **Context:** With a million prices the start page took 0.7 to 0.8 s, and over 2 s with ten visitors at once. It is the same for everybody, but was worked out for each one.
 - **Decision:** First the query: the unique index of `price_observations` also carries the price (V15), so averages need no visit to the table. Then `HomePage` keeps the
   result for 60 seconds (`NEXORA_HOME_REFRESH`). When it expires, one visitor reads and the others wait for that result.
@@ -421,3 +421,43 @@ Format: context, decision, alternatives, consequences.
 - **Jackson 3:** a missing value for a primitive field is an error, no longer 0 or false. The mock seller's `inStock` is therefore a `Boolean`, so that an incomplete product
   is still reported as one failed record and does not stop the whole import.
 - **Alternatives:** 4.0 (free fixes end on 2026-12-31); 4.1 (July 2027); keeping Jackson 2 with the bridge module (already deprecated).
+
+## D43. Redis as an optional shared cache for two measured reads (2026-12-23)
+- **Context:** D18, D24 and D40 left Redis out: most pages take 5 to 20 ms, and one server can keep the start page in its own memory. The owner now wants Redis in the
+  project. One read was still slow: products sorted by price, about 120 ms alone and 290 ms with ten visitors, because it reads the offers of every matching product.
+- **Decision:** `SharedCache` does cache-aside for that list and for the start page, and for nothing else. Without `NEXORA_REDIS_URL` it does not exist and the application works as before;
+  the free hosting runs that way.
+
+| Question | Answer |
+|---|---|
+| Key | `nexora:v1:<cache>:<generation>:<key>`; for a search the key is a SHA-256 of its filters, order and page |
+| Value | the API answer as JSON. `v1` is the format and is raised when a cached record changes |
+| Longest age | 60 s (`NEXORA_CACHE_TTL`, start page `NEXORA_HOME_REFRESH`) |
+| Cleared by | the end of an import that saved prices or failed, a review decision, a new product, a new or renamed category; always after the commit |
+| How | the generation is a counter in Redis. Raising it puts all older answers out of use at once; they expire by themselves |
+| Redis fails | commands give up after 200 ms, the answer comes from PostgreSQL, and Redis is left alone for 10 s. The health check stays UP |
+| Many visitors at once | in one instance the first one reads and the others wait for that result |
+
+- **Why a generation and not deleting keys:** one price can move a product on any page of any filter, so the affected keys are unknown. It also closes a race: a reader that began before the
+  import stores its answer under the old generation, where nobody looks.
+- **Limits:** while a long import is still running, its first prices can be missing from the list for up to 60 s. If Redis is away at the moment of clearing, the same 60 s apply.
+- **Not cached:** product pages, offers and price history (5 to 15 ms) and text searches (too many different ones). Sessions and rate limits stay in memory (D20, D30).
+- **Alternatives:** a `lowest_price` column (D26) would make the list fast without a cache, but every import and review must keep it correct. Spring's `@Cacheable` needs
+  less code, but the generation, the pause after a failure and the hit ratio per cache would have to be added to it anyway.
+- **Result:** 288 to 3 ms (median, ten visitors). The start page did not get faster, because it was already shared in memory; with Redis several instances share it.
+
+## D44. Kafka as an optional way to hand out import jobs (2026-12-23)
+- **Context:** D27 chose the job table as the queue, and for a few imports a day that is enough. The owner wants Kafka in the project. The build spec asks for a reason and for
+  consumers that can take a message twice.
+- **What it is good for here:** the worker looks into the table once a second and runs one job at a time. With Kafka a job starts as soon as it is saved, and up to three sources are
+  imported at the same time, by one instance or several. Messages survive a restart of the application. The same could be built with PostgreSQL (`LISTEN/NOTIFY` and more workers), so
+  this is a choice of the owner, not a need of the current load.
+- **Decision:** After the commit, `KafkaJobQueue` sends the job's id to the topic `nexora.import-jobs` (3 partitions, key = source, so jobs of one source keep their order). The table stays the truth.
+  - **A message twice:** the consumer locks the row and runs it only if it is still `PENDING`. The second message finds it taken.
+  - **A message lost**, or Kafka down: the worker takes jobs that wait longer than 30 s from the table. No outbox table is needed, because the waiting row is one.
+  - **An unreadable message:** logged and skipped. **PostgreSQL away for a moment:** three more tries, then the message is dropped and the row still waits.
+  - **A crash during an import:** the job is marked as failed at the next start and can be retried, as before (D22). The repeated message finds it finished.
+- **Off by default:** without `NEXORA_KAFKA_SERVERS` nothing connects and the worker does everything, which is how the free hosting runs.
+- **Alternatives:** price-change events for the alerts (D23: they are saved together with the price, and an event would only make that weaker); carrying the file in the message (up to 5 MB, and a second truth).
+- **Consequences:** a job can wait 30 s when Kafka is down, and an upload up to one second. Imports of the same source can overlap if the worker helps out; that is safe, because rows are
+  deduplicated and an older price never replaces a newer one. The broker takes about 180 MB of memory, and `apache/kafka-native` is meant for development, not production.

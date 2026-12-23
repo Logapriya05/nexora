@@ -1,6 +1,7 @@
 # Local use only.
 #   docker compose up -d db                      PostgreSQL only (development with Maven and npm)
 #   docker compose --profile app up -d --build   PostgreSQL + the whole app on http://localhost:8080
+#   docker compose --profile extras up -d        Redis and Kafka too; then set NEXORA_REDIS_URL and NEXORA_KAFKA_SERVERS
 #   docker compose --profile app stop            stop (keeps data)
 #   docker compose --profile app down -v         remove containers AND the data volume (destructive)
 # Ports are published on 127.0.0.1, so other devices on the network cannot reach them.
@@ -27,6 +28,55 @@ services:
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
+  # Optional: without it the application reads everything from PostgreSQL (DECISIONS.md D43).
+  redis:
+    profiles: ["extras"]
+    image: redis:8-alpine
+    container_name: nexora-redis
+    # A cache only: nothing is written to disk, and the entries closest to their end make room when it is full.
+    command: ["redis-server", "--save", "", "--maxmemory", "32mb", "--maxmemory-policy", "volatile-ttl"]
+    ports:
+      - "127.0.0.1:${NEXORA_REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 64m
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Optional: without it the worker takes import jobs from their table (DECISIONS.md D44). One broker, no ZooKeeper.
+  kafka:
+    profiles: ["extras"]
+    image: apache/kafka-native:4.1.1
+    container_name: nexora-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # HOST is for a backend started with Maven, INTERNAL for the app container.
+      KAFKA_LISTENERS: HOST://:9092,INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: HOST://localhost:${NEXORA_KAFKA_PORT:-9092},INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: HOST:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports:
+      - "127.0.0.1:${NEXORA_KAFKA_PORT:-9092}:9092"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 9092"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 384m
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
   app:
     profiles: ["app"]
     build: .
@@ -46,6 +96,9 @@ services:
       NEXORA_COOKIE_SECURE: ${NEXORA_COOKIE_SECURE:-false}
       NEXORA_FETCH_INTERVAL: ${NEXORA_FETCH_INTERVAL:-0}
       NEXORA_HOME_REFRESH: ${NEXORA_HOME_REFRESH:-60s}
+      # Empty = not used. With the profile extras: redis://redis:6379 and kafka:29092
+      NEXORA_REDIS_URL: ${NEXORA_REDIS_URL:-}
+      NEXORA_KAFKA_SERVERS: ${NEXORA_KAFKA_SERVERS:-}
       NEXORA_LOG_FORMAT: ${NEXORA_LOG_FORMAT:-}
       NEXORA_FORWARD_HEADERS: ${NEXORA_FORWARD_HEADERS:-NONE}
       NEXORA_LIMIT_LOGIN: ${NEXORA_LIMIT_LOGIN:-10}

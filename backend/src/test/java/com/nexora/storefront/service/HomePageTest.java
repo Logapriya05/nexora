@@ -7,6 +7,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.nexora.common.cache.SharedCache;
 import com.nexora.storefront.service.HomeService.HomeDto;
 import com.nexora.storefront.service.HomeService.StatsDto;
 import java.time.Clock;
@@ -27,7 +28,9 @@ class HomePageTest {
 
     private final HomeService service = mock(HomeService.class);
     private final Clock clock = mock(Clock.class);
-    private final HomePage page = new HomePage(service, new HomeProperties(Duration.ofSeconds(60)), clock);
+    /** Not available, as without Redis. */
+    private final SharedCache cache = mock(SharedCache.class);
+    private final HomePage page = new HomePage(service, new HomeProperties(Duration.ofSeconds(60)), cache, clock);
 
     @BeforeEach
     void startTheClock() {
@@ -81,7 +84,7 @@ class HomePageTest {
     @Test
     void zeroReadsForEveryVisitor() {
         when(service.home()).thenReturn(home(1), home(2));
-        HomePage unshared = new HomePage(service, new HomeProperties(Duration.ZERO), clock);
+        HomePage unshared = new HomePage(service, new HomeProperties(Duration.ZERO), cache, clock);
         assertThat(unshared.get()).isEqualTo(home(1));
         assertThat(unshared.get()).isEqualTo(home(2));
     }
