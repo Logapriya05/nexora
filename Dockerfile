@@ -22,7 +22,8 @@ RUN ./mvnw -B -ntp package -DskipTests -Dcheckstyle.skip \
  && java -Djarmode=tools -jar target/nexora-backend-*.jar extract --layers --application-filename app.jar --destination /layers
 
 FROM eclipse-temurin:21-jre-alpine
-RUN addgroup -S nexora && adduser -S -G nexora -H nexora
+# The base image can be some days behind the fixes of Alpine.
+RUN apk upgrade --no-cache && addgroup -S nexora && adduser -S -G nexora -H nexora
 WORKDIR /app
 # Files belong to root, so the running process cannot change its own code.
 COPY --from=backend /layers/dependencies/ ./

@@ -3,7 +3,7 @@ name: Known vulnerabilities
 # On changes of the libraries, and once a week because new problems are found in old versions.
 on:
   pull_request:
-    paths: [backend/pom.xml, frontend/package-lock.json, scripts/check-dependencies.mjs, .github/workflows/dependencies.yml]
+    paths: [backend/pom.xml, frontend/package-lock.json, scripts/check-dependencies.mjs, Dockerfile, scripts/check-image-packages.mjs, .github/workflows/dependencies.yml]
   schedule:
     - cron: "20 3 * * 1" # Mondays, 08:50 in India
   workflow_dispatch:
@@ -32,3 +32,19 @@ jobs:
       - name: Frontend packages
         if: always()
         run: npm audit --prefix frontend --audit-level=high
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Build the image
+        run: docker build --pull -t nexora .
+      - name: Alpine packages of the image
+        run: |
+          docker run --rm --entrypoint cat nexora /lib/apk/db/installed > packages.txt
+          docker run --rm --entrypoint cat nexora /etc/alpine-release > release.txt
+          node scripts/check-image-packages.mjs packages.txt release.txt
