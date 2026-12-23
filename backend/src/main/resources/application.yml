@@ -76,13 +76,18 @@ management:
     web:
       exposure:
         # metrics: /actuator/metrics/nexora.optimization.duration, nexora.ingestion.duration, http.server.requests ...
-        include: health,info,metrics
+        # prometheus: the same for Prometheus, readable only with NEXORA_METRICS_TOKEN
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: never
   health:
     redis:
       enabled: false # the site works without Redis, so its failure must not get the application restarted
+  metrics:
+    distribution:
+      slo: # counted per limit, so that Prometheus can work out how many requests were slower
+        http.server.requests: 10ms,25ms,50ms,100ms,250ms,500ms,1s,2500ms,5s
 
 logging:
   # Plain text by default (readable in a terminal). Set NEXORA_LOG_FORMAT=logstash (or ecs, gelf) for JSON logs;
@@ -132,6 +137,9 @@ nexora:
   pricing:
     fresh-for: 24h
     stale-after: 7d
+  metrics:
+    # Lets Prometheus read /actuator/prometheus. Empty = nobody can.
+    token: ${NEXORA_METRICS_TOKEN:}
   cache:
     # e.g. redis://localhost:6379. Empty = no Redis, everything is read from PostgreSQL (DECISIONS.md D43).
     redis-url: ${NEXORA_REDIS_URL:}

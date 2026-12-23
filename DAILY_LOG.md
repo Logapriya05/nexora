@@ -439,3 +439,12 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | One-row upload until finished | 0.9 s before, 0.04 to 0.07 s with Kafka |
 | Redis and Kafka stopped while the application runs | `scripts/smoke-test.mjs` passes 13 of 13 checks |
 | Start with both addresses set but nothing there | starts in 12 s instead of 6 s, pages work |
+
+### CSV export, optimistic locking, dashboards
+- Price history as a CSV file (DECISIONS.md D45), versions for categories (D46, migration V19), Prometheus and Grafana as an option (D47).
+
+| Command or check | Result |
+|---|---|
+| `./mvnw verify` | 616 tests pass (463 + 153) |
+| Dashboard in a browser during a load test | all 12 panels show data; Prometheus reads the backend with the token |
+| Download link on a product page | saves `nexora-prices-48.csv` |

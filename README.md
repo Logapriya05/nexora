@@ -38,6 +38,7 @@ All brands, stores and shop prices are **simulated**; the site says so. The page
 | Database | PostgreSQL 16, schema managed by Flyway (`ddl-auto=validate`) |
 | Frontend | React 19 + TypeScript, Vite |
 | Cache (optional) | Redis 8, cache-aside with a fallback to PostgreSQL |
+| Monitoring (optional) | Prometheus and Grafana, with a ready dashboard |
 | Messaging (optional) | Kafka 4, hands out import jobs; PostgreSQL stays the source of truth |
 | Local infra | Docker Compose: PostgreSQL, and optionally Redis, Kafka and the whole app in one container |
 | CI | GitHub Actions: tests on real PostgreSQL, frontend checks, image build and start |
@@ -172,6 +173,13 @@ docker compose --profile extras up -d redis kafka
 Then start the backend with `NEXORA_REDIS_URL=redis://localhost:6379` and `NEXORA_KAFKA_SERVERS=localhost:9092`. What they do: DECISIONS.md D43 and D44;
 what they bring: [docs/performance](docs/performance/README.md#with-redis-and-kafka). Stop them with `docker compose --profile extras stop redis kafka`.
 
+### Dashboards
+Optional, about 350 MB to download. Choose any long text as `NEXORA_METRICS_TOKEN`, set it for the backend and in `.env`, then:
+```bash
+docker compose --profile monitoring up -d prometheus grafana
+```
+Open http://localhost:3000. The backend's port is taken from `NEXORA_SERVER_PORT`. Stop them with `docker compose --profile monitoring stop prometheus grafana`.
+
 Stop: `Ctrl+C` in the backend and frontend terminals, then `docker compose stop db`.
 `docker compose down -v` also deletes the database volume (all data).
 
@@ -223,6 +231,7 @@ frontend build on every pull request and on `main`, then starts the image and ru
 | GET | `/api/v1/products/{id}/buying-advice` | Buy now or wait: the lowest price now compared with the last 60 days |
 | GET | `/api/v1/listings?query=&storeId=&productId=&matchStatus=&availability=&freshness=&minPrice=&maxPrice=&sort=&page=&size=` | All listings, matched or not |
 | GET | `/api/v1/listings/{id}` | One listing with freshness |
+| GET | `/api/v1/products/{id}/price-history.csv?from=&to=` | The same as a file for a spreadsheet |
 | GET | `/api/v1/listings/{id}/price-history?from=&to=` | Observations (default last 90 days, max 366 days / 1,000 points), lowest, highest, change, drops |
 | GET | `/api/v1/sources`, `/api/v1/stores` | Reference data for filters and imports |
 | GET, PATCH | `/api/v1/me` | Own name and saved preferences; change the name |
@@ -247,7 +256,7 @@ frontend build on every pull request and on `main`, then starts the image and ru
 | GET | `/api/v1/admin/alert-failures?limit=` | Alert checks that failed, with the reason and whether repeating them worked |
 | POST | `/api/v1/admin/match-reviews/{listingId}/product` | Create the product a listing has no match for (`categoryId`, `brand`, `model`, `title`) |
 | POST | `/api/v1/admin/categories` | Add a category (`name`, optional `parentId`) |
-| PATCH | `/api/v1/admin/categories/{id}` | Rename it: `{"name":"Phones"}`; the slug stays |
+| PATCH | `/api/v1/admin/categories/{id}` | Rename it: `{"name":"Phones","version":0}`; 409 if it changed since that version; the slug stays |
 | GET | `/api/v1/admin/audit-events?action=&entityType=&entityId=&page=&size=` | Who did what: review decisions, new sources, imports |
 | GET, POST | `/api/v1/shopping-lists` | The logged-in user's lists; create `{"name":"Monthly order"}` |
 | GET, PATCH, DELETE | `/api/v1/shopping-lists/{id}` | List with items (and lowest in-stock price); rename; delete |
@@ -310,6 +319,7 @@ fields such as `runId`, `listId`, `jobId`, `durationMs`, set `NEXORA_LOG_FORMAT=
 ![Price alerts and notifications](docs/screenshots/alerts.png)
 ![Partner uploading a feed](docs/screenshots/partner-feeds.png)
 ![Users and roles](docs/screenshots/users.png)
+![Grafana during a load test](docs/screenshots/grafana.png)
 
 ## Project documents
 

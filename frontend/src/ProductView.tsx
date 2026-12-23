@@ -5,6 +5,7 @@ import {
   fetchProductHistory,
   formatDateTime,
   formatMoney,
+  productHistoryFileUrl,
   type Listing,
   type ProductDetail,
   type ProductHistory,
@@ -175,6 +176,13 @@ export function ProductView({
           {!history && !historyError && <p className="status">Loading price history…</p>}
           {history && sellers.length === 0 && <p className="status">No prices recorded in this period.</p>}
           {sellers.length > 0 && <PriceChart sellers={sellers} highlighted={highlighted} />}
+          {history && sellers.length > 0 && (
+            <p>
+              <a href={productHistoryFileUrl(history)} download>
+                Download these prices (CSV)
+              </a>
+            </p>
+          )}
         </section>
       </div>
     </main>

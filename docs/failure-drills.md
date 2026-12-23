@@ -15,6 +15,7 @@ What was made to fail, what happened, and what to do. Each one is an automated t
 | A listing was matched to the wrong product | A reviewer moves it; both products' alerts are checked again | None needed | `IngestionApiIT.aWrongMatchCanBeMovedToAnotherProduct` |
 | Unclear match | The listing waits in the review queue and is not on the product page | A reviewer decides | `IngestionApiIT.variantsAreMatchedConservatively` |
 | Two reviewers decide at once | The first wins, the second gets 409 | Reload | `ReviewAuditIT.onlyOneOfTwoSimultaneousDecisionsWins` |
+| Two administrators rename one category | The first wins, the second gets 409 with the current name | Rename again | `CatalogAdminIT.ofTwoRenamesAtTheSameMomentTheSecondIsRefused` |
 | Old prices | Marked aging or stale; alerts ignore stale prices; a comparison warns or leaves them out | Import newer prices | `PriceCalculationsTest.freshnessWindows`, `ShoppingOptimizerTest.staleOffersCanBeExcluded` |
 | No shop can supply the list | The run is `INFEASIBLE` and names the item | Change the list | `ShoppingListOptimizationIT.productWithoutAnyOfferIsStoredAsAnInfeasibleRunThatNamesIt` |
 | Redis is down or hangs | Pages come from PostgreSQL and are as slow as without a cache; imports go on; the health check stays UP | None needed: asked again every 10 s | `RedisCacheIT.whenRedisStopsAnsweringPagesAndImportsWorkWithoutIt` |

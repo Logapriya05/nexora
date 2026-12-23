@@ -9,9 +9,9 @@ public final class CatalogDtos {
     private CatalogDtos() {
     }
 
-    public record CategoryDto(Long id, Long parentId, String name, String slug) {
+    public record CategoryDto(Long id, Long parentId, String name, String slug, int version) {
         public static CategoryDto from(Category c) {
-            return new CategoryDto(c.getId(), c.getParentId(), c.getName(), c.getSlug());
+            return new CategoryDto(c.getId(), c.getParentId(), c.getName(), c.getSlug(), c.getVersion());
         }
     }
 

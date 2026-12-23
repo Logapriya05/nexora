@@ -6,6 +6,8 @@ export interface Category {
   parentId: number | null
   name: string
   slug: string
+  /** Sent back with a change, so that nobody overwrites a newer one unseen. */
+  version: number
 }
 
 export interface ProductSummary {
@@ -355,12 +357,20 @@ export function fetchProduct(id: number, signal?: AbortSignal) {
 }
 
 export interface ProductHistory {
+  productId: number
+  from: string
+  to: string
   sellers: Pick<PriceHistory, 'listing' | 'points' | 'summary'>[]
 }
 
 export function fetchProductHistory(id: number, days: number, signal?: AbortSignal) {
   const from = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
   return getJson<ProductHistory>(`/api/v1/products/${id}/price-history?from=${from}`, signal)
+}
+
+/** The same prices as a file for a spreadsheet. */
+export function productHistoryFileUrl(history: ProductHistory) {
+  return `/api/v1/products/${history.productId}/price-history.csv?${new URLSearchParams({ from: history.from, to: history.to })}`
 }
 
 /** Today's lowest price compared with the last 60 days. The prices are null without enough history. */
@@ -536,8 +546,8 @@ export function createCategory(name: string, parentId: number | null) {
   return sendJson<Category>('POST', '/api/v1/admin/categories', { name, parentId })
 }
 
-export function renameCategory(id: number, name: string) {
-  return sendJson<Category>('PATCH', `/api/v1/admin/categories/${id}`, { name })
+export function renameCategory(id: number, name: string, version: number) {
+  return sendJson<Category>('PATCH', `/api/v1/admin/categories/${id}`, { name, version })
 }
 
 export const SOURCE_TYPES = ['CSV', 'PARTNER_FEED', 'PUBLIC_API', 'MOCK'] as const

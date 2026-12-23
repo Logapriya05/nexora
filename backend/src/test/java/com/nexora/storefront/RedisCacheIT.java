@@ -99,8 +99,9 @@ class RedisCacheIT {
     void aRenamedCategoryIsOnTheStartPageAtOnce() throws Exception {
         assertThat(read(HOME)).contains("\"Smartphones\"");
         Long id = jdbc.queryForObject("select id from categories where slug = 'smartphones'", Long.class);
+        Integer version = jdbc.queryForObject("select version from categories where id = ?", Integer.class, id);
         mvc.perform(patch("/api/v1/admin/categories/" + id).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Phones IT\"}")).andExpect(status().isOk());
+                .content("{\"name\":\"Phones IT\",\"version\":" + version + "}")).andExpect(status().isOk());
         assertThat(read(HOME)).contains("\"Phones IT\"");
     }
 

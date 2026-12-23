@@ -41,6 +41,8 @@ There is no minimum that fails the build: the number shows where to look, and a 
 | `QueryCountIT` | a page that needs more queries when it has more rows |
 | `OpenApiIT` | API documentation that says something else about logging in than the application does |
 | `RedisCacheIT`, `KafkaImportIT` | old prices after an import, a job that runs twice or never, and pages that need Redis or Kafka. All other tests run without the two |
+| `MetricsAccessIT` | metrics that strangers can read, or a metrics token that opens more than the metrics |
+| `CsvWriterTest` | a seller's product name that runs as a formula in a spreadsheet |
 | `MigrationIT` | migrations that need the demo data or cannot run on a database with old data |
 | `ShoppingOptimizerTest.multiStoreEqualsBruteForceOnRandomSmallCases` | a plan that is not the cheapest |
 

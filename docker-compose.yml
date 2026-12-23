@@ -2,6 +2,7 @@
 #   docker compose up -d db                      PostgreSQL only (development with Maven and npm)
 #   docker compose --profile app up -d --build   PostgreSQL + the whole app on http://localhost:8080
 #   docker compose --profile extras up -d        Redis and Kafka too; then set NEXORA_REDIS_URL and NEXORA_KAFKA_SERVERS
+#   docker compose --profile monitoring up -d    Prometheus and Grafana (http://localhost:3000); needs NEXORA_METRICS_TOKEN
 #   docker compose --profile app stop            stop (keeps data)
 #   docker compose --profile app down -v         remove containers AND the data volume (destructive)
 # Ports are published on 127.0.0.1, so other devices on the network cannot reach them.
@@ -77,6 +78,46 @@ services:
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
+  # Optional: reads the application's metrics every 10 s (DECISIONS.md D47).
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:v3.8.1
+    container_name: nexora-prometheus
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=7d"]
+    configs:
+      - source: prometheus
+        target: /etc/prometheus/prometheus.yml
+    ports:
+      - "127.0.0.1:${NEXORA_PROMETHEUS_PORT:-9090}:9090"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    mem_limit: 256m
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Optional: the dashboard "NEXORA". Anybody on this machine can look, nobody can log in or change it.
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana-oss:12.3.1
+    container_name: nexora-grafana
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/nexora-dashboards/nexora.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/nexora-dashboards:ro
+    ports:
+      - "127.0.0.1:${NEXORA_GRAFANA_PORT:-3000}:3000"
+    mem_limit: 256m
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
   app:
     profiles: ["app"]
     build: .
@@ -99,6 +140,7 @@ services:
       # Empty = not used. With the profile extras: redis://redis:6379 and kafka:29092
       NEXORA_REDIS_URL: ${NEXORA_REDIS_URL:-}
       NEXORA_KAFKA_SERVERS: ${NEXORA_KAFKA_SERVERS:-}
+      NEXORA_METRICS_TOKEN: ${NEXORA_METRICS_TOKEN:-}
       NEXORA_LOG_FORMAT: ${NEXORA_LOG_FORMAT:-}
       NEXORA_FORWARD_HEADERS: ${NEXORA_FORWARD_HEADERS:-NONE}
       NEXORA_LIMIT_LOGIN: ${NEXORA_LIMIT_LOGIN:-10}
@@ -115,6 +157,20 @@ services:
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+
+configs:
+  prometheus:
+    content: |
+      global:
+        scrape_interval: 10s
+      scrape_configs:
+        - job_name: nexora
+          metrics_path: /actuator/prometheus
+          authorization:
+            credentials: "${NEXORA_METRICS_TOKEN:-}"
+          static_configs:
+            # One of the two is always down: the app container, or a backend started with Maven on this machine.
+            - targets: ["app:8080", "host.docker.internal:${NEXORA_SERVER_PORT:-8080}"]
 
 volumes:
   nexora-db-data:

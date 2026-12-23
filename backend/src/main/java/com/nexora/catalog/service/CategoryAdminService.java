@@ -47,13 +47,21 @@ public class CategoryAdminService {
         return CategoryDto.from(category);
     }
 
-    public CategoryDto rename(Long id, String name) {
+    /**
+     * Optimistic locking: the version tells whether the administrator saw the current name. Two changes at the same moment
+     * both pass this check, and then Hibernate refuses the second one ("where version = ?").
+     */
+    public CategoryDto rename(Long id, String name, int version) {
         Category category = categories.findById(id).orElseThrow(() -> new ResourceNotFoundException("Category", id));
         String before = category.getName();
+        if (category.getVersion() != version) {
+            throw new ConflictException("The category is now called '" + before + "'; somebody changed it after you opened it");
+        }
         if (!before.equals(name.trim())) {
             category.rename(name.trim());
             events.publishEvent(new CatalogChanged());
             audit.record(AuditAction.CATEGORY_RENAMED, id, Map.of("before", before, "after", category.getName()));
+            categories.flush(); // raises the version for the answer
         }
         return CategoryDto.from(category);
     }
