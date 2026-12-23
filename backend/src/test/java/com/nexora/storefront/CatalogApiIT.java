@@ -1,4 +1,4 @@
-package com.nexora.catalog;
+package com.nexora.storefront;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.everyItem;

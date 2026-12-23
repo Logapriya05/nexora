@@ -1,7 +1,7 @@
-package com.nexora.catalog.api;
+package com.nexora.storefront.api;
 
-import com.nexora.catalog.service.HomePage;
-import com.nexora.catalog.service.HomeService.HomeDto;
+import com.nexora.storefront.service.HomePage;
+import com.nexora.storefront.service.HomeService.HomeDto;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;

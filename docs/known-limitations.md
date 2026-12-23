@@ -79,7 +79,7 @@ Honest list of what is missing or partial. Updated on 2026-12-22.
 - Multi-currency. Prices are stored with a currency code, but the lowest-price summary assumes one currency.
 - The Compose file is for one local machine: no HTTPS, no backups, one app instance. The free hosting setup sleeps when nobody
   visits and is slow to wake up ([deployment.md](deployment.md)).
-- Base images are pinned by tag, not by digest, and images are not scanned for vulnerabilities.
+- Base images are pinned by tag, not by digest, and images are not scanned for vulnerabilities. The Java and npm libraries are, every week and when they change.
 - Following a product only bookmarks it; notifications need a price alert.
 - Sorting the catalog by price computes the lowest offer of every matching product: about 150 ms with 20,000 products, against
   about 15 ms by name.

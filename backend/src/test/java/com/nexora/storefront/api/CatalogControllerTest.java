@@ -1,4 +1,4 @@
-package com.nexora.catalog.api;
+package com.nexora.storefront.api;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -11,15 +11,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.nexora.catalog.api.CatalogDtos.ProductSummaryDto;
-import com.nexora.catalog.service.CatalogService;
-import com.nexora.catalog.service.ProductSearchCriteria;
-import com.nexora.catalog.service.ProductSort;
 import com.nexora.common.api.PageResponse;
 import com.nexora.common.api.ResourceNotFoundException;
 import com.nexora.common.ratelimit.RateLimitProperties;
 import com.nexora.identity.api.SecurityConfig;
 import com.nexora.identity.service.AccountService;
+import com.nexora.storefront.api.StorefrontDtos.ProductSummaryDto;
+import com.nexora.storefront.service.CatalogService;
+import com.nexora.storefront.service.ProductSearchCriteria;
+import com.nexora.storefront.service.ProductSort;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.util.List;

@@ -1,4 +1,4 @@
-package com.nexora.catalog.service;
+package com.nexora.storefront.service;
 
 public enum ProductSort {
     /** Brand, then model. */

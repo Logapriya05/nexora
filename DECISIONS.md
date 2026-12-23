@@ -361,11 +361,13 @@ Format: context, decision, alternatives, consequences.
   added, with an audit entry that names both products. The prices belong to the listing, so they move along. Alerts of both products are checked.
 - **Alternatives:** putting the listing back into the queue (it would leave the page until somebody decides again).
 
-## D37. Module borders are tested, with one exception (2026-12-22)
-- **Context:** `catalog` used the normalizer inside `matching`, `audit` and `identity` used each other, and rules about sources were in a controller.
+## D37. Module borders are tested, without exceptions (2026-12-22, last circle removed 2026-12-23)
+- **Context:** `catalog` used the normalizer inside `matching`, `audit` and `identity` used each other, `catalog` and `pricing` used each other, and rules about sources
+  were in a controller.
 - **Decision:** The normalizer is its own package without dependencies. `audit` stores the id of a person and asks through its interface `AuditActor`, which `identity`
-  implements. `SourceService` has the rules. `ArchitectureTest` reads the imports and allows no new circle.
-- **Exception:** `catalog` and `pricing`. The price summaries on catalog pages would have to move first.
+  implements. `SourceService` has the rules. `ArchitectureTest` reads the imports and allows no circle.
+- **`storefront`:** the start page and the product pages need both products and prices, so they moved out of `catalog` into a module above both. `catalog` knows nothing about
+  prices any more. Addresses and answers of the API are unchanged.
 - **Alternatives:** ArchUnit or Spring Modulith (a dependency for a test of 40 lines); separate Maven modules (more build files, same rule).
 
 ## D38. Length and generation are identity attributes (2026-12-22)

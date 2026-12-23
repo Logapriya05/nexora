@@ -15,7 +15,7 @@ flowchart LR
       alerts["alerts<br/>one notification per drop"]
     end
     subgraph read["Shopping"]
-      catalog["catalog + pricing<br/>search, offers, history"]
+      catalog["storefront: catalog + pricing<br/>search, offers, history"]
       optimization["lists + optimization<br/>cheapest explained plan"]
     end
     mandi["mandi<br/>daily wholesale prices"]
@@ -49,7 +49,8 @@ React + TS (development: Vite on :5173 proxies /api; container: served by Spring
       |
       v
 Spring Boot modular monolith (:8080)
-  catalog   -> api (CatalogController, DTOs) -> service (CatalogService) -> domain (entities, repositories)
+  storefront -> api (CatalogController, HomeController) -> service (CatalogService, HomeService): product search, product pages, start page
+  catalog   -> domain (Category, CanonicalProduct, ProductAttribute); PackSize
   ingestion -> adapter (SourceRecordAdapter, CsvSourceAdapter; SourceFetcher, MockSellerFetcher) -> IngestionWorker (queue) -> service (IngestionService,
                ListingRecordNormalizer, ObservationPolicy, ListingImportWriter, IngestionJobRecorder) -> domain (jobs, errors)
   normalization -> ProductNormalizer [pure]: brand, model and attributes from text; used by matching, ingestion, catalog and showcase
@@ -77,8 +78,8 @@ Spring Boot modular monolith (:8080)
 PostgreSQL 16 (schema by Flyway)
 ```
 
-Modules do not depend on each other in circles; `ArchitectureTest` reads the imports and fails the build otherwise. One exception is known:
-`catalog` and `pricing` use each other, because catalog pages show prices and a price belongs to a catalog product.
+Modules do not depend on each other in circles; `ArchitectureTest` reads the imports and fails the build otherwise. `storefront` is on top: it puts
+products (`catalog`) and prices (`pricing`) together for the start page and the product pages, and nothing depends on it.
 
 
 ## Data model
@@ -96,7 +97,7 @@ later requests: session -> AccountRefreshFilter (re-reads status and roles, one 
 Unlisted paths need a login by default. 401 and 403 are Problem Details from `GlobalExceptionHandler`. See DECISIONS.md D20.
 
 ## Request flow: `GET /api/v1/products?category=electronics`
-1. `CatalogController` binds and validates params (`size` 1–50, `page` >= 0). Invalid input → 400 Problem Details.
+1. `CatalogController` (`storefront`) binds and validates params (`size` 1–50, `page` >= 0). Invalid input → 400 Problem Details.
 2. `CatalogService` (read-only transaction) expands the category to itself plus descendants,
    builds a `Specification` from the filters present, and loads one page sorted by brand, model, id.
 3. One grouped query on `listings` returns in-stock offer count and lowest price for the page's product ids.

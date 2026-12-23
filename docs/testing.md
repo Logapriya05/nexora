@@ -45,6 +45,10 @@ There is no minimum that fails the build: the number shows where to look, and a 
 
 What happens when something breaks is tested too: [failure-drills.md](failure-drills.md).
 
+## Known vulnerabilities
+The workflow [dependencies.yml](../.github/workflows/dependencies.yml) compares every Java library that ships with the application, and the npm packages, with public
+lists of known vulnerabilities: when a library changes, and every Monday. High and critical ones make it fail.
+
 ## Frontend
 `npm run lint` and `npm run build` (with type check) run in CI. There are no unit tests for the pages. CI starts the finished image and
 `scripts/smoke-test.mjs` goes through the main journey over HTTP. Pages were checked by hand with axe-core and Playwright; the results are in [DAILY_LOG.md](../DAILY_LOG.md).

@@ -407,3 +407,7 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | `./mvnw verify` | all tests pass; new: HomePageTest |
 | SpeedTest on 1,000,000 prices, home page | 691 and 813 ms before, 277 and 308 ms with the index, 8 and 5 ms when shared |
 | The same, ten visitors at once | 2.4 and 2.1 s before, 12 and 11 ms after |
+
+### The last circle between modules, and a check for known vulnerabilities
+- The start page and the product pages moved into the module `storefront`, above `catalog` and `pricing` (DECISIONS.md D37). `ArchitectureTest` has no exception any more.
+- A workflow compares the Java and npm libraries with public lists of known vulnerabilities, on changes and every Monday.

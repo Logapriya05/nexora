@@ -24,8 +24,6 @@ class ArchitectureTest {
     @Test
     void modulesDoNotDependOnEachOtherInCircles() throws IOException {
         Map<String, Set<String>> uses = dependencies();
-        // Known exception: catalog pages show prices, and a price belongs to a catalog product (docs/architecture.md).
-        uses.get("catalog").remove("pricing");
         for (String module : uses.keySet()) {
             Set<String> reachable = new HashSet<>();
             uses.get(module).forEach(next -> collect(next, uses, reachable));
