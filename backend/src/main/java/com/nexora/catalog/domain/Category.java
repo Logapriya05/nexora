@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "categories")
@@ -25,6 +26,11 @@ public class Category {
     @Column(nullable = false, unique = true)
     private String slug;
 
+    /** Raised by Hibernate with every change; an update of an older version fails. */
+    @Version
+    @Column(nullable = false)
+    private int version;
+
     protected Category() {
     }
 
@@ -42,4 +48,5 @@ public class Category {
     public Long getParentId() { return parentId; }
     public String getName() { return name; }
     public String getSlug() { return slug; }
+    public int getVersion() { return version; }
 }

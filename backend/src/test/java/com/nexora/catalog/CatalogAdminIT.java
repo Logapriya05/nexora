@@ -1,6 +1,8 @@
 package com.nexora.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,9 +10,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.nexora.catalog.domain.Category;
+import com.nexora.catalog.domain.CategoryRepository;
 import com.nexora.support.PostgresIntegrationTest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -19,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContext;
@@ -27,6 +33,7 @@ import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Categories, and products created from listings the matcher found nothing for. */
 @PostgresIntegrationTest
@@ -37,6 +44,12 @@ class CatalogAdminIT {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    CategoryRepository categories;
+
+    @Autowired
+    TransactionTemplate transaction;
 
     @AfterEach
     void deleteWhatWasCreated() {
@@ -143,10 +156,28 @@ class CatalogAdminIT {
         mvc.perform(json(post("/api/v1/admin/categories"), "{\"name\":\"it cafe snacks\"}")).andExpect(status().isConflict());
         mvc.perform(json(post("/api/v1/admin/categories"), "{\"name\":\"&&\"}")).andExpect(status().isBadRequest());
         mvc.perform(json(post("/api/v1/admin/categories"), "{\"name\":\"IT x\",\"parentId\":999999}")).andExpect(status().isNotFound());
-        mvc.perform(json(patch("/api/v1/admin/categories/" + id), "{\"name\":\"IT Snacks\"}")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("IT Snacks")).andExpect(jsonPath("$.slug").value("it-cafe-snacks"));
+        mvc.perform(json(patch("/api/v1/admin/categories/" + id), "{\"name\":\"IT Snacks\",\"version\":0}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("IT Snacks")).andExpect(jsonPath("$.slug").value("it-cafe-snacks"))
+                .andExpect(jsonPath("$.version").value(1));
+        mvc.perform(json(patch("/api/v1/admin/categories/" + id), "{\"name\":\"IT Late\",\"version\":0}")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("IT Snacks")));
+        mvc.perform(json(patch("/api/v1/admin/categories/" + id), "{\"name\":\"IT Late\"}")).andExpect(status().isBadRequest());
         assertThat(jdbc.queryForObject("select count(*) from audit_events where entity_type = 'CATEGORY' and entity_id = ?",
                 Integer.class, id)).isEqualTo(2);
+    }
+
+    /** Both read version 0 before either saves, so only the condition in the UPDATE can tell them apart. */
+    @Test
+    void ofTwoRenamesAtTheSameMomentTheSecondIsRefused() {
+        jdbc.update("insert into categories (name, slug) values ('IT race', 'it-race')");
+        Long id = jdbc.queryForObject("select id from categories where slug = 'it-race'", Long.class);
+        assertThatThrownBy(() -> transaction.executeWithoutResult(first -> {
+            Category mine = categories.findById(id).orElseThrow();
+            CompletableFuture.runAsync(() -> transaction.executeWithoutResult(
+                    second -> categories.findById(id).orElseThrow().rename("IT other"))).join();
+            mine.rename("IT mine");
+        })).isInstanceOf(OptimisticLockingFailureException.class);
+        assertThat(jdbc.queryForObject("select name from categories where id = ?", String.class, id)).isEqualTo("IT other");
     }
 
     @Test

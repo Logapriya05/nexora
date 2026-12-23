@@ -14,7 +14,7 @@ export function CategoriesView() {
   const [version, setVersion] = useState(0)
   const [name, setName] = useState('')
   const [parent, setParent] = useState('')
-  const [editing, setEditing] = useState<{ id: number; name: string } | null>(null)
+  const [editing, setEditing] = useState<{ id: number; name: string; version: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -35,11 +35,11 @@ export function CategoriesView() {
     try {
       await action()
       onDone()
-      setVersion((v) => v + 1)
     } catch (err) {
       setError((err as Error).message)
     } finally {
       setBusy(false)
+      setVersion((v) => v + 1) // also after a refusal, which often means that somebody else changed something
     }
   }
 
@@ -75,8 +75,8 @@ export function CategoriesView() {
               <tr key={c.id}>
                 <td style={{ paddingLeft: `${0.5 + depth * 1.5}rem` }}>
                   {editing?.id === c.id ? (
-                    <form className="filters" onSubmit={(e) => run(e, () => renameCategory(c.id, editing.name), () => setEditing(null))}>
-                      <input aria-label={`New name for ${c.name}`} required maxLength={120} value={editing.name} onChange={(e) => setEditing({ id: c.id, name: e.target.value })} />
+                    <form className="filters" onSubmit={(e) => run(e, () => renameCategory(c.id, editing.name, editing.version), () => setEditing(null))}>
+                      <input aria-label={`New name for ${c.name}`} required maxLength={120} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
                       <button type="submit" disabled={busy}>
                         Save
                       </button>
@@ -91,7 +91,7 @@ export function CategoriesView() {
                 <td className="muted">{c.slug}</td>
                 <td>
                   {editing?.id !== c.id && (
-                    <button type="button" className="link" aria-label={`Rename ${c.name}`} onClick={() => setEditing({ id: c.id, name: c.name })}>
+                    <button type="button" className="link" aria-label={`Rename ${c.name}`} onClick={() => setEditing({ id: c.id, name: c.name, version: c.version })}>
                       Rename
                     </button>
                   )}

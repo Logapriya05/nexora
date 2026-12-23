@@ -1,12 +1,16 @@
 package com.nexora.storefront;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -143,6 +147,17 @@ class CatalogApiIT {
                 .andExpect(jsonPath("$.sellers[1].points[*].price", is(List.of(24999.00, 22999.00))))
                 .andExpect(jsonPath("$.sellers[1].summary.priceDrops").value(1));
         mvc.perform(get("/api/v1/products/999/price-history")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void productPriceHistoryCanBeDownloadedForASpreadsheet() throws Exception {
+        mvc.perform(get("/api/v1/products/1/price-history.csv?from=2026-11-30T00:00:00Z&to=2026-12-16T00:00:00Z")).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"nexora-prices-1.csv\""))
+                .andExpect(content().string(startsWith("\uFEFF\"observed_at\",\"store\",\"listing_title\",\"price\",\"currency\",\"simulated\"\r\n")))
+                .andExpect(content().string(containsString(",24999.00,\"INR\",\"true\"\r\n")));
+        mvc.perform(get("/api/v1/products/999/price-history.csv")).andExpect(status().isNotFound())
+                .andExpect(content().contentType("application/problem+json"));
     }
 
     @Test

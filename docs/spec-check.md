@@ -27,7 +27,7 @@ Checked on 2026-12-22. Test names are classes in `backend/src/test`.
 | Low-confidence listings | Held for review; a reviewer can create the product (D29) or correct an earlier decision (D36) |
 | Search, filters, sorting, paging, lists, follow, alerts | Built. Alerts appear in the app, not by email |
 | Optimizer | Greedy baseline, single store, bounded exhaustive search. Delivery region and stock quantity are not modelled |
-| Security: hashing, ownership, roles, audit, rate limits, upload limits | Built. There is no file export, so formula injection does not apply |
+| Security: hashing, ownership, roles, audit, rate limits, upload limits | Built. The CSV export makes formulas harmless (D45) |
 | Metrics of section 9 | Built, with the cache hit ratio when Redis is used. List in [api-examples.md](api-examples.md#metrics) |
 | Failure cases of section 9 | Each has a test: Redis unavailable, source timeout and 429, bad row, duplicate feed, failed transaction, low confidence, partial batch, stale price, no feasible plan. Details: [failure-drills.md](failure-drills.md) |
 | Load test | [performance/README.md](performance/README.md#load-test) |

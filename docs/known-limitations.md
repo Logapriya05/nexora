@@ -93,7 +93,7 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
   about 15 ms by name. With Redis only the first visitor waits.
 - The load test ran on one machine that also ran the database and the test itself, for 15 to 20 seconds. It says nothing about
   longer runs or real networks.
-- Metrics are read at `/actuator/metrics`. They restart at zero with the application, and there are no dashboards or alerts on them.
+- Metrics are read at `/actuator/metrics`. They restart at zero with the application. The Grafana dashboard is for a local machine; the live site has none, and nothing sends a warning.
 
 ## Data
 - The daily prices of the live site are calculated, not collected. They follow plausible patterns but say nothing about real shops.

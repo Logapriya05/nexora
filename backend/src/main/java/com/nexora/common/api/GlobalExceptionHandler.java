@@ -5,6 +5,7 @@ import java.net.URI;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -47,6 +48,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setTitle("Conflict");
         problem.setType(URI.create("https://nexora.local/problems/conflict"));
         return problem;
+    }
+
+    /** Two people saved the same row at the same moment, and this one was second. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail handleStaleChange(OptimisticLockingFailureException ex) {
+        return handleConflict(new ConflictException("Somebody else changed this at the same time; reload and try again"));
     }
 
     @ExceptionHandler(TooManyRequestsException.class)

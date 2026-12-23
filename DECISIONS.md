@@ -463,3 +463,27 @@ Format: context, decision, alternatives, consequences.
 - **Alternatives:** price-change events for the alerts (D23: they are saved together with the price, and an event would only make that weaker); carrying the file in the message (up to 5 MB, and a second truth).
 - **Consequences:** a job can wait 30 s when Kafka is down, and an upload up to one second. Imports of the same source can overlap if the worker helps out; that is safe, because rows are
   deduplicated and an older price never replaces a newer one. The broker takes about 180 MB of memory, and `apache/kafka-native` is meant for development, not production.
+
+## D45. Price history as a CSV file, with formulas switched off (2026-12-23)
+- **Context:** The price history could only be looked at. A spreadsheet is the usual next step, and store and product names in it come from sellers. A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@`
+  as a formula, which can send data to a stranger (CSV injection).
+- **Decision:** `GET /products/{id}/price-history.csv` with the same limits as the JSON answer. `CsvWriter` puts an apostrophe in front of a text that starts like a formula, also after spaces, tabs or line breaks,
+  and quotes every text. Numbers are written as numbers. Each line says whether the price is simulated.
+- **Alternatives:** removing the character (changes names silently); an Excel file (another library).
+- **Consequences:** such a name keeps its apostrophe if the file is read by a program. The file is for people, not for importing it again.
+
+## D46. Optimistic locking for categories (2026-12-23)
+- **Context:** Two administrators could open the same category, and the second one to save replaced the first one's name without seeing it. Nobody waits in the database here: minutes pass between reading and saving,
+  so a row lock (D21) cannot help.
+- **Decision:** `categories.version` (V19, `@Version`). The page sends back the version it read; a different one is answered with 409 and the current name. If two saves arrive at the same moment, both see the old version, and
+  the condition `where version = ?` in Hibernate's update refuses the second.
+- **Not used elsewhere:** listings keep row locks, because imports update them all the time and would collide with reviewers (D21). Lists and alerts have one owner.
+- **Consequences:** `version` is required when renaming a category, which is a change for other clients of the API.
+
+## D47. Prometheus and Grafana as an option, read with a token (2026-12-23)
+- **Context:** The metrics existed (D17), but only as single numbers that restart at zero.
+- **Decision:** the Compose profile `monitoring` starts Prometheus (keeps 7 days) and Grafana with one ready dashboard from `monitoring/`. Prometheus cannot log in with a session, so `/actuator/prometheus` has a filter chain of
+  its own that accepts one token, `NEXORA_METRICS_TOKEN`. Without a token it is closed. The token opens nothing else.
+- **Request times** are counted at nine limits from 10 ms to 5 s, which is enough for a 95 % line and much smaller than Micrometer's full histogram. Below 10 ms the line is an estimate.
+- **Alternatives:** an open endpoint (tells strangers about traffic and errors); a second port for the metrics (the health check of the hosting would move with it).
+- **Consequences:** Grafana takes about 160 MB of memory and Prometheus 25 MB, and both images together are a download of about 350 MB. Not used on the live site.
