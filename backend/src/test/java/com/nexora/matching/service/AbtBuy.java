@@ -41,7 +41,7 @@ final class AbtBuy {
         Set<String> brands = new HashSet<>();
         for (Map<String, String> r : read("buy.csv")) {
             data.listings.add(new Row(r.get("id"), r.get("name"), r.get("manufacturer")));
-            brands.add(ProductNormalizer.normalizeBrand(r.get("manufacturer")));
+            brands.add(ProductNormalizer.brandKey(r.get("manufacturer")));
         }
         for (Map<String, String> r : read("abt.csv")) {
             Matcher m = MODEL.matcher(r.get("name"));
@@ -66,7 +66,7 @@ final class AbtBuy {
         List<String> words = List.of(ProductNormalizer.normalizeText(name).split(" "));
         for (int n = Math.min(4, words.size()); n > 0; n--) {
             String start = String.join(" ", words.subList(0, n));
-            if (!start.isEmpty() && brands.contains(start)) {
+            if (!start.isEmpty() && brands.contains(ProductNormalizer.brandKey(start))) {
                 return start;
             }
         }

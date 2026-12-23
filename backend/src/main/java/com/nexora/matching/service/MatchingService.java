@@ -85,14 +85,15 @@ public class MatchingService {
     /** Automatic matching for a new or changed listing. The listing must already be saved. */
     @Transactional
     public MatchDecision matchAutomatically(Listing listing) {
-        String brand = ProductNormalizer.normalizeBrand(listing.getBrand());
+        String brand = ProductNormalizer.brandKey(listing.getBrand());
+        List<String> shorterBrands = ProductNormalizer.shorterBrandKeys(listing.getBrand());
         List<ProductMatcher.Candidate> candidates = brand.isEmpty() ? List.of()
-                : candidatesOf(listing.getBrand()).stream()
+                : candidatesOf(listing.getBrand(), shorterBrands).stream()
                         .map(MatchingService::toCandidate)
                         .toList();
         String model = listing.getModel() == null ? null : ProductNormalizer.compactModel(listing.getModel());
         ProductMatcher.ListingIdentity identity = new ProductMatcher.ListingIdentity(
-                brand, model, ProductNormalizer.titleTokens(listing.getTitle()), listing.getIdentityAttributes());
+                brand, shorterBrands, model, ProductNormalizer.titleTokens(listing.getTitle()), listing.getIdentityAttributes());
 
         ProductMatcher.Result result = matcher.match(identity, candidates);
         MatchDecisionType type = switch (result.outcome()) {
@@ -193,7 +194,7 @@ public class MatchingService {
      */
     @Transactional
     public CreatedProduct createProduct(Long listingId, NewProduct request, Long reviewerId) {
-        String brand = ProductNormalizer.normalizeBrand(request.brand());
+        String brand = ProductNormalizer.brandKey(request.brand());
         String model = ProductNormalizer.compactModel(request.model());
         String title = ProductNormalizer.normalizeText(request.title());
         if (brand.isEmpty() || model.isEmpty() || title.isEmpty()) {
@@ -205,7 +206,7 @@ public class MatchingService {
         Category category = categories.findById(request.categoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("Category", request.categoryId()));
         String displayBrand = ProductNormalizer.cleanDisplayText(request.brand());
-        for (CanonicalProduct existing : candidatesOf(displayBrand)) {
+        for (CanonicalProduct existing : candidatesOf(displayBrand, List.of())) {
             if (ProductNormalizer.compactModel(existing.getModel()).equals(model)
                     && attributesOf(existing).equals(listing.getIdentityAttributes())) {
                 throw new ConflictException("Product " + existing.getId() + " (" + existing.getNormalizedTitle()
@@ -219,7 +220,7 @@ public class MatchingService {
                 "manual review: new product created from this listing", reviewerId, clock.instant()));
 
         int matched = 1;
-        for (Listing waiting : listings.findPendingByBrandForUpdate(displayBrand, PageRequest.of(0, REMATCH_LIMIT))) {
+        for (Listing waiting : listings.findPendingByBrandForUpdate(displayBrand, brand, PageRequest.of(0, REMATCH_LIMIT))) {
             if (!waiting.getId().equals(listingId)
                     && matchAutomatically(waiting).getDecision() == MatchDecisionType.AUTO_MATCHED) {
                 matched++;
@@ -230,12 +231,11 @@ public class MatchingService {
         return new CreatedProduct(product.getId(), matched);
     }
 
-    /** Both spellings, because a product may be stored as "H&M" while the normalized brand is "h m". */
-    private List<CanonicalProduct> candidatesOf(String brand) {
-        Set<String> spellings = new HashSet<>();
-        spellings.add(ProductNormalizer.normalizeBrand(brand));
-        spellings.add(brand.trim().toLowerCase(Locale.ROOT));
-        return products.findCandidatesByBrand(spellings, ProductStatus.ACTIVE);
+    /** By key, and by the plain name for scripts whose letters the database may see differently than Java. */
+    private List<CanonicalProduct> candidatesOf(String brand, List<String> shorterBrands) {
+        Set<String> keys = new HashSet<>(shorterBrands);
+        keys.add(ProductNormalizer.brandKey(brand));
+        return products.findCandidatesByBrand(keys, brand.trim().toLowerCase(Locale.ROOT), ProductStatus.ACTIVE);
     }
 
     private Listing lock(Long listingId) {

@@ -22,7 +22,7 @@ class ProductMatcherTest {
     private static final List<Candidate> PHONES = List.of(X2_128, X2_256);
 
     private static ListingIdentity listing(String title, String model, Map<String, String> attributes) {
-        return new ListingIdentity("novatek", model == null ? null : ProductNormalizer.compactModel(model),
+        return new ListingIdentity("novatek", List.of(), model == null ? null : ProductNormalizer.compactModel(model),
                 ProductNormalizer.titleTokens(title), attributes);
     }
 
@@ -64,7 +64,7 @@ class ProductMatcherTest {
     void modelFoundInTitleCanAutoMatch() {
         Candidate rice = new Candidate(6, "Harvest Gold", "Basmati Rice 5kg", "harvest gold basmati rice 5kg",
                 Map.of("net_weight_g", "5000"));
-        Result r = new ProductMatcher(0.85, 0.50).match(new ListingIdentity("harvest gold", null,
+        Result r = new ProductMatcher(0.85, 0.50).match(new ListingIdentity("harvestgold", List.of(), null,
                 ProductNormalizer.titleTokens("Harvest Gold Basmati Rice 5 kg"), Map.of("net_weight_g", "5000")),
                 List.of(rice));
         assertThat(r.outcome()).isEqualTo(Outcome.AUTO_MATCH);
@@ -121,5 +121,19 @@ class ProductMatcherTest {
         assertThat(ProductMatcher.isModelCode("Nova15")).isFalse();
         assertThat(ProductMatcher.isModelCode("Z5 Lite 2026")).isFalse();
         assertThat(ProductMatcher.isModelCode("WH-1000XM4")).isTrue();
+    }
+
+    @Test
+    void aSimilarMakerIsSuggestedButNeverLinked() {
+        Candidate camera = new Candidate(20, "Novatek", "DSCW150", "novatek camera dscw150", Map.of());
+        ListingIdentity listing = new ListingIdentity("novatekcameras", List.of("novatek"), null,
+                ProductNormalizer.titleTokens("Novatek DSCW150 Camera"), Map.of());
+        Result r = matcher.match(listing, List.of(camera));
+        assertThat(r.outcome()).isEqualTo(Outcome.REVIEW);
+        assertThat(r.reasons()).anyMatch(s -> s.contains("maker is only similar to 'Novatek'"));
+
+        Candidate exact = new Candidate(21, "Novatek Cameras", "DSCW150", "novatek camera dscw150", Map.of());
+        assertThat(matcher.match(listing, List.of(camera, exact)).productId()).isEqualTo(21L);
+        assertThat(matcher.match(listing, List.of(camera, exact)).outcome()).isEqualTo(Outcome.AUTO_MATCH);
     }
 }

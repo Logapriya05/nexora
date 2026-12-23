@@ -20,8 +20,8 @@ class ProductNormalizerTest {
 
     @Test
     void brandAliasesAndModelCodesCompareEqual() {
-        assertThat(ProductNormalizer.normalizeBrand("Pure Leaf")).isEqualTo("pureleaf");
-        assertThat(ProductNormalizer.normalizeBrand("HARVEST-GOLD")).isEqualTo("harvest gold");
+        assertThat(ProductNormalizer.brandKey("Pure Leaf")).isEqualTo("pureleaf");
+        assertThat(ProductNormalizer.brandKey("HARVEST-GOLD")).isEqualTo("harvestgold");
         assertThat(ProductNormalizer.compactModel("Z5-Lite")).isEqualTo(ProductNormalizer.compactModel("z5 lite"));
     }
 
@@ -99,5 +99,21 @@ class ProductNormalizerTest {
         assertThat(ProductNormalizer.extractAttributes("Rice", "X", null, null, "1 kg").attributes())
                 .containsEntry("net_weight_g", "1000");
         assertThat(ProductNormalizer.extractAttributes("Rice", "X", null, null, "large").conflicts()).isNotEmpty();
+    }
+
+    @Test
+    void aMakerHasOneKeyHoweverItIsWritten() {
+        assertThat(ProductNormalizer.brandKey("LG Electronics, Inc.")).isEqualTo("lg");
+        assertThat(ProductNormalizer.brandKey("Tom Tom")).isEqualTo(ProductNormalizer.brandKey("TomTom"));
+        assertThat(ProductNormalizer.brandKey("Systems Inc")).isEqualTo("systems");
+        assertThat(ProductNormalizer.brandKey("LG Chem")).isNotEqualTo("lg");
+        assertThat(ProductNormalizer.brandKey(null)).isEmpty();
+    }
+
+    @Test
+    void shorterNamesOfAMakerStartWithTheLongest() {
+        assertThat(ProductNormalizer.shorterBrandKeys("Sony Computer Entertainment Inc")).containsExactly("sonycomputer", "sony");
+        assertThat(ProductNormalizer.shorterBrandKeys("Sony")).isEmpty();
+        assertThat(ProductNormalizer.shorterBrandKeys("T Fal")).isEmpty();
     }
 }

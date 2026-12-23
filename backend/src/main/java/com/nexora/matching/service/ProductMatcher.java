@@ -19,6 +19,8 @@ import java.util.Set;
  *       5 kg vs 1 kg) is excluded outright. Similar names never override a variant difference.</li>
  *   <li>Score = 0.30 brand + 0.35 model + 0.20 attribute agreement + 0.15 title similarity. A model that is only
  *       found in the title counts in full if it is a maker's code (DSC-W150), and 0.7 if it is a name (Z5 Lite).</li>
+ *   <li>If no product has the listing's maker, products of a shorter name of it ("Canon" for "Canon Camcorders") are
+ *       compared instead, for a suggestion only.</li>
  *   <li>Auto-match only when the score reaches the auto threshold, the model matches, no identity
  *       attribute is missing on either side, and no other candidate is within {@link #AMBIGUITY_MARGIN}.</li>
  *   <li>Otherwise the best candidate is suggested for manual review, or, below the review
@@ -27,7 +29,7 @@ import java.util.Set;
  */
 public final class ProductMatcher {
 
-    public static final String RULE_VERSION = "rules-v3";
+    public static final String RULE_VERSION = "rules-v4";
     static final double BRAND_WEIGHT = 0.30;
     static final double MODEL_WEIGHT = 0.35;
     static final double ATTRIBUTE_WEIGHT = 0.20;
@@ -37,8 +39,12 @@ public final class ProductMatcher {
 
     public enum Outcome { AUTO_MATCH, REVIEW, NO_CANDIDATE }
 
-    /** The incoming listing, already normalized. model is compact (see ProductNormalizer.compactModel) or null. */
-    public record ListingIdentity(String brand, String model, List<String> titleTokens, Map<String, String> attributes) {
+    /**
+     * The incoming listing, already normalized. model is compact (see ProductNormalizer.compactModel) or null; brandKey
+     * and shorterBrandKeys come from the methods of the same names.
+     */
+    public record ListingIdentity(String brandKey, List<String> shorterBrandKeys, String model, List<String> titleTokens,
+                                  Map<String, String> attributes) {
     }
 
     /** A canonical product as stored: display brand/model, normalized title, normalized attributes. */
@@ -67,10 +73,15 @@ public final class ProductMatcher {
     public Result match(ListingIdentity listing, List<Candidate> candidates) {
         List<String> reasons = new ArrayList<>();
         List<Scored> scored = new ArrayList<>();
-        for (Candidate c : candidates) {
-            if (!ProductNormalizer.normalizeBrand(c.brand()).equals(listing.brand())) {
-                continue;
+        List<Candidate> sameBrand = ofBrand(candidates, listing.brandKey());
+        boolean brandShortened = false;
+        for (String shorter : listing.shorterBrandKeys()) {
+            if (sameBrand.isEmpty()) {
+                sameBrand = ofBrand(candidates, shorter);
+                brandShortened = true;
             }
+        }
+        for (Candidate c : sameBrand) {
             List<String> conflicts = conflicts(listing.attributes(), c.attributes());
             if (!conflicts.isEmpty()) {
                 reasons.add("product " + c.productId() + " excluded: " + String.join(", ", conflicts));
@@ -79,7 +90,7 @@ public final class ProductMatcher {
             scored.add(score(listing, c));
         }
         if (scored.isEmpty()) {
-            reasons.add(0, "no compatible product for brand '" + listing.brand() + "'");
+            reasons.add(0, "no compatible product for brand '" + listing.brandKey() + "'");
             return new Result(Outcome.NO_CANDIDATE, null, null, reasons);
         }
         scored.sort(Comparator.comparingDouble(Scored::score).reversed()
@@ -93,6 +104,9 @@ public final class ProductMatcher {
             return new Result(Outcome.NO_CANDIDATE, null, score, reasons);
         }
         List<String> blockers = new ArrayList<>();
+        if (brandShortened) {
+            blockers.add("maker is only similar to '" + best.candidate().brand() + "'");
+        }
         if (best.score() < autoThreshold) {
             blockers.add("score below auto threshold " + autoThreshold);
         }
@@ -115,6 +129,10 @@ public final class ProductMatcher {
         }
         reasons.addAll(blockers);
         return new Result(Outcome.REVIEW, best.candidate().productId(), score, reasons);
+    }
+
+    private static List<Candidate> ofBrand(List<Candidate> candidates, String brandKey) {
+        return candidates.stream().filter(c -> ProductNormalizer.brandKey(c.brand()).equals(brandKey)).toList();
     }
 
     /** Keys present on both sides with different values. Used by matching and by reviewer approval. */

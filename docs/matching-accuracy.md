@@ -50,3 +50,16 @@ listings, split by id, agree: 105 of 105 and 98 of 100 automatic links are right
 - One category (electronics), two American shops, names from before 2010. Indian groceries or phones may differ.
 - Every listing came without a model column. With one, more should be linked; that was not measured.
 - A code followed by a separate suffix (`DSC-W150/B`) can be linked to the product without it if neither side states what the suffix means.
+
+## Blind test: plan
+Written and pushed before any of the new names were downloaded. Rules: `rules-v4`, as in this commit.
+
+- **Listings:** USDA FoodData Central, branded foods, October 2026: brand name (or the owner's name if there is none), description, package weight.
+  Title = brand, description, package weight. No model column.
+- **Catalog:** Open Food Facts, dump of 23 December 2026: first brand, product name, quantity. Model = product name without the brand in front of it.
+  Records created or last changed by the USDA import are left out, because their names would be copies. So are records without brand or name.
+- **Truth:** the same barcode, leading zeros removed. If the USDA has several versions of a barcode, the newest counts.
+- **Sample:** groups of barcodes with the same first 7 digits (of 13), in the order of the SHA-256 of these digits, whole groups, until 2,000 listings have
+  their product in the catalog. All listings and all catalog products of these groups take part, also listings without a product.
+- **Counting:** a link to another barcode is wrong, even if the product looks the same.
+- **Reported:** the first complete run, whatever it says. Only errors in reading the files may be corrected, and would be named here.

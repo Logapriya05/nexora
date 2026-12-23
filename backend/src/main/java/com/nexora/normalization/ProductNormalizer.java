@@ -34,10 +34,12 @@ public final class ProductNormalizer {
     public static final String GENERATION = "generation";
 
     /** Known spellings of the same brand. Keys and values are already normalized text. */
-    private static final Map<String, String> BRAND_ALIASES = Map.of(
-            "auralis audio", "auralis",
-            "pure leaf", "pureleaf",
-            "harvestgold", "harvest gold");
+    private static final Map<String, String> BRAND_ALIASES = Map.of("auralis audio", "auralis");
+
+    /** Words behind a maker's name that do not make it another maker. The same list is in V20__brand_key.sql. */
+    private static final Set<String> COMPANY_WORDS = Set.of("inc", "incorporated", "corp", "corporation", "co", "company",
+            "ltd", "limited", "llc", "llp", "plc", "gmbh", "pvt", "private", "electronics", "electronic", "systems",
+            "technologies", "technology", "industries");
 
     private static final Map<String, String> COLOR_ALIASES = Map.ofEntries(
             Map.entry("black", "black"), Map.entry("white", "white"), Map.entry("blue", "blue"),
@@ -82,9 +84,35 @@ public final class ProductNormalizer {
         return s.isEmpty() ? null : s;
     }
 
-    public static String normalizeBrand(String brand) {
-        String s = normalizeText(brand);
-        return BRAND_ALIASES.getOrDefault(s, s);
+    /** The same for every spelling of a maker: "LG Electronics Inc." and "LG" are "lg", "Tom Tom" is "tomtom". */
+    public static String brandKey(String brand) {
+        return String.join("", brandWords(brand));
+    }
+
+    /**
+     * Keys of the shorter names a longer one starts with: "Canon Camcorders" may be a line of "Canon". It may also be
+     * another maker, so this is good enough for a suggestion and never for an automatic match.
+     */
+    public static List<String> shorterBrandKeys(String brand) {
+        List<String> words = brandWords(brand);
+        List<String> keys = new ArrayList<>();
+        for (int n = words.size() - 1; n > 0; n--) {
+            String key = String.join("", words.subList(0, n));
+            if (key.length() > 1) {
+                keys.add(key);
+            }
+        }
+        return keys;
+    }
+
+    private static List<String> brandWords(String brand) {
+        String s = normalizeText(brand).replace('.', ' ');
+        List<String> words = Arrays.asList(BRAND_ALIASES.getOrDefault(s, s).split(" "));
+        int end = words.size();
+        while (end > 1 && COMPANY_WORDS.contains(words.get(end - 1))) {
+            end--;
+        }
+        return words.subList(0, end);
     }
 
     /** Model codes compare without spaces or punctuation: "Z5-Lite", "z5 lite" and "Z5LITE" are equal. */
