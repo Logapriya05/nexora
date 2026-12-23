@@ -15,7 +15,8 @@ public class RedisKafkaContainers implements ApplicationContextInitializer<Confi
 
     /** Same images as docker-compose.yml. */
     public static final GenericContainer<?> REDIS = new GenericContainer<>("redis:8-alpine").withExposedPorts(6379);
-    public static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka-native:4.1.1");
+    /** A second try, because the container sometimes runs its start script while it is still being written ("Text file busy"). */
+    public static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka-native:4.1.1").withStartupAttempts(3);
 
     @Override
     public void initialize(ConfigurableApplicationContext context) {
