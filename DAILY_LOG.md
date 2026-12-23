@@ -484,3 +484,13 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | `./mvnw test` and the integration tests, side by side | 634 tests pass (469 + 165), 7 of them new |
 | Account page in a browser as demo visitor and with a password | the file downloads, the demo account is gone afterwards, a wrong password is refused |
 | Database copied and restored into a new one | every table, constraint, index and id counter the same; the application starts on it |
+
+### Makers written differently, and two blind tests
+- One key for the spellings of a maker (DECISIONS.md D54, migration V20), stricter rules for product names (D55). Numbers and plans: docs/matching-accuracy.md.
+
+| Command or check | Result |
+|---|---|
+| First blind test, groceries, `rules-v4` | 49 of 106 automatic links right; the rules were too loose for names without a code |
+| Second blind test, 420,762 unused grocery names, `rules-v5` | 217 of 291 automatic links right, 0.4 % of the listings linked |
+| Electronics, `rules-v5` | 172 of 174 automatic links right, right product linked or suggested for 81.3 % |
+| `./mvnw verify` | 641 tests pass (474 + 167), 7 of them new |
