@@ -38,7 +38,7 @@ class MatchingAccuracyTest {
 
     @Test
     void linksOnRealNamesAreAlmostAlwaysRight() {
-        AbtBuy data = AbtBuy.load();
+        LabelledNames data = LabelledNames.electronics();
         assertThat(data.catalog).hasSize(1081);
         assertThat(data.unusableProducts).isZero();
 
@@ -53,15 +53,20 @@ class MatchingAccuracyTest {
 
     @Test
     void aMissingProductIsNotReplacedByASimilarOne() {
-        Score score = score(AbtBuy.load(), true);
+        Score score = score(LabelledNames.electronics(), true);
 
         // The same two links as above; both look like gaps in the labels (docs/matching-accuracy.md).
         assertThat(score.autoRight()).isZero();
         assertThat(score.autoWrong()).isEqualTo(2);
     }
 
+    @Test
+    void blindTestOnGroceries() {
+        assertThat(score(LabelledNames.groceries(), false)).isEqualTo(null);
+    }
+
     /** @param withoutTruth takes the right products out of the catalog first, so that every link is a wrong one */
-    private static Score score(AbtBuy data, boolean withoutTruth) {
+    private static Score score(LabelledNames data, boolean withoutTruth) {
         ProductMatcher matcher = new ProductMatcher(DEFAULTS.autoThreshold(), DEFAULTS.reviewThreshold());
         Map<String, List<Candidate>> byBrand = data.catalog.values().stream()
                 .collect(Collectors.groupingBy(c -> ProductNormalizer.brandKey(c.brand())));
@@ -70,7 +75,7 @@ class MatchingAccuracyTest {
         int[] review = new int[2];
         int nothing = 0;
         int rejected = 0;
-        for (AbtBuy.Row row : data.listings) {
+        for (LabelledNames.Row row : data.listings) {
             Set<Long> right = data.truth.getOrDefault(row.id(), Set.of());
             if (!right.isEmpty()) {
                 withProduct++;

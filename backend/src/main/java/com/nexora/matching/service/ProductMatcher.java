@@ -9,6 +9,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Conservative, explainable matching of one listing against candidate canonical products.
@@ -18,7 +21,9 @@ import java.util.Set;
  *   <li>A candidate whose identity attribute differs from the listing's (256 GB vs 128 GB,
  *       5 kg vs 1 kg) is excluded outright. Similar names never override a variant difference.</li>
  *   <li>Score = 0.30 brand + 0.35 model + 0.20 attribute agreement + 0.15 title similarity. A model that is only
- *       found in the title counts in full if it is a maker's code (DSC-W150), and 0.7 if it is a name (Z5 Lite).</li>
+ *       found in the title counts in full if it is a maker's code (DSC-W150). A name (Z5
+ *       Lite) counts in full if both titles use the same words and state more than a colour. Otherwise it counts 0.7
+ *       and the listing goes to review.</li>
  *   <li>If no product has the listing's maker, products of a shorter name of it ("Canon" for "Canon Camcorders") are
  *       compared instead, for a suggestion only.</li>
  *   <li>Auto-match only when the score reaches the auto threshold, the model matches, no identity
@@ -29,13 +34,15 @@ import java.util.Set;
  */
 public final class ProductMatcher {
 
-    public static final String RULE_VERSION = "rules-v4";
+    public static final String RULE_VERSION = "rules-v5";
     static final double BRAND_WEIGHT = 0.30;
     static final double MODEL_WEIGHT = 0.35;
     static final double ATTRIBUTE_WEIGHT = 0.20;
     static final double TITLE_WEIGHT = 0.15;
     static final double MODEL_IN_TITLE_CREDIT = 0.7;
     static final double AMBIGUITY_MARGIN = 0.05;
+
+    private static final Pattern SIZE = Pattern.compile("\\d+(\\.\\d+)?(gb|tb|kg|g|ml|l|ltr)");
 
     public enum Outcome { AUTO_MATCH, REVIEW, NO_CANDIDATE }
 
@@ -47,16 +54,21 @@ public final class ProductMatcher {
                                   Map<String, String> attributes) {
     }
 
-    /** A canonical product as stored: display brand/model, normalized title, normalized attributes. */
-    public record Candidate(long productId, String brand, String model, String normalizedTitle,
-                            Map<String, String> attributes) {
+    /** A canonical product: display brand and model, attributes, and the comparable forms, built once for all listings. */
+    public record Candidate(long productId, String brand, String model, Map<String, String> attributes, String brandKey,
+                            String compactModel, List<String> brandTokens, List<String> titleTokens) {
+
+        public Candidate(long productId, String brand, String model, String normalizedTitle, Map<String, String> attributes) {
+            this(productId, brand, model, attributes, ProductNormalizer.brandKey(brand), ProductNormalizer.compactModel(model),
+                    ProductNormalizer.titleTokens(brand), ProductNormalizer.titleTokens(normalizedTitle));
+        }
     }
 
     public record Result(Outcome outcome, Long productId, BigDecimal score, List<String> reasons) {
     }
 
     private record Scored(Candidate candidate, double score, boolean modelExact, boolean modelFound,
-                          Set<String> missing, Set<String> extra) {
+                          List<String> nameDoubts, Set<String> missing, Set<String> extra) {
     }
 
     private final double autoThreshold;
@@ -113,6 +125,7 @@ public final class ProductMatcher {
         if (!best.modelFound()) {
             blockers.add("model not found in listing");
         }
+        blockers.addAll(best.nameDoubts());
         if (!best.missing().isEmpty()) {
             blockers.add("listing does not state " + String.join(", ", best.missing()));
         }
@@ -131,8 +144,44 @@ public final class ProductMatcher {
         return new Result(Outcome.REVIEW, best.candidate().productId(), score, reasons);
     }
 
+    /**
+     * A name in the title ("Whole Milk") is weak evidence. Any other word can make it another product ("Lactose Free Whole
+     * Milk"), and without a size nobody can tell the small pack from the large one.
+     */
+    private static List<String> doubtsAboutName(ListingIdentity listing, Candidate c) {
+        List<String> doubts = new ArrayList<>();
+        Set<String> ofListing = describingWords(listing.titleTokens());
+        Set<String> ofProduct = describingWords(c.titleTokens());
+        ofProduct.addAll(c.brandTokens());
+        Set<String> onlyListing = new TreeSet<>(ofListing);
+        onlyListing.removeAll(ofProduct);
+        ofListing.addAll(c.brandTokens());
+        Set<String> onlyProduct = new TreeSet<>(ofProduct);
+        onlyProduct.removeAll(ofListing);
+        if (!onlyListing.isEmpty()) {
+            doubts.add("only the listing says " + String.join(" ", onlyListing));
+        }
+        if (!onlyProduct.isEmpty()) {
+            doubts.add("only the product says " + String.join(" ", onlyProduct));
+        }
+        if (!statesMoreThanColour(listing.attributes()) || !statesMoreThanColour(c.attributes())) {
+            doubts.add("a size is not stated on both sides");
+        }
+        return doubts;
+    }
+
+    /** "Chunk White Albacore Tuna" states a colour, but not which tin it is. */
+    private static boolean statesMoreThanColour(Map<String, String> attributes) {
+        return attributes.keySet().stream().anyMatch(key -> !key.equals(ProductNormalizer.COLOR));
+    }
+
+    /** Without sizes such as 500g: they are compared as attributes, where 0.5 kg is the same. */
+    private static Set<String> describingWords(List<String> tokens) {
+        return tokens.stream().filter(t -> !SIZE.matcher(t).matches()).collect(Collectors.toCollection(HashSet::new));
+    }
+
     private static List<Candidate> ofBrand(List<Candidate> candidates, String brandKey) {
-        return candidates.stream().filter(c -> ProductNormalizer.brandKey(c.brand()).equals(brandKey)).toList();
+        return candidates.stream().filter(c -> c.brandKey().equals(brandKey)).toList();
     }
 
     /** Keys present on both sides with different values. Used by matching and by reviewer approval. */
@@ -148,13 +197,14 @@ public final class ProductMatcher {
     }
 
     private static Scored score(ListingIdentity listing, Candidate c) {
-        String productModel = ProductNormalizer.compactModel(c.model());
+        String productModel = c.compactModel();
         boolean modelExact = listing.model() != null && listing.model().equals(productModel);
         int modelAt = modelExact ? -1 : indexOfModel(listing.titleTokens(), productModel);
         boolean modelInTitle = modelAt >= 0;
         boolean codeInTitle = modelInTitle && isModelCode(c.model())
                 && !namesAnotherProduct(listing.titleTokens().subList(0, modelAt));
-        double modelScore = modelExact || codeInTitle ? 1.0 : modelInTitle ? MODEL_IN_TITLE_CREDIT : 0.0;
+        List<String> nameDoubts = modelInTitle && !codeInTitle ? doubtsAboutName(listing, c) : List.of();
+        double modelScore = modelExact || modelInTitle && nameDoubts.isEmpty() ? 1.0 : modelInTitle ? MODEL_IN_TITLE_CREDIT : 0.0;
 
         Set<String> missing = new HashSet<>(c.attributes().keySet());
         missing.removeAll(listing.attributes().keySet());
@@ -164,10 +214,10 @@ public final class ProductMatcher {
                 : (double) (c.attributes().size() - missing.size()) / c.attributes().size();
 
         double titleScore = jaccard(new HashSet<>(listing.titleTokens()),
-                new HashSet<>(ProductNormalizer.titleTokens(c.normalizedTitle())));
+                new HashSet<>(c.titleTokens()));
         double total = BRAND_WEIGHT + MODEL_WEIGHT * modelScore + ATTRIBUTE_WEIGHT * attributeScore
                 + TITLE_WEIGHT * titleScore;
-        return new Scored(c, total, modelExact, modelExact || modelInTitle, missing, extra);
+        return new Scored(c, total, modelExact, modelExact || modelInTitle, nameDoubts, missing, extra);
     }
 
     static double jaccard(Set<String> a, Set<String> b) {

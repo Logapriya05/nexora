@@ -63,3 +63,8 @@ Written and pushed before any of the new names were downloaded. Rules: `rules-v4
   their product in the catalog. All listings and all catalog products of these groups take part, also listings without a product.
 - **Counting:** a link to another barcode is wrong, even if the product looks the same.
 - **Reported:** the first complete run, whatever it says. Only errors in reading the files may be corrected, and would be named here.
+
+## Second blind test: plan
+Written after the first blind test and before the second. `rules-v5` was made with the errors of the first sample in view, so that sample cannot
+judge it. The rules are final as in this commit. The second test takes **all remaining groups of barcodes** of the same two databases, which nobody has looked at,
+and changes nothing else. Its first complete run is reported.

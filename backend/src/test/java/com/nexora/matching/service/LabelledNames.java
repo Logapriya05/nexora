@@ -15,12 +15,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.GZIPInputStream;
 
-/**
- * Real product names of two electronics shops, with the pairs that are the same product (see README.md next to the
- * files). Abt plays the NEXORA catalog and Buy plays the incoming seller listings.
- */
-final class AbtBuy {
+/** Real product names from two origins: one plays the NEXORA catalog, the other the incoming seller listings. */
+final class LabelledNames {
 
     /** A seller's row: only what the shop wrote. Its model has to be found in the title. */
     record Row(String id, String title, String brand) {
@@ -36,29 +34,48 @@ final class AbtBuy {
     /** Catalog names without a model or a known brand; NEXORA cannot store a product without them. */
     int unusableProducts;
 
-    static AbtBuy load() {
-        AbtBuy data = new AbtBuy();
+    /** Two electronics shops, with the pairs that are the same product (resources, matching/abt-buy). */
+    static LabelledNames electronics() {
+        LabelledNames data = new LabelledNames();
         Set<String> brands = new HashSet<>();
-        for (Map<String, String> r : read("buy.csv")) {
+        for (Map<String, String> r : read("abt-buy/buy.csv")) {
             data.listings.add(new Row(r.get("id"), r.get("name"), r.get("manufacturer")));
             brands.add(ProductNormalizer.brandKey(r.get("manufacturer")));
         }
-        for (Map<String, String> r : read("abt.csv")) {
+        for (Map<String, String> r : read("abt-buy/abt.csv")) {
             Matcher m = MODEL.matcher(r.get("name"));
             String brand = m.matches() ? leadingBrand(m.group(1), brands) : null;
             if (brand == null) {
                 data.unusableProducts++;
                 continue;
             }
-            AttributeExtraction extraction = ProductNormalizer.extractAttributes(r.get("name"), brand, null, null, null);
-            long id = Long.parseLong(r.get("id"));
-            data.catalog.put(id, new Candidate(id, brand, m.group(2), ProductNormalizer.normalizeText(r.get("name")),
-                    extraction.attributes()));
+            data.addProduct(Long.parseLong(r.get("id")), brand, m.group(2), r.get("name"));
         }
-        for (Map<String, String> r : read("pairs.csv")) {
+        for (Map<String, String> r : read("abt-buy/pairs.csv")) {
             data.truth.computeIfAbsent(r.get("buy_id"), k -> new HashSet<>()).add(Long.parseLong(r.get("abt_id")));
         }
         return data;
+    }
+
+    /** Groceries of two public databases; the id is the barcode, so the same id is the same product (matching/groceries). */
+    static LabelledNames groceries() {
+        LabelledNames data = new LabelledNames();
+        for (Map<String, String> r : read("groceries/catalog.csv.gz")) {
+            data.addProduct(Long.parseLong(r.get("id")), r.get("brand"), r.get("model"), r.get("title"));
+        }
+        for (Map<String, String> r : read("groceries/listings.csv.gz")) {
+            data.listings.add(new Row(r.get("id"), r.get("title"), r.get("brand")));
+            long barcode = Long.parseLong(r.get("id"));
+            if (data.catalog.containsKey(barcode)) {
+                data.truth.put(r.get("id"), Set.of(barcode));
+            }
+        }
+        return data;
+    }
+
+    private void addProduct(long id, String brand, String model, String title) {
+        AttributeExtraction extraction = ProductNormalizer.extractAttributes(title, brand, null, null, null);
+        catalog.put(id, new Candidate(id, brand, model, ProductNormalizer.normalizeText(title), extraction.attributes()));
     }
 
     /** Abt has no brand column. The longest maker's name the text starts with, or its first word if none is known. */
@@ -74,8 +91,9 @@ final class AbtBuy {
     }
 
     private static List<Map<String, String>> read(String file) {
-        try (InputStream in = AbtBuy.class.getResourceAsStream("/matching/abt-buy/" + file)) {
-            List<List<String>> rows = parse(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        try (InputStream in = LabelledNames.class.getResourceAsStream("/matching/" + file)) {
+            InputStream plain = file.endsWith(".gz") ? new GZIPInputStream(in) : in;
+            List<List<String>> rows = parse(new String(plain.readAllBytes(), StandardCharsets.UTF_8));
             List<String> header = rows.get(0);
             List<Map<String, String>> out = new ArrayList<>();
             for (List<String> row : rows.subList(1, rows.size())) {

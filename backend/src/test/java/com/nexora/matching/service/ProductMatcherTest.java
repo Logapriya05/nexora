@@ -136,4 +136,26 @@ class ProductMatcherTest {
         assertThat(matcher.match(listing, List.of(camera, exact)).productId()).isEqualTo(21L);
         assertThat(matcher.match(listing, List.of(camera, exact)).outcome()).isEqualTo(Outcome.AUTO_MATCH);
     }
+
+    @Test
+    void aNameInTheTitleIsLinkedOnlyIfAllWordsAndASizeAgree() {
+        Candidate milk = new Candidate(30, "Novatek", "Whole Milk", "novatek whole milk 500 ml", Map.of("volume_ml", "500"));
+        assertThat(matchMilk(milk, "NOVATEK Whole Milk 0.5 L", Map.of("volume_ml", "500")).outcome()).isEqualTo(Outcome.AUTO_MATCH);
+
+        Result r = matchMilk(milk, "Novatek Diet Whole Milk 500ml", Map.of("volume_ml", "500"));
+        assertThat(r.outcome()).isEqualTo(Outcome.REVIEW);
+        assertThat(r.reasons()).contains("only the listing says diet");
+
+        Candidate noSize = new Candidate(31, "Novatek", "Whole Milk", "novatek whole milk", Map.of());
+        r = matchMilk(noSize, "Novatek Whole Milk", Map.of());
+        assertThat(r.outcome()).isEqualTo(Outcome.REVIEW);
+        assertThat(r.reasons()).contains("a size is not stated on both sides");
+
+        Candidate tuna = new Candidate(32, "Novatek", "White Tuna", "novatek white tuna", Map.of("color", "white"));
+        assertThat(matchMilk(tuna, "Novatek White Tuna", Map.of("color", "white")).outcome()).isEqualTo(Outcome.REVIEW);
+    }
+
+    private Result matchMilk(Candidate product, String title, Map<String, String> attributes) {
+        return matcher.match(listing(title, null, attributes), List.of(product));
+    }
 }
