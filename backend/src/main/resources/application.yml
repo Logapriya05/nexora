@@ -1,6 +1,34 @@
 spring:
   application:
     name: nexora
+  autoconfigure:
+    # RedisConfig creates the client, and only when NEXORA_REDIS_URL is set.
+    exclude:
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisReactiveAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration
+  kafka:
+    # Empty = no Kafka: the worker takes import jobs from the table (DECISIONS.md D44).
+    bootstrap-servers: ${NEXORA_KAFKA_SERVERS:}
+    producer:
+      properties:
+        max.block.ms: 1000 # an upload must not wait long for a Kafka that is down
+    consumer:
+      group-id: nexora
+      # A new group also takes the messages that were sent before it first connected.
+      auto-offset-reset: earliest
+      # One job at a time, and a large file may take minutes. Slower than this counts as dead.
+      max-poll-records: 1
+      max-poll-interval: 15m
+    listener:
+      concurrency: 3
+    admin:
+      operation-timeout: 5s # do not hold up the start when Kafka is down
+      properties:
+        default.api.timeout.ms: 5000
+        request.timeout.ms: 5000
+    properties:
+      reconnect.backoff.max.ms: 10000
   datasource:
     url: ${NEXORA_DB_URL:jdbc:postgresql://localhost:5432/nexora}
     username: ${NEXORA_DB_USER:nexora}
@@ -52,6 +80,9 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    redis:
+      enabled: false # the site works without Redis, so its failure must not get the application restarted
 
 logging:
   # Plain text by default (readable in a terminal). Set NEXORA_LOG_FORMAT=logstash (or ecs, gelf) for JSON logs;
@@ -101,6 +132,11 @@ nexora:
   pricing:
     fresh-for: 24h
     stale-after: 7d
+  cache:
+    # e.g. redis://localhost:6379. Empty = no Redis, everything is read from PostgreSQL (DECISIONS.md D43).
+    redis-url: ${NEXORA_REDIS_URL:}
+    # No cached answer is older than this, even if clearing the cache after an import failed.
+    ttl: ${NEXORA_CACHE_TTL:60s}
   home:
     # All visitors share one start page for this long, so new prices appear there at most this much later. 0 = no sharing.
     refresh-after: ${NEXORA_HOME_REFRESH:60s}

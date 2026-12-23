@@ -23,6 +23,8 @@ flowchart LR
   end
 
   db[("PostgreSQL 16<br/>Flyway schema")]
+  redis[("Redis (optional)<br/>start page, lists by price")]
+  kafka[["Kafka (optional)<br/>ids of waiting import jobs"]]
 
   gov["data.gov.in<br/>official API"]
 
@@ -40,6 +42,8 @@ flowchart LR
   matching --> audit
   write -->|"one transaction per row"| db
   read --> db
+  read -.-> redis
+  ingestion <-.-> kafka
 ```
 
 ## Components
@@ -81,6 +85,18 @@ PostgreSQL 16 (schema by Flyway)
 Modules do not depend on each other in circles; `ArchitectureTest` reads the imports and fails the build otherwise. `storefront` is on top: it puts
 products (`catalog`) and prices (`pricing`) together for the start page and the product pages, and nothing depends on it.
 
+
+## Redis and Kafka (optional)
+```text
+GET /products?sort=PRICE_ASC -> ProductSearch -> SharedCache: generation + stored answer in Redis?
+     yes -> answer                    no, or Redis is away -> CatalogService -> PostgreSQL (-> store for 60 s)
+import, review or category saved -> CatalogChanged -> after the commit: generation + 1
+
+upload -> ingestion_jobs row PENDING -> commit -> KafkaJobQueue.send(job id, key = source) -> topic nexora.import-jobs
+     -> KafkaJobQueue.receive -> lock the row: still PENDING? -> RUNNING -> import
+     no message after 30 s, or no Kafka at all -> IngestionWorker takes the row from the table
+```
+Both are off unless `NEXORA_REDIS_URL` and `NEXORA_KAFKA_SERVERS` are set. PostgreSQL is always the truth. See DECISIONS.md D43 and D44.
 
 ## Data model
 Diagrams of all tables and the rules the database enforces: [data-model.md](data-model.md).

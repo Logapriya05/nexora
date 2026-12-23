@@ -48,4 +48,4 @@ Real wholesale prices of loose produce, on a page of their own. They are not off
 
 ## Out of scope
 Scraping sites that do not allow it, machine-learning matching, checkout and payment, Spark or Hadoop, several regions, and
-microservices. Kafka, Spring Batch and Redis were considered and left out; the reasons are in [DECISIONS.md](../DECISIONS.md) (D10, D18, D24, D27).
+microservices. Spring Batch was considered and left out (D10 in [DECISIONS.md](../DECISIONS.md)). Redis and Kafka are optional additions (D43, D44).

@@ -40,6 +40,7 @@ There is no minimum that fails the build: the number shows where to look, and a 
 | `ArchitectureTest` | circles between modules, transactions in controllers |
 | `QueryCountIT` | a page that needs more queries when it has more rows |
 | `OpenApiIT` | API documentation that says something else about logging in than the application does |
+| `RedisCacheIT`, `KafkaImportIT` | old prices after an import, a job that runs twice or never, and pages that need Redis or Kafka. All other tests run without the two |
 | `MigrationIT` | migrations that need the demo data or cannot run on a database with old data |
 | `ShoppingOptimizerTest.multiStoreEqualsBruteForceOnRandomSmallCases` | a plan that is not the cheapest |
 

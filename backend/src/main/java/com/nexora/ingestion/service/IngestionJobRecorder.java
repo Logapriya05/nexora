@@ -4,6 +4,7 @@ import com.nexora.audit.domain.AuditAction;
 import com.nexora.audit.service.AuditService;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.ResourceNotFoundException;
+import com.nexora.common.cache.CatalogChanged;
 import com.nexora.ingestion.domain.IngestionError;
 import com.nexora.ingestion.domain.IngestionErrorRepository;
 import com.nexora.ingestion.domain.IngestionJob;
@@ -17,7 +18,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -35,10 +38,12 @@ class IngestionJobRecorder {
     private final IngestionErrorRepository errors;
     private final JdbcTemplate jdbc;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     IngestionJobRecorder(IngestionJobRepository jobs, IngestionErrorRepository errors, JdbcTemplate jdbc,
-                         AuditService audit, Clock clock) {
+                         AuditService audit, ApplicationEventPublisher events, Clock clock) {
+        this.events = events;
         this.jdbc = jdbc;
         this.audit = audit;
         this.jobs = jobs;
@@ -53,6 +58,7 @@ class IngestionJobRecorder {
         jdbc.update("insert into ingestion_payloads (job_id, content) values (?, ?)", jobId, content);
         audit.record(AuditAction.IMPORT_STARTED, jobId,
                 Map.of("sourceId", sourceId, "fileName", fileName, "sha256", sha256));
+        announceIfWaiting(job);
         return job;
     }
 
@@ -60,7 +66,22 @@ class IngestionJobRecorder {
     public IngestionJob queueFetch(long sourceId, String fetcher) {
         IngestionJob job = saveFetch(IngestionJob.fetch(sourceId, fetcher, clock.instant()));
         audit.record(AuditAction.IMPORT_STARTED, job.getId(), Map.of("sourceId", sourceId, "fetcher", fetcher));
+        announceIfWaiting(job);
         return job;
+    }
+
+    /** For Kafka, if it is used; otherwise nobody listens and the worker finds the row. */
+    private void announceIfWaiting(IngestionJob job) {
+        if (job.getStatus() == IngestionStatus.PENDING) {
+            events.publishEvent(new JobQueued(job.getId(), job.getSourceId()));
+        }
+    }
+
+    private int insertAndAnnounce(String sql, Object... values) {
+        List<JobQueued> queued = jdbc.query(sql + " returning id, source_id",
+                (rs, i) -> new JobQueued(rs.getLong("id"), rs.getLong("source_id")), values);
+        queued.forEach(events::publishEvent);
+        return queued.size();
     }
 
     /** The partial unique index decides, so two clicks or two instances cannot both queue a fetch. */
@@ -79,7 +100,7 @@ class IngestionJobRecorder {
      */
     @Transactional
     public boolean queueScheduledFetch(long sourceId) {
-        return jdbc.update("""
+        return insertAndAnnounce("""
                 insert into ingestion_jobs (source_id, status, kind, file_name, started_at)
                 select id, 'PENDING', 'FETCH', fetcher, ? from sources
                 where id = ? and fetcher is not null and status = 'ACTIVE'
@@ -91,7 +112,7 @@ class IngestionJobRecorder {
     @Transactional
     public int queueDueFetches(Duration interval) {
         Instant now = clock.instant();
-        return jdbc.update("""
+        return insertAndAnnounce("""
                 insert into ingestion_jobs (source_id, status, kind, file_name, started_at)
                 select s.id, 'PENDING', 'FETCH', s.fetcher, ?
                 from sources s
@@ -105,10 +126,32 @@ class IngestionJobRecorder {
     /** Marks the next queued job RUNNING, which makes it this worker's. */
     @Transactional
     public OptionalLong claimNext() {
-        return jobs.lockNextPending().map(job -> {
+        return start(jobs.lockNextPending());
+    }
+
+    /** The same, but only for jobs that wait longer than they should with Kafka. */
+    @Transactional
+    public OptionalLong claimNextQueuedBefore(Instant time) {
+        return start(jobs.lockNextPendingBefore(time));
+    }
+
+    private OptionalLong start(Optional<IngestionJob> next) {
+        return next.map(job -> {
             job.start(clock.instant());
             return OptionalLong.of(job.getId());
         }).orElseGet(OptionalLong::empty);
+    }
+
+    /**
+     * Takes this job, if it still waits and its source is active. The row lock lets only one of several callers have it.
+     *
+     * @return false when there is nothing to do: taken, finished, cancelled, or its source is paused
+     */
+    @Transactional
+    public boolean claim(long jobId) {
+        Optional<IngestionJob> job = jobs.lockPending(jobId);
+        job.ifPresent(j -> j.start(clock.instant()));
+        return job.isPresent();
     }
 
     public byte[] payload(long jobId) {
@@ -134,6 +177,7 @@ class IngestionJobRecorder {
         jdbc.update("update ingestion_payloads set job_id = ? where job_id = ?", jobId, previousJobId);
         audit.record(AuditAction.IMPORT_RETRIED, jobId,
                 Map.of("sourceId", previous.getSourceId(), "retryOfJobId", previousJobId));
+        announceIfWaiting(next);
         return next;
     }
 
@@ -176,6 +220,7 @@ class IngestionJobRecorder {
     public IngestionJob fail(long jobId, String code, String reason, boolean retryable, int attempts) {
         IngestionJob job = jobs.findById(jobId).orElseThrow();
         job.fail(reason, clock.instant());
+        events.publishEvent(new CatalogChanged()); // it may have saved rows before it stopped
         errors.save(new IngestionError(jobId, 0, null, code, reason, retryable, attempts));
         if (retryable) {
             job.allowRetry();
@@ -190,6 +235,9 @@ class IngestionJobRecorder {
         IngestionJob job = jobs.findById(jobId).orElseThrow();
         errors.saveAll(rowErrors);
         job.finish(counters, clock.instant());
+        if (counters.observationsCreated() > 0) {
+            events.publishEvent(new CatalogChanged());
+        }
         if (rowErrors.stream().anyMatch(IngestionError::isRetryable)) {
             job.allowRetry();
         } else {

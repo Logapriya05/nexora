@@ -11,8 +11,8 @@ decimal-safe money, and explainable results.
 
 > **Status: complete against the build spec, checked point by point in [docs/spec-check.md](docs/spec-check.md).** Catalog, CSV and network ingestion, conservative matching with a review queue,
 > price history with freshness, shopping lists and an explainable optimizer (greedy baseline, single-store and bounded
-> exhaustive multi-store plans) work end to end. Login with roles, in-app price alerts, partner feeds, rate limits and import retries are built. It runs at **<https://nexora-h4aa.onrender.com>** (free hosting: the first visit after a pause takes one to three minutes). Redis is
-> left out on purpose, because no read was slow enough to need it.
+> exhaustive multi-store plans) work end to end. Login with roles, in-app price alerts, partner feeds, rate limits and import retries are built. It runs at **<https://nexora-h4aa.onrender.com>** (free hosting: the first visit after a pause takes one to three minutes). Redis
+> (cache) and Kafka (import jobs) are optional and work on a local machine; the free live site runs without them.
 > See [docs/known-limitations.md](docs/known-limitations.md).
 
 All brands, stores and shop prices are **simulated**; the site says so. The page **Mandi prices** is **real**: official wholesale prices from data.gov.in, read every evening. Press **Try the demo** there to compare a ready shopping list without signing up.
@@ -37,7 +37,9 @@ All brands, stores and shop prices are **simulated**; the site says so. The page
 | Backend | Java 21, Spring Boot 4.2, Maven (wrapper included), Spring Data JPA, Bean Validation, Spring Security (session cookie), Actuator |
 | Database | PostgreSQL 16, schema managed by Flyway (`ddl-auto=validate`) |
 | Frontend | React 19 + TypeScript, Vite |
-| Local infra | Docker Compose: PostgreSQL, and optionally the whole app in one container |
+| Cache (optional) | Redis 8, cache-aside with a fallback to PostgreSQL |
+| Messaging (optional) | Kafka 4, hands out import jobs; PostgreSQL stays the source of truth |
+| Local infra | Docker Compose: PostgreSQL, and optionally Redis, Kafka and the whole app in one container |
 | CI | GitHub Actions: tests on real PostgreSQL, frontend checks, image build and start |
 
 ## Architecture
@@ -161,6 +163,14 @@ Import the sample CSV: log in as `admin@nexora.local`, open **Import CSV**, keep
 The **Sources** tab has a second source, a synthetic seller API that this application serves itself. **Fetch now** reads it over HTTP
 in the background; every third request is answered with 429, so the retry can be seen in the metric `nexora.ingestion.retries`.
 Fetched offers add a fourth store, so the example totals below change. Set `NEXORA_FETCH_INTERVAL=PT1H` to fetch every hour.
+
+### With Redis and Kafka
+Optional, about 100 MB to download and 200 MB of memory. The application works the same without them, only some answers are slower.
+```bash
+docker compose --profile extras up -d redis kafka
+```
+Then start the backend with `NEXORA_REDIS_URL=redis://localhost:6379` and `NEXORA_KAFKA_SERVERS=localhost:9092`. What they do: DECISIONS.md D43 and D44;
+what they bring: [docs/performance](docs/performance/README.md#with-redis-and-kafka). Stop them with `docker compose --profile extras stop redis kafka`.
 
 Stop: `Ctrl+C` in the backend and frontend terminals, then `docker compose stop db`.
 `docker compose down -v` also deletes the database volume (all data).

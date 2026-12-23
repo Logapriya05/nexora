@@ -428,3 +428,14 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | The same 144 requests to the old and the new version over the same database | the same answers, apart from the differences listed in D42 |
 | `scripts/smoke-test.mjs` on a database created by the old version | 13 of 13 checks pass; a comparison stored by the old version opens |
 | Start on one core with the class archive, two runs each | 14.4 and 18.7 s before, 16.0 and 14.6 s after; about 400 MB of memory both |
+
+### Redis and Kafka, both optional
+- Redis caches the product lists sorted by price and the start page (DECISIONS.md D43). Kafka hands out import jobs (D44). Without their addresses nothing changes, and the live site runs without them.
+
+| Command or check | Result |
+|---|---|
+| `./mvnw verify` | 603 tests pass (454 + 149); new: SharedCacheTest, RedisCacheIT, KafkaImportIT with real Redis and Kafka containers |
+| Ten visitors, products by price, 1,000,000 prices | median 291 and 288 ms before, 2.7 and 2.9 ms with Redis |
+| One-row upload until finished | 0.9 s before, 0.04 to 0.07 s with Kafka |
+| Redis and Kafka stopped while the application runs | `scripts/smoke-test.mjs` passes 13 of 13 checks |
+| Start with both addresses set but nothing there | starts in 12 s instead of 6 s, pages work |

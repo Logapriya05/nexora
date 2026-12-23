@@ -40,8 +40,14 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
   dearer listing in the same store (which could matter at a threshold). The recommendation always includes the exact
   multi-store result when it ran.
 - Delivery constraints (region, delivery date) are not modelled; trade-offs shown are cost, number of stores and freshness.
-- Redis was not added: no read is hot enough to justify it yet (DECISIONS.md D18).
 - The start page can be up to a minute old, and one visitor per minute waits while it is read again (DECISIONS.md D40).
+
+## Redis and Kafka
+- Both are optional and **not used on the live site**: the free hosting has no room for them. There the application runs from PostgreSQL alone.
+- Neither is needed for the current amount of data and imports. They were added on the owner's wish; the measured gains and costs are in [performance/README.md](performance/README.md#with-redis-and-kafka).
+- A list sorted by price can be up to a minute behind while a long import runs, or if Redis failed at the moment of clearing.
+- One Kafka broker without copies, without encryption or login. That is for one machine only.
+- Two instances of the application share the cache and the import jobs, but not login sessions and rate limits, and a starting instance still marks running imports of the others as interrupted.
 
 ## Day 2 scope limits
 - Imports are limited to 5,000 rows / 5 MB. The background worker runs one job at a time, so a large file delays the jobs behind it.
@@ -76,7 +82,6 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
 - Two application instances would both fetch. The result is the same, but the source gets twice the requests.
 
 ## Not built
-- Redis cache-aside (product detail / comparison summaries) once a measured hot read justifies it, with outage fallback.
 - Text search is substring matching (`pg_trgm` index): no ranking, spelling tolerance or word order. One and two letter terms
   cannot use the index. Sorting listings by title sorts the whole result.
 - Multi-currency. Prices are stored with a currency code, but the lowest-price summary assumes one currency.
@@ -85,7 +90,7 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
 - Base images are pinned by tag, not by digest, and images are not scanned for vulnerabilities. The Java and npm libraries are, every week and when they change.
 - Following a product only bookmarks it; notifications need a price alert.
 - Sorting the catalog by price computes the lowest offer of every matching product: about 150 ms with 20,000 products, against
-  about 15 ms by name.
+  about 15 ms by name. With Redis only the first visitor waits.
 - The load test ran on one machine that also ran the database and the test itself, for 15 to 20 seconds. It says nothing about
   longer runs or real networks.
 - Metrics are read at `/actuator/metrics`. They restart at zero with the application, and there are no dashboards or alerts on them.
