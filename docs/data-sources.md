@@ -10,6 +10,7 @@ scraped or copied from a shop. The page **Mandi prices** shows official wholesal
 | Mock Seller API (synthetic) | `MOCK` | read over HTTP from an endpoint of this application | written for this project |
 | Simulated market feed | `MOCK` | calculated by this application, see below | written for this project |
 | Demo Partner Feed (synthetic) | `MOCK` | upload by the partner account | written for this project |
+| Abt-Buy names (real) | tests only | [files](../backend/src/test/resources/matching/abt-buy/README.md) in the test folder | Creative Commons, version not stated |
 | Mandi prices (real) | own tables | API of data.gov.in, once every evening | Government Open Data License - India |
 
 Listings of a `MOCK` source carry `"synthetic": true` in the API. The page says once, at the top, that prices are simulated.

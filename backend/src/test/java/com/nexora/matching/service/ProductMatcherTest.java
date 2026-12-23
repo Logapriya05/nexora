@@ -91,4 +91,35 @@ class ProductMatcherTest {
                 Map.of("storage_gb", "128", "color", "black", "form_factor", "in-ear")))
                 .containsExactly("color blue vs black");
     }
+
+    private static Result matchCamera(String productModel, String title) {
+        Candidate camera = new Candidate(20, "Novatek", productModel, "novatek compact camera " + productModel, Map.of());
+        return new ProductMatcher(0.85, 0.50).match(listing(title, null, Map.of()), List.of(camera));
+    }
+
+    @Test
+    void aModelCodeIsFoundHoweverTheSellerSplitsIt() {
+        assertThat(matchCamera("DSCW150", "Novatek Cyber DSC-W150 Digital Camera 8 MP").outcome()).isEqualTo(Outcome.AUTO_MATCH);
+        assertThat(matchCamera("DSC-W150", "NOVATEK DSCW150").outcome()).isEqualTo(Outcome.AUTO_MATCH);
+    }
+
+    @Test
+    void aLongerCodeIsAnotherModel() {
+        assertThat(matchCamera("DSCW150", "Novatek DSC-W1500 Digital Camera").outcome()).isNotEqualTo(Outcome.AUTO_MATCH);
+        assertThat(matchCamera("DSCW150", "Novatek XDSC-W150 Digital Camera").outcome()).isNotEqualTo(Outcome.AUTO_MATCH);
+    }
+
+    @Test
+    void anAccessoryForAModelGoesToReview() {
+        assertThat(matchCamera("DSCW150", "Novatek Leather Case for DSC-W150").outcome()).isEqualTo(Outcome.REVIEW);
+    }
+
+    @Test
+    void aModelNameIsNotACodeBecauseAnotherWordCanFollow() {
+        assertThat(matchCamera("Nova 15", "Novatek Nova 15 Pro with a long description of the phone").outcome())
+                .isEqualTo(Outcome.REVIEW);
+        assertThat(ProductMatcher.isModelCode("Nova15")).isFalse();
+        assertThat(ProductMatcher.isModelCode("Z5 Lite 2026")).isFalse();
+        assertThat(ProductMatcher.isModelCode("WH-1000XM4")).isTrue();
+    }
 }
