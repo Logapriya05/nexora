@@ -7,8 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.nexora.support.RedisKafkaContainers;
-import com.nexora.support.RedisKafkaTest;
+import com.nexora.support.RedisContainer;
+import com.nexora.support.RedisTest;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -25,7 +25,7 @@ import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Cache-aside with a real Redis: what is stored, when it is replaced, and what happens when Redis stops answering. */
-@RedisKafkaTest
+@RedisTest
 @WithUserDetails("admin@nexora.local")
 class RedisCacheIT {
 
@@ -108,7 +108,7 @@ class RedisCacheIT {
     @Test
     void whenRedisStopsAnsweringPagesAndImportsWorkWithoutIt() throws Exception {
         String before = read(BY_PRICE);
-        RedisKafkaContainers.whilePaused(RedisKafkaContainers.REDIS, () -> {
+        RedisContainer.whilePaused(RedisContainer.REDIS, () -> {
             long start = System.nanoTime();
             assertThat(read(BY_PRICE)).isEqualTo(before);
             assertThat(read(HOME)).contains("\"stats\"");

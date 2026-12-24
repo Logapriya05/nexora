@@ -1,5 +1,7 @@
 package com.nexora.storefront.service;
 
+import com.nexora.optimization.service.ExampleComparison;
+import com.nexora.optimization.service.ExampleComparison.ExampleDto;
 import com.nexora.pricing.service.FreshnessPolicy;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -11,11 +13,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** What the start page shows: how much is tracked, today's best prices and where to look further. */
+/** The compared example list for the start page; how much is tracked, today's price drops and the categories for the catalog. */
 @Service
 public class HomeService {
 
-    public record HomeDto(StatsDto stats, List<PriceDropDto> priceDrops, List<CategoryCountDto> categories) {
+    /** example is null when the catalog lacks the products of the example list. */
+    public record HomeDto(StatsDto stats, List<PriceDropDto> priceDrops, List<CategoryCountDto> categories,
+                          ExampleDto example) {
     }
 
     /** lastUpdated is the newest observation of any matched offer; null without offers. */
@@ -66,11 +70,13 @@ public class HomeService {
     private final JdbcTemplate jdbc;
     private final FreshnessPolicy freshness;
     private final Clock clock;
+    private final ExampleComparison example;
 
-    public HomeService(JdbcTemplate jdbc, FreshnessPolicy freshness, Clock clock) {
+    public HomeService(JdbcTemplate jdbc, FreshnessPolicy freshness, Clock clock, ExampleComparison example) {
         this.jdbc = jdbc;
         this.freshness = freshness;
         this.clock = clock;
+        this.example = example;
     }
 
     @Transactional(readOnly = true)
@@ -88,6 +94,6 @@ public class HomeService {
                 MIN_OBSERVATIONS, MAX_DROPS);
         List<CategoryCountDto> categories = jdbc.query(CATEGORIES, (rs, i) -> new CategoryCountDto(rs.getString("slug"),
                 rs.getString("name"), rs.getLong("products"), rs.getString("image_key")));
-        return new HomeDto(stats, drops, categories);
+        return new HomeDto(stats, drops, categories, example.get().orElse(null));
     }
 }

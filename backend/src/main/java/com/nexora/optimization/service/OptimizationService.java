@@ -1,5 +1,6 @@
 package com.nexora.optimization.service;
 
+import com.nexora.catalog.domain.CanonicalProduct;
 import com.nexora.catalog.domain.ProductAttribute;
 import com.nexora.catalog.service.PackSize;
 import com.nexora.common.api.ConflictException;
@@ -8,7 +9,6 @@ import com.nexora.identity.domain.UserPreferences;
 import com.nexora.identity.service.AccountService;
 import com.nexora.identity.service.CurrentUser;
 import com.nexora.lists.domain.ShoppingList;
-import com.nexora.lists.domain.ShoppingListItem;
 import com.nexora.lists.service.ShoppingListService;
 import com.nexora.optimization.api.OptimizationDtos.ConstraintsDto;
 import com.nexora.optimization.api.OptimizationDtos.LineDto;
@@ -123,9 +123,74 @@ public class OptimizationService {
                         : saved.map(UserPreferences::getMaxStores).orElse(properties.defaultMaxStores()),
                 excludeStale != null ? excludeStale : saved.map(UserPreferences::isExcludeStale).orElse(false),
                 properties.maxCombinations());
-        Instant now = clock.instant();
+        Computed computed = compute(list.getItems().stream().map(i -> toDemand(i.getProduct(), i.getQuantity())).toList(),
+                constraints);
+        OptimizationOutcome outcome = computed.outcome();
+        OptimizationRunDto result = computed.dto();
+        String status = result.status();
 
-        List<Demand> demands = list.getItems().stream().map(OptimizationService::toDemand).toList();
+        Plan best = outcome.recommendedPlan();
+        OptimizationRun run = new OptimizationRun(list.getUserId(), list.getId(), ShoppingOptimizer.ALGORITHM_VERSION,
+                status, best == null ? null : best.total(), CURRENCY,
+                outcome.recommended() == null ? null : outcome.recommended().name(), result.durationMs(), result.createdAt());
+        if (best != null) {
+            for (OrderCost order : best.orders()) {
+                for (Line line : order.lines()) {
+                    run.addResult(order.storeId(), line.offer().listingId(), line.demand().quantity(),
+                            line.subtotal().add(line.shipping()),
+                            line.demand().productName() + " x" + line.demand().quantity() + " from " + order.storeName()
+                                    + " at " + line.offer().unitPrice() + " + " + line.offer().unitShipping()
+                                    + " shipping each");
+                }
+            }
+        }
+        runs.save(run);
+        OptimizationRunDto dto = result.of(run.getId(), list.getId(), list.getName());
+        run.setResultJson(write(dto));
+
+        Timer.builder("nexora.optimization.duration")
+                .description("Time to load data and compute an optimization run")
+                .tag("status", status)
+                .register(meters)
+                .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
+        log.atInfo()
+                .addKeyValue("runId", run.getId())
+                .addKeyValue("listId", listId)
+                .addKeyValue("status", status)
+                .addKeyValue("recommended", outcome.recommended())
+                .addKeyValue("items", list.getItems().size())
+                .addKeyValue("offers", outcome.offersConsidered())
+                .addKeyValue("combinations", outcome.combinationsEvaluated())
+                .addKeyValue("durationMs", dto.durationMs())
+                .log("Optimization run {} for list {} finished: {} {} ({} assignments, {} ms)", run.getId(), listId, status,
+                        outcome.recommended(), outcome.combinationsEvaluated(), dto.durationMs());
+        return dto;
+    }
+
+    /** The same calculation for products that are not on anybody's list. Nothing is stored, so the result has no ids. */
+    @Transactional(readOnly = true)
+    public OptimizationRunDto compare(Map<CanonicalProduct, Integer> quantities) {
+        return compute(quantities.entrySet().stream().map(e -> toDemand(e.getKey(), e.getValue())).toList(),
+                new OptimizationConstraints(properties.defaultMaxStores(), false, properties.maxCombinations())).dto();
+    }
+
+    @Transactional(readOnly = true)
+    public OptimizationRunDto getRun(long runId) {
+        OptimizationRun run = runs.findByIdAndUserId(runId, currentUser.requireId())
+                .orElseThrow(() -> new ResourceNotFoundException("Optimization run", runId));
+        try {
+            return json.readValue(run.getResultJson(), OptimizationRunDto.class);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Stored optimization run " + runId + " cannot be read", e);
+        }
+    }
+
+    private record Computed(OptimizationOutcome outcome, OptimizationRunDto dto) {
+    }
+
+    private Computed compute(List<Demand> demands, OptimizationConstraints constraints) {
+        long started = System.nanoTime();
+        Instant now = clock.instant();
         List<Long> productIds = demands.stream().map(Demand::productId).toList();
         List<Offer> offers = new ArrayList<>();
         int outOfStock = 0;
@@ -147,57 +212,9 @@ public class OptimizationService {
         OptimizationOutcome outcome = optimizer.optimize(demands, offers, terms, constraints, now);
         int durationMs = (int) TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
         String status = outcome.feasible() ? "COMPLETED" : "INFEASIBLE";
-
-        Plan best = outcome.recommendedPlan();
-        OptimizationRun run = new OptimizationRun(list.getUserId(), list.getId(), ShoppingOptimizer.ALGORITHM_VERSION,
-                status, best == null ? null : best.total(), CURRENCY,
-                outcome.recommended() == null ? null : outcome.recommended().name(), durationMs, now);
-        if (best != null) {
-            for (OrderCost order : best.orders()) {
-                for (Line line : order.lines()) {
-                    run.addResult(order.storeId(), line.offer().listingId(), line.demand().quantity(),
-                            line.subtotal().add(line.shipping()),
-                            line.demand().productName() + " x" + line.demand().quantity() + " from " + order.storeName()
-                                    + " at " + line.offer().unitPrice() + " + " + line.offer().unitShipping()
-                                    + " shipping each");
-                }
-            }
-        }
-        runs.save(run);
-        OptimizationRunDto dto = toDto(list, outcome, constraints, status, durationMs, now,
-                new StatsDto(outcome.offersConsidered(), outOfStock, otherCurrency, outcome.staleOffersExcluded(),
-                        outcome.combinationsEvaluated()))
-                .withRunId(run.getId());
-        run.setResultJson(write(dto));
-
-        Timer.builder("nexora.optimization.duration")
-                .description("Time to load data and compute an optimization run")
-                .tag("status", status)
-                .register(meters)
-                .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
-        log.atInfo()
-                .addKeyValue("runId", run.getId())
-                .addKeyValue("listId", listId)
-                .addKeyValue("status", status)
-                .addKeyValue("recommended", outcome.recommended())
-                .addKeyValue("items", demands.size())
-                .addKeyValue("offers", outcome.offersConsidered())
-                .addKeyValue("combinations", outcome.combinationsEvaluated())
-                .addKeyValue("durationMs", durationMs)
-                .log("Optimization run {} for list {} finished: {} {} ({} assignments, {} ms)", run.getId(), listId, status,
-                        outcome.recommended(), outcome.combinationsEvaluated(), durationMs);
-        return dto;
-    }
-
-    @Transactional(readOnly = true)
-    public OptimizationRunDto getRun(long runId) {
-        OptimizationRun run = runs.findByIdAndUserId(runId, currentUser.requireId())
-                .orElseThrow(() -> new ResourceNotFoundException("Optimization run", runId));
-        try {
-            return json.readValue(run.getResultJson(), OptimizationRunDto.class);
-        } catch (JacksonException e) {
-            throw new IllegalStateException("Stored optimization run " + runId + " cannot be read", e);
-        }
+        StatsDto stats = new StatsDto(outcome.offersConsidered(), outOfStock, otherCurrency, outcome.staleOffersExcluded(),
+                outcome.combinationsEvaluated());
+        return new Computed(outcome, toDto(outcome, constraints, status, durationMs, now, stats));
     }
 
     private Map<Long, StoreTerms> loadTerms(List<Offer> offers) {
@@ -226,18 +243,17 @@ public class OptimizationService {
         return terms;
     }
 
-    private static Demand toDemand(ShoppingListItem item) {
-        var p = item.getProduct();
+    private static Demand toDemand(CanonicalProduct p, int quantity) {
         String attributes = PackSize.describe(p.getAttributes().stream()
                 .collect(Collectors.toMap(ProductAttribute::getAttributeKey, ProductAttribute::getNormalizedValue)));
         String name = p.getBrand() + " " + p.getModel() + (attributes.isEmpty() ? "" : " (" + attributes + ")");
-        return new Demand(p.getId(), name, item.getQuantity());
+        return new Demand(p.getId(), name, quantity);
     }
 
-    private static OptimizationRunDto toDto(ShoppingList list, OptimizationOutcome o, OptimizationConstraints c,
-                                            String status, int durationMs, Instant now, StatsDto stats) {
+    private static OptimizationRunDto toDto(OptimizationOutcome o, OptimizationConstraints c, String status,
+                                            int durationMs, Instant now, StatsDto stats) {
         Plan best = o.recommendedPlan();
-        return new OptimizationRunDto(null, list.getId(), list.getName(), status, ShoppingOptimizer.ALGORITHM_VERSION,
+        return new OptimizationRunDto(null, null, null, status, ShoppingOptimizer.ALGORITHM_VERSION,
                 now, durationMs, CURRENCY, o.recommended() == null ? null : o.recommended().name(),
                 best == null ? null : best.total(), o.summary(), o.warnings(), ASSUMPTIONS,
                 new ConstraintsDto(c.maxStores(), c.excludeStale(), c.maxCombinations()),

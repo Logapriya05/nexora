@@ -512,3 +512,14 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | Old version started with the full catalog, then the new one on the same database | 157 products, 542 listings, 31,462 prices, list items, follows, alerts and accounts: the same number before and after; 52 products discontinued |
 | `scripts/smoke-test.mjs` on the small demo, a new full catalog and the upgraded database | all 13 checks pass on each |
 | Unit and integration tests | 663 tests pass (488 + 175), 3 of them new |
+
+### One clear story
+- The start page shows one example: the list, the total at each store, the cheapest way and why. "Buy now or wait" and Kafka are removed, government prices have one side page, shop prices are labelled as sample
+  data, and the README is rewritten; its setup and API parts moved to docs/running.md and docs/api-reference.md (DECISIONS.md D59).
+
+| Command or check | Result |
+|---|---|
+| Unit tests, and the integration tests in two parts side by side | 637 tests pass (473 + 164), 2 of them new; 28 tested the removed parts |
+| `npm run lint`, `npm run build` | OK |
+| `scripts/smoke-test.mjs` on the small demo | all 13 checks pass |
+| Start page, catalog, lists, product and government prices in a browser, start page also at phone width | no errors in the console |

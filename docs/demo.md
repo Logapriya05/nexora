@@ -1,6 +1,6 @@
 # Demonstration (about four minutes)
 
-Start the application ([README](../README.md#run-everything-in-docker)) with `NEXORA_DEMO_PASSWORD` set. All steps use the page; nothing is
+Start the application ([README](../README.md#run-it)) with `NEXORA_DEMO_PASSWORD` set. All steps use the page; nothing is
 edited in the database. The numbers are those of a fresh database.
 
 1. **Catalog**, as a guest. Open *Whole Wheat Atta, 5 kg*. One offer is out of stock, and old prices are marked aging or stale. The lowest price ignores the one out of stock.
@@ -14,11 +14,11 @@ edited in the database. The numbers are those of a fresh database.
    are different sizes.
 6. **Listings**, *Harvest Gold Basmati Rice 1kg*: 145.00 to 134.00 in a week, two drops.
 7. Log in as `demo@nexora.local`, open **Shopping lists**, create a list with Whole Wheat Atta 10 kg, California Almonds, Basmati Rice 5 kg and
-   Sunflower Oil. **Calculate comparison** recommends three stores for INR 1,778: cheaper than one store (1,812) and than the cheapest
+   Sunflower Oil. **Find the cheapest way** recommends three stores for ₹1,778: cheaper than one store (1,812) and than the cheapest
    offer per item (1,907), because a coupon and free delivery apply. Every order shows its costs. (If the unclear listing was approved in
    step 4, the totals are lower.)
 
-If the site cannot be shown, use the [screenshots](../README.md#screenshots). `node scripts/smoke-test.mjs` runs the same journey without a browser.
+If the site cannot be shown, use the [screenshots](screenshots/). `node scripts/smoke-test.mjs` runs the same journey without a browser.
 
 On the live site (`NEXORA_SHOWCASE=true`) there is a shorter way: **Try the demo** on the start page opens a filled shopping list with its
 comparison. Its prices change daily, so the numbers above belong to a local start with the small demo data.

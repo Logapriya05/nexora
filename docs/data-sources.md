@@ -1,7 +1,7 @@
 # Data sources
 
 **Shops are synthetic, mandi prices are real.** Brands, stores, URLs (`example.invalid`) and shop prices are invented. Nothing was
-scraped or copied from a shop. The page **Mandi prices** shows official wholesale prices, kept apart from the shop offers.
+scraped or copied from a shop. The page **Government prices** shows official wholesale prices, kept apart from the shop offers.
 
 | Source | Type | How it arrives | Permission |
 |---|---|---|---|

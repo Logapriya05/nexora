@@ -7,28 +7,6 @@ spring:
       - org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration
       - org.springframework.boot.data.redis.autoconfigure.DataRedisReactiveAutoConfiguration
       - org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration
-  kafka:
-    # Empty = no Kafka: the worker takes import jobs from the table (DECISIONS.md D44).
-    bootstrap-servers: ${NEXORA_KAFKA_SERVERS:}
-    producer:
-      properties:
-        max.block.ms: 1000 # an upload must not wait long for a Kafka that is down
-    consumer:
-      group-id: nexora
-      # A new group also takes the messages that were sent before it first connected.
-      auto-offset-reset: earliest
-      # One job at a time, and a large file may take minutes. Slower than this counts as dead.
-      max-poll-records: 1
-      max-poll-interval: 15m
-    listener:
-      concurrency: 3
-    admin:
-      operation-timeout: 5s # do not hold up the start when Kafka is down
-      properties:
-        default.api.timeout.ms: 5000
-        request.timeout.ms: 5000
-    properties:
-      reconnect.backoff.max.ms: 10000
   datasource:
     url: ${NEXORA_DB_URL:jdbc:postgresql://localhost:5432/nexora}
     username: ${NEXORA_DB_USER:nexora}

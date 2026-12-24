@@ -64,6 +64,10 @@ public interface CanonicalProductRepository
     @EntityGraph(attributePaths = {"category", "attributes"})
     Optional<CanonicalProduct> findWithDetailsById(Long id);
 
+    /** Several products can have the same title; the oldest comes first. */
+    @EntityGraph(attributePaths = "attributes")
+    List<CanonicalProduct> findByNormalizedTitleInAndStatusOrderById(Collection<String> titles, ProductStatus status);
+
     /**
      * Matching candidates: products whose maker has one of these keys (V20__brand_key.sql) or exactly this lower-case name,
      * attributes loaded in the same query. Both comparisons have an index.

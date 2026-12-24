@@ -18,13 +18,12 @@ Checked on 2026-12-22; free plans change, so read their pages again.
 | Part | Live site | How to see it |
 |---|---|---|
 | Application, React pages, PostgreSQL | yes | the site itself |
-| Real mandi prices | yes, every evening | page "Mandi prices" |
+| Real mandi prices | yes, every evening | page "Government prices" |
 | Simulated catalog and demo without signing up | yes (`NEXORA_SHOWCASE=true`) | "Try the demo" |
 | Redis cache | no | `docker compose --profile extras up -d` and `NEXORA_REDIS_URL` |
-| Kafka for import jobs | no, the job table is used | the same with `NEXORA_KAFKA_SERVERS` |
 | Prometheus and Grafana | no | `docker compose --profile monitoring up -d` and `NEXORA_METRICS_TOKEN` |
 
-The optional parts are tested in every CI run with real Redis and Kafka containers, and tried by hand with Grafana. They need more memory than the free plan has.
+The optional parts are tested in every CI run with a real Redis container, and tried by hand with Grafana. They need more memory than the free plan has.
 
 ## 1. Database
 

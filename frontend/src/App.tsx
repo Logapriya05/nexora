@@ -33,12 +33,14 @@ type View = { id: Tab; label: string; icon: IconName; about: string }
 
 const SHOP: View[] = [
   { id: 'home', label: 'Home', icon: 'home', about: '' },
+  { id: 'lists', label: 'Shopping lists', icon: 'lists', about: 'Find the cheapest way to buy everything on a list, delivery, fees and coupons included.' },
   { id: 'catalog', label: 'Catalog', icon: 'catalog', about: 'Compare what every store asks for the same product.' },
-  { id: 'listings', label: 'Listings', icon: 'listings', about: 'Every offer as the seller wrote it, with its match status and price history.' },
-  { id: 'mandi', label: 'Mandi prices', icon: 'mandi', about: 'Real wholesale prices from India’s markets, published every day by the government.' },
   { id: 'following', label: 'Following', icon: 'following', about: 'Products you keep an eye on.' },
-  { id: 'lists', label: 'Shopping lists', icon: 'lists', about: 'Find the cheapest way to buy everything on a list, fees and coupons included.' },
   { id: 'alerts', label: 'Price alerts', icon: 'alerts', about: 'Know when a price reaches your target.' },
+]
+const MORE: View[] = [
+  { id: 'listings', label: 'Listings', icon: 'listings', about: 'Every offer as the seller wrote it, with its match status and price history.' },
+  { id: 'mandi', label: 'Government prices', icon: 'mandi', about: 'Real wholesale prices from India’s markets (mandis), published every day by the government.' },
 ]
 const MANAGE: View[] = [
   { id: 'review', label: 'Review queue', icon: 'review', about: 'Listings the matcher was not sure about.' },
@@ -53,7 +55,7 @@ const OTHER_TABS: Tab[] = ['product', 'search', 'account', 'login']
 
 /** An unknown address opens the start page. */
 function tabOf(view: string): Tab {
-  return [...SHOP, ...MANAGE].find((v) => v.id === view)?.id ?? OTHER_TABS.find((t) => t === view) ?? 'home'
+  return [...SHOP, ...MORE, ...MANAGE].find((v) => v.id === view)?.id ?? OTHER_TABS.find((t) => t === view) ?? 'home'
 }
 
 const ACCOUNT = { label: 'Your account', about: 'Your name, shopping preferences, password and data.' }
@@ -62,6 +64,7 @@ const ACCOUNT = { label: 'Your account', about: 'Your name, shopping preferences
 function menuFor(user: User | null): { title: string; views: View[] }[] {
   return [
     { title: 'Shop', views: SHOP },
+    { title: 'More', views: MORE },
     { title: 'Manage', views: MANAGE.filter((v) => canOpen(v.id, user)) },
   ].filter((group) => group.views.length > 0)
 }
@@ -134,7 +137,7 @@ export default function App() {
   }
 
   const menuTab = tab === 'product' || tab === 'search' ? 'catalog' : tab
-  const page = tab === 'account' ? ACCOUNT : [...SHOP, ...MANAGE].find((v) => v.id === menuTab)
+  const page = tab === 'account' ? ACCOUNT : [...SHOP, ...MORE, ...MANAGE].find((v) => v.id === menuTab)
 
   return (
     <div className="app">
@@ -173,15 +176,14 @@ export default function App() {
           <p className="notice">
             {tab === 'mandi' ? (
               <>
-                <strong>Real prices.</strong> This page shows official wholesale prices. Prices in the rest of NEXORA are simulated.
-              </>
-            ) : user?.guest ? (
-              <>
-                <strong>Your private demo.</strong> Change anything you like; it is deleted after a day. Shop prices are simulated.
+                <strong className="badge real">Real data</strong> Official wholesale prices. Only this page has them; shop prices in NEXORA are samples.
               </>
             ) : (
               <>
-                <strong>Simulated prices.</strong> Brands, stores and shop prices are made up for this demo.
+                <strong className="badge sample">Sample data</strong>{' '}
+                {user?.guest
+                  ? 'Your private demo, deleted after a day. Shops, brands and shop prices are made up.'
+                  : 'Shops, brands and shop prices are made up.'}
               </>
             )}
           </p>

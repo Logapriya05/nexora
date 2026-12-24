@@ -5,15 +5,12 @@ import java.time.Duration;
 import java.util.OptionalLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
  * Runs queued jobs one at a time, oldest first. The queue is the ingestion_jobs table: jobs survive a restart and
  * need no message broker. Two application instances never take the same job (FOR UPDATE SKIP LOCKED).
- *
- * <p>With Kafka, {@link KafkaJobQueue} hands out the jobs and this only takes those whose message did not arrive in time.
  */
 @Component
 class IngestionWorker {
@@ -23,15 +20,10 @@ class IngestionWorker {
     private final IngestionJobRecorder recorder;
     private final IngestionService ingestion;
     private final Duration fetchInterval;
-    private final Duration kafkaGrace;
     private final Duration fileRetention;
-    private final boolean kafka;
     private final Clock clock;
 
-    IngestionWorker(IngestionJobRecorder recorder, IngestionService ingestion, IngestionProperties properties,
-                    @Value("${spring.kafka.bootstrap-servers:}") String kafkaServers, Clock clock) {
-        this.kafka = !kafkaServers.isBlank();
-        this.kafkaGrace = properties.kafkaGrace();
+    IngestionWorker(IngestionJobRecorder recorder, IngestionService ingestion, IngestionProperties properties, Clock clock) {
         this.fileRetention = properties.fileRetention();
         this.clock = clock;
         this.recorder = recorder;
@@ -41,17 +33,13 @@ class IngestionWorker {
 
     @Scheduled(fixedDelayString = "${nexora.ingestion.poll-interval:1s}")
     void runQueuedJobs() {
-        for (OptionalLong job = next(); job.isPresent(); job = next()) {
+        for (OptionalLong job = recorder.claimNext(); job.isPresent(); job = recorder.claimNext()) {
             run(job.getAsLong());
         }
     }
 
-    private OptionalLong next() {
-        return kafka ? recorder.claimNextQueuedBefore(clock.instant().minus(kafkaGrace)) : recorder.claimNext();
-    }
-
     /** Runs a claimed job. It always ends with a result, so nobody has to run it again. */
-    void run(long jobId) {
+    private void run(long jobId) {
         try {
             ingestion.runClaimed(jobId);
         } catch (RuntimeException e) {

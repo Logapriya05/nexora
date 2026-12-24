@@ -13,6 +13,7 @@ import {
   type SearchParams,
   type Store,
 } from './api'
+import { CatalogStart } from './CatalogStart'
 import { ProductImage } from './ProductImage'
 import { hrefTo } from './route'
 import { LoadError } from './LoadError'
@@ -154,6 +155,7 @@ export function CatalogView({ category = '', query = '' }: { category?: string; 
       </form>
 
       <main>
+        {search === initial && !category && !query && <CatalogStart />}
         {results.state === 'loading' && <p className="status">Loading products…</p>}
         {results.state === 'error' && <LoadError message={results.message} />}
         {results.state === 'ready' && results.data.content.length === 0 && (

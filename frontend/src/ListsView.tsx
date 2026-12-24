@@ -287,7 +287,7 @@ function ListDetailPanel({
         </table>
       )}
 
-      <h3>Compare plans</h3>
+      <h3>Cheapest way to buy this list</h3>
       <div className="filters">
         <label>
           Max stores{' '}
@@ -304,7 +304,7 @@ function ListDetailPanel({
           stale prices
         </label>
         <button type="button" onClick={onOptimize} disabled={detail.items.length === 0 || run?.state === 'loading'}>
-          {run?.state === 'loading' ? 'Calculating…' : 'Calculate comparison'}
+          {run?.state === 'loading' ? 'Calculating…' : 'Find the cheapest way'}
         </button>
       </div>
       {run?.state === 'error' && (
