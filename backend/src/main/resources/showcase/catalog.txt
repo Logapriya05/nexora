@@ -1,5 +1,5 @@
 # SIMULATED DATA. Brands, stores and prices are invented. Read only when nexora.showcase.enabled is true (DECISIONS.md D33).
-# category | brand | model | size or variant | extra words in seller titles | picture | usual price in INR | stores: G grocery, E electronics, H home;
+# category | brand | model | size or variant | extra words in seller titles | picture | usual price in INR | stores: G grocery, H home care;
 # * = every such store always has it, so one store can supply the whole list of the demo account
 fruits|Farm Fresh|Banana Robusta|12 pcs||banana|64|G*
 fruits|Farm Fresh|Banana Yelakki|500 g||banana|58|G
@@ -106,55 +106,3 @@ cleaning|Sparklo|Detergent Powder|2 kg||bubbles|249|H
 cleaning|Sparklo|Floor Cleaner|1 l||bubbles|189|H
 cleaning|Sparklo|Soft Broom|||broom|149|H
 cleaning|Cloudsoft|Toilet Roll|pack of 10||tissue|335|H
-kitchen|Rasoi Craft|Non Stick Fry Pan 24 cm|||pan|899|H
-kitchen|Rasoi Craft|Pressure Cooker|5 l||pan|1899|H
-kitchen|Rasoi Craft|Chef Knife 8 inch|||knife|449|H
-kitchen|Rasoi Craft|Steel Dinner Set 24 piece|||plate|1799|H
-kitchen|Rasoi Craft|Electric Kettle|1.5 l||teapot|1099|H
-kitchen|Rasoi Craft|Ceramic Teapot|800 ml||teapot|649|H
-kitchen|Lumio|LED Bulb 9W|pack of 4||bulb|329|H
-kitchen|Lumio|Extension Board 4 Socket|||plug|549|H
-smartphones|Novatek|X2|128 GB Black|Smartphone|phone|22999|E
-smartphones|Novatek|X2|256 GB Black|Smartphone|phone|27499|E
-smartphones|Novatek|X2 Pro|256 GB Silver|Smartphone|phone|38999|E
-smartphones|Zentro|Z5 Lite|128 GB Blue|Smartphone|phone|15499|E
-smartphones|Zentro|Z5 Lite|128 GB Green|Smartphone|phone|15499|E
-smartphones|Zentro|Z7|256 GB Black|Smartphone|phone|24999|E
-smartphones|Orbyt|Nova 9|128 GB Purple|Smartphone|phone|18999|E
-smartphones|Orbyt|Nova 9 Max|512 GB Black|Smartphone|phone|46999|E
-smartphones|Orbyt|Neo 3|64 GB White|Smartphone|phone|9999|E
-headphones|Auralis|Buds Pro|White|Earbuds|headphone|4499|E
-headphones|Auralis|Buds Lite|Black|Earbuds|headphone|1799|E
-headphones|Auralis|Q30|over ear Black|Headphones|headphone|7499|E
-headphones|Auralis|Q50 ANC|over ear Silver|Headphones|headphone|12999|E
-headphones|Boomkraft|Bass One|over ear Blue|Headphones|headphone|2499|E
-headphones|Boomkraft|Studio Mic|||microphone|3299|E
-headphones|Boomkraft|Rumble Speaker 20W|Black|Bluetooth|speaker|2999|E
-headphones|Boomkraft|Rumble Soundbar 120W|Black|Bluetooth|speaker|8999|E
-laptops|Kestrel|AirBook 14|512 GB Silver|16GB RAM Laptop|laptop|56990|E
-laptops|Kestrel|AirBook 14|1 TB Silver|16GB RAM Laptop|laptop|64990|E
-laptops|Kestrel|WorkMate 15|512 GB Grey|8GB RAM Laptop|laptop|42990|E
-laptops|Hexaforge|Raptor 16 Gaming|1 TB Black|32GB RAM Laptop|laptop|114990|E
-laptops|Hexaforge|Vision 27 QHD Monitor|||monitor|18999|E
-laptops|Hexaforge|Vision 24 FHD Monitor|||monitor|9499|E
-accessories|Hexaforge|TypeMaster Mechanical Keyboard|Black||keyboard|3499|E
-accessories|Hexaforge|Glide Wireless Mouse|Black||mouse|999|E
-accessories|Hexaforge|PlayPad Controller|White||gamepad|2799|E
-accessories|VoltEdge|Power Bank 20000 mAh|Black||battery|1799|E
-accessories|VoltEdge|Power Bank 10000 mAh|Blue||battery|1099|E
-accessories|VoltEdge|Fast Charger 65W|White||plug|1499|E
-accessories|VoltEdge|USB C Cable 2 m|Black||plug|399|E
-accessories|VoltEdge|Portable SSD|1 TB Black||disk|7499|E
-accessories|VoltEdge|Portable SSD|512 GB Black||disk|4799|E
-wearables|Orbyt|Watch Fit 2|Black|Smartwatch|watch|3999|E
-wearables|Orbyt|Watch Active Pro|Silver|Smartwatch|watch|11999|E
-wearables|Novatek|Band 6|Pink|Fitness Band|watch|2199|E
-tv-cameras|Vividra|43 inch 4K Smart TV|||tv|26999|E
-tv-cameras|Vividra|55 inch 4K Smart TV|||tv|39999|E
-tv-cameras|Vividra|32 inch HD Smart TV|||tv|13499|E
-tv-cameras|Lenscape|M50 Mirrorless Camera|Black||camera|58999|E
-tv-cameras|Lenscape|Action Cam 4K|||camera|14999|E
-sports|Strideo|Football Size 5|||football|649|H
-sports|Strideo|Badminton Racket Set|||badminton|899|H
-sports|Strideo|Cricket Bat English Willow|||cricket|4299|H
-sports|Strideo|Trail Backpack|Black||backpack|1299|H

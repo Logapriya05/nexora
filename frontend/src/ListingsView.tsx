@@ -96,7 +96,7 @@ export function ListingsView() {
           ))}
         </select>
         <select aria-label="Availability" value={draft.availability} onChange={set('availability')}>
-          <option value="">Any availability</option>
+          <option value="">Still offered</option>
           {['IN_STOCK', 'OUT_OF_STOCK', 'DISCONTINUED'].map((v) => (
             <option key={v} value={v}>
               {label(v)}

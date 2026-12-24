@@ -40,7 +40,7 @@ class ShowcaseAdviceTest {
         ShowcaseCatalog.load().offers().stream().collect(groupingBy(o -> o.product().normalizedTitle())).values()
                 .forEach(offers -> judge(lowestPerDay(offers), tallies));
 
-        // Measured when this was written: 95.8 % after WAIT, 70.3 % after USUAL_PRICE, 38.9 % after BUY_NOW.
+        // Measured with the groceries-only catalog (D58): 96.5 % after WAIT, 76.1 % after USUAL_PRICE, 43.9 % after BUY_NOW.
         assertThat(tallies.get(Verdict.WAIT).percent()).isGreaterThan(90);
         assertThat(tallies.get(Verdict.BUY_NOW).percent()).isLessThan(45);
     }

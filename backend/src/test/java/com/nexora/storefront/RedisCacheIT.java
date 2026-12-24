@@ -64,7 +64,7 @@ class RedisCacheIT {
         jdbc.update("delete from price_observations where listing_id in " + listings);
         jdbc.update("delete from listings where id in " + listings);
         jdbc.update("delete from source_products where external_product_id = 'CACHE-1'");
-        jdbc.update("update categories set name = 'Smartphones' where slug = 'smartphones'");
+        jdbc.update("update categories set name = 'Staples' where slug = 'staples'");
         jdbc.update("delete from stores where name = 'Cache Store'");
         jdbc.update("delete from ingestion_jobs where file_name = 'cache.csv'");
     }
@@ -97,12 +97,12 @@ class RedisCacheIT {
 
     @Test
     void aRenamedCategoryIsOnTheStartPageAtOnce() throws Exception {
-        assertThat(read(HOME)).contains("\"Smartphones\"");
-        Long id = jdbc.queryForObject("select id from categories where slug = 'smartphones'", Long.class);
+        assertThat(read(HOME)).contains("\"Staples\"");
+        Long id = jdbc.queryForObject("select id from categories where slug = 'staples'", Long.class);
         Integer version = jdbc.queryForObject("select version from categories where id = ?", Integer.class, id);
         mvc.perform(patch("/api/v1/admin/categories/" + id).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Phones IT\",\"version\":" + version + "}")).andExpect(status().isOk());
-        assertThat(read(HOME)).contains("\"Phones IT\"");
+                .content("{\"name\":\"Staples IT\",\"version\":" + version + "}")).andExpect(status().isOk());
+        assertThat(read(HOME)).contains("\"Staples IT\"");
     }
 
     @Test
@@ -126,7 +126,7 @@ class RedisCacheIT {
 
     private void importPrice(String price) throws Exception {
         String csv = "external_id,store_name,title,brand,model,price,currency,availability,observed_at\n"
-                + "CACHE-1,Cache Store,\"Novatek X2 (Black, 256 GB)\",Novatek,X2," + price + ",INR,IN_STOCK,2026-12-12T06:00:00Z\n";
+                + "CACHE-1,Cache Store,\"Annapoorna Mills Whole Wheat Atta (10 kg)\",Annapoorna Mills,Whole Wheat Atta," + price + ",INR,IN_STOCK,2026-12-12T06:00:00Z\n";
         mvc.perform(multipart("/api/v1/admin/ingestion-jobs")
                         .file(new MockMultipartFile("file", "cache.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8)))
                         .param("sourceId", "2"))

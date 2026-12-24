@@ -37,6 +37,10 @@ final class ListingSpecifications {
         return (root, cq, cb) -> cb.equal(root.get("availability"), availability);
     }
 
+    static Specification<Listing> notDiscontinued() {
+        return (root, cq, cb) -> cb.notEqual(root.get("availability"), Availability.DISCONTINUED);
+    }
+
     static Specification<Listing> observedBetween(Instant fromInclusive, Instant toExclusive) {
         return (root, cq, cb) -> {
             var path = root.<Instant>get("lastObservedAt");

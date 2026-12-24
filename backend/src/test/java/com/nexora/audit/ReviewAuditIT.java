@@ -25,7 +25,7 @@ import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Review decisions and the audit trail they leave. Uses its own listing, copied from seeded listing 18 (no storage size). */
+/** Review decisions and the audit trail they leave. Uses its own listing, copied from the seeded offer without a size (V106). */
 @PostgresIntegrationTest
 @WithUserDetails("admin@nexora.local")
 class ReviewAuditIT {
@@ -44,7 +44,8 @@ class ReviewAuditIT {
                 + " values (1, 'AUDIT-IT', now()) returning id", Long.class);
         listing = jdbc.queryForObject("insert into listings (source_product_id, store_id, match_status, title, availability,"
                 + " currency, current_price, shipping_cost, last_observed_at) select ?, store_id, match_status, title,"
-                + " availability, currency, current_price, shipping_cost, last_observed_at from listings where id = 18"
+                + " availability, currency, current_price, shipping_cost, last_observed_at from listings where title = 'Annapoorna Mills Whole Wheat Atta'"
+                + " and match_status = 'NEEDS_REVIEW' and store_id = 3 limit 1"
                 + " returning id", Long.class, sourceProduct);
     }
 
@@ -67,13 +68,13 @@ class ReviewAuditIT {
 
     @Test
     void decisionIsAuditedWithActorAndDetails() throws Exception {
-        assertThat(decide("{\"action\":\"APPROVE\",\"productId\":1,\"note\":\"seller confirmed\"}")).isEqualTo(200);
+        assertThat(decide("{\"action\":\"APPROVE\",\"productId\":9,\"note\":\"seller confirmed\"}")).isEqualTo(200);
         mvc.perform(get("/api/v1/admin/audit-events").param("entityType", "LISTING").param("entityId", "" + listing))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].action").value("MATCH_APPROVED"))
                 .andExpect(jsonPath("$.content[0].actorEmail").value("admin@nexora.local"))
-                .andExpect(jsonPath("$.content[0].metadata.productId").value(1))
+                .andExpect(jsonPath("$.content[0].metadata.productId").value(9))
                 .andExpect(jsonPath("$.content[0].metadata.reason").value("manual review: seller confirmed"));
         mvc.perform(get("/api/v1/admin/audit-events").param("entityId", "" + listing).param("action", "MATCH_REJECTED"))
                 .andExpect(jsonPath("$.totalElements").value(0));
@@ -94,7 +95,7 @@ class ReviewAuditIT {
         List<Integer> statuses = new ArrayList<>();
         try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
             List<Future<Integer>> decisions = new ArrayList<>();
-            for (String body : List.of("{\"action\":\"APPROVE\",\"productId\":1}", "{\"action\":\"REJECT\"}")) {
+            for (String body : List.of("{\"action\":\"APPROVE\",\"productId\":9}", "{\"action\":\"REJECT\"}")) {
                 decisions.add(pool.submit(() -> {
                     TestSecurityContextHolder.setContext(admin);
                     go.await();

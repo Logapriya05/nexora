@@ -43,16 +43,16 @@ public class MockSellerController {
     private static final Map<String, String> SELLER = Map.of("name", "MockSeller Direct", "city", "Hyderabad");
 
     private static final List<Product> PRODUCTS = List.of(
-            new Product("MS-101", "Novatek X2 5G Smartphone", "Novatek", "X2", Map.of("capacity", "128GB", "colour", "Black"), "23299.00", "0.00", true),
-            new Product("MS-102", "Novatek X2 5G Smartphone", "Novatek", "X2", Map.of("capacity", "256GB", "colour", "Black"), "27799.00", "0.00", true),
-            new Product("MS-103", "Zentro Z5 Lite", "Zentro", "Z5-Lite", Map.of("capacity", "128GB", "colour", "Blue"), "15399.00", "49.00", true),
-            new Product("MS-104", "Auralis Buds Pro TWS White", "Auralis Audio", "Buds Pro", Map.of(), "4549.00", "0.00", true),
-            new Product("MS-105", "Auralis Q30 Over-Ear Black", "Auralis", "Q30", Map.of(), "7599.00", "0.00", false),
-            new Product("MS-106", "Harvest Gold Basmati Rice", "Harvest Gold", "Basmati Rice 5kg", Map.of("size", "5 kg"), "649.00", "30.00", true),
-            new Product("MS-107", "PureLeaf Sunflower Oil", "Pure Leaf", "Sunflower Oil 1L", Map.of("size", "1 L"), "185.00", "30.00", true),
-            // No storage size: must wait for a reviewer. 512 GB: must not be linked to a smaller variant.
-            new Product("MS-108", "Novatek X2 5G Smartphone", "Novatek", "X2", Map.of("colour", "Black"), "22999.00", "0.00", true),
-            new Product("MS-109", "Novatek X2 5G Smartphone", "Novatek", "X2", Map.of("capacity", "512GB", "colour", "Black"), "33999.00", "0.00", true));
+            new Product("MS-201", "Annapoorna Whole Wheat Atta", "Annapoorna Mills", "Whole Wheat Atta", Map.of("size", "5 kg"), "268.00", "0.00", true),
+            new Product("MS-202", "Annapoorna Whole Wheat Atta", "Annapoorna Mills", "Whole Wheat Atta", Map.of("size", "10 kg"), "505.00", "0.00", true),
+            new Product("MS-203", "Crunchway California Almonds", "Crunchway", "California-Almonds", Map.of("size", "500 g"), "515.00", "0.00", true),
+            new Product("MS-204", "Farm Fresh Tomato Hybrid 1 kg", "Farm Fresh Ltd", "Tomato Hybrid", Map.of(), "39.00", "10.00", true),
+            new Product("MS-205", "Gokul Farms Toned Milk 1 L", "Gokul Farms", "Toned Milk", Map.of(), "58.00", "0.00", false),
+            new Product("MS-206", "Harvest Gold Basmati Rice", "Harvest Gold", "Basmati Rice 5kg", Map.of("size", "5 kg"), "649.00", "30.00", true),
+            new Product("MS-207", "PureLeaf Sunflower Oil", "Pure Leaf", "Sunflower Oil 1L", Map.of("size", "1 L"), "185.00", "30.00", true),
+            // No size: must wait for a reviewer. 25 kg: must not be linked to a smaller pack.
+            new Product("MS-208", "Annapoorna Whole Wheat Atta", "Annapoorna Mills", "Whole Wheat Atta", Map.of(), "270.00", "0.00", true),
+            new Product("MS-209", "Annapoorna Whole Wheat Atta", "Annapoorna Mills", "Whole Wheat Atta", Map.of("size", "25 kg"), "1180.00", "0.00", true));
 
     private final AtomicInteger requests = new AtomicInteger();
     private final MockSellerProperties properties;

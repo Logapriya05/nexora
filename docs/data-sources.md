@@ -42,7 +42,7 @@ Reasons: [DECISIONS.md D34](../DECISIONS.md).
 
 ## Product ids
 `(source, external_id)` identifies a listing, so the source must send the same `external_id` for the same offer every time. If it changes,
-NEXORA sees a new listing. The sample ids (`CSV-1001` and so on) are fixed by hand. The seller API's ids are fixed in its code.
+NEXORA sees a new listing. The sample ids (`CSV-1005` and so on) are fixed by hand. The seller API's ids are fixed in its code.
 
 ## What is stored
 Per listing: source, external id, the job and line that last changed it, and the source's own update time if it sends one. Each price

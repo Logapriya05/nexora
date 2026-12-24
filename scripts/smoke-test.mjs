@@ -53,7 +53,7 @@ async function login(email) {
 const guest = visitor()
 let r = await guest('GET', '/actuator/health')
 check('health is UP', r.body.status === 'UP', r)
-r = await guest('GET', '/api/v1/products?query=novatek')
+r = await guest('GET', '/api/v1/products?query=atta')
 check('a guest finds products', r.body.totalElements > 0, r)
 r = await guest('GET', '/api/v1/admin/ingestion-jobs')
 check('a guest cannot open the admin area', r.status === 401, r.status)
@@ -75,15 +75,22 @@ check('the same file again writes nothing', r.recordsDuplicate === 11 && r.listi
 
 const reviewer = await login('reviewer@nexora.local')
 const listing = async (title) => (await guest('GET', `/api/v1/listings?query=${encodeURIComponent(title)}`)).body.content.find((l) => l.title === title)
-const bigger = await listing('Novatek X2 Smartphone 512GB Black')
-check('the 512 GB variant is not linked to a product by the rules', bigger.matchStatus !== 'MATCHED' || bigger.attributes.storage_gb === '512', bigger)
+// Ids differ between a fresh database and the live site.
+const product = async (title) => (await guest('GET', `/api/v1/products?query=${encodeURIComponent(title)}`)).body.content.find((p) => p.title === title).id
+const atta5 = await product('annapoorna mills whole wheat atta 5kg')
+const atta10 = await product('annapoorna mills whole wheat atta 10kg')
+const almonds = await product('crunchway california almonds 500g')
+const rice5 = await product('harvest gold basmati rice 5kg')
+const oil = await product('pureleaf sunflower oil 1l')
+const bigger = await listing('Annapoorna Mills Whole Wheat Atta 25kg')
+check('the 25 kg pack is not linked to a product by the rules', bigger.matchStatus !== 'MATCHED' || bigger.attributes.net_weight_g === '25000', bigger)
 if (bigger.matchStatus === 'PENDING') {
-  r = await reviewer('POST', `/api/v1/admin/match-reviews/${bigger.id}/decision`, { action: 'APPROVE', productId: 2 })
-  check('even a reviewer cannot link it to the 256 GB product', r.status === 409, r)
+  r = await reviewer('POST', `/api/v1/admin/match-reviews/${bigger.id}/decision`, { action: 'APPROVE', productId: atta10 })
+  check('even a reviewer cannot link it to the 10 kg product', r.status === 409, r)
 }
-const unsure = await listing('Novatek X2 Black')
+const unsure = await listing('Annapoorna Mills Whole Wheat Atta Pouch')
 if (unsure.matchStatus === 'NEEDS_REVIEW') {
-  r = await reviewer('POST', `/api/v1/admin/match-reviews/${unsure.id}/decision`, { action: 'APPROVE', productId: 1, note: 'smoke test' })
+  r = await reviewer('POST', `/api/v1/admin/match-reviews/${unsure.id}/decision`, { action: 'APPROVE', productId: atta5, note: 'smoke test' })
   check('a reviewer links the unclear listing', r.status === 200 && r.body.decision === 'APPROVED', r)
 } else {
   check('the unclear listing was decided earlier', unsure.matchStatus === 'MATCHED', unsure)
@@ -96,7 +103,7 @@ check('price history: 145 to 134, two drops', r.body.summary.first === 145 && r.
 const shopper = await login('demo@nexora.local')
 const list = (await shopper('POST', '/api/v1/shopping-lists', { name: `Smoke test ${Date.now()}` })).body
 try {
-  for (const productId of [1, 4, 6, 8]) await shopper('POST', `/api/v1/shopping-lists/${list.id}/items`, { productId, quantity: 1 })
+  for (const productId of [atta10, almonds, rice5, oil]) await shopper('POST', `/api/v1/shopping-lists/${list.id}/items`, { productId, quantity: 1 })
   r = await reviewer('GET', `/api/v1/shopping-lists/${list.id}`)
   check('another user cannot see the list', r.status === 404, r.status)
   r = await shopper('POST', `/api/v1/shopping-lists/${list.id}/optimization-runs`, { maxStores: 3 })

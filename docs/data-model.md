@@ -34,7 +34,7 @@ erDiagram
     varchar model
     varchar status }
   product_attributes { bigint canonical_product_id FK
-    varchar attribute_key "storage_gb, color, length_mm, ..."
+    varchar attribute_key "net_weight_g, volume_ml, pack_count, ..."
     varchar normalized_value }
   product_barcodes { varchar barcode PK "14 digits"
     bigint canonical_product_id FK }

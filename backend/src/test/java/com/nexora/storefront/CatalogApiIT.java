@@ -45,56 +45,56 @@ class CatalogApiIT {
 
     @Test
     void parentCategoryIncludesChildCategories() throws Exception {
-        mvc.perform(get("/api/v1/products").param("category", "electronics").param("size", "50"))
+        mvc.perform(get("/api/v1/products").param("category", "groceries").param("size", "50"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(5))
-                .andExpect(jsonPath("$.content[*].categorySlug", everyItem(not(is("staples")))));
+                .andExpect(jsonPath("$.totalElements").value(10))
+                .andExpect(jsonPath("$.content[*].categorySlug", hasItem("vegetables")));
     }
 
     @Test
-    void storageVariantsAreSeparateProducts() throws Exception {
-        mvc.perform(get("/api/v1/products").param("query", "novatek x2"))
+    void sizesAreSeparateProducts() throws Exception {
+        mvc.perform(get("/api/v1/products").param("query", "wheat atta"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(2)))
-                .andExpect(jsonPath("$.content[0].title").value("novatek x2 128gb black"))
-                .andExpect(jsonPath("$.content[1].title").value("novatek x2 256gb black"));
+                .andExpect(jsonPath("$.content[0].title").value("annapoorna mills whole wheat atta 5kg"))
+                .andExpect(jsonPath("$.content[1].title").value("annapoorna mills whole wheat atta 10kg"));
     }
 
     @Test
     void lowestPriceIgnoresOutOfStockOffers() throws Exception {
-        // Product 1 has an out-of-stock offer at 22799.00 and in-stock offers from 22999.00.
-        mvc.perform(get("/api/v1/products/1"))
+        // Product 9 has an out-of-stock offer at 259.00 and in-stock offers from 265.00.
+        mvc.perform(get("/api/v1/products/9"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.lowestPrice").value(22999.00))
+                .andExpect(jsonPath("$.lowestPrice").value(265.00))
                 .andExpect(jsonPath("$.inStockOfferCount").value(2))
-                .andExpect(jsonPath("$.attributes[?(@.key == 'storage_gb')].value", hasItem("128")));
+                .andExpect(jsonPath("$.attributes[?(@.key == 'net_weight_g')].value", hasItem("5000")));
     }
 
     @Test
     void listingsShowOnlyMatchedOffersAndAreLabelledSynthetic() throws Exception {
-        // The seed also contains "Novatek X2 Smartphone Black" with no storage size (NEEDS_REVIEW).
-        // It must not appear under the 128 GB product.
-        mvc.perform(get("/api/v1/products/1/listings"))
+        // The seed also contains "Annapoorna Mills Whole Wheat Atta" with no size (NEEDS_REVIEW).
+        // It must not appear under the 5 kg product.
+        mvc.perform(get("/api/v1/products/9/listings"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(3)))
-                .andExpect(jsonPath("$[*].title", not(hasItem("Novatek X2 Smartphone Black"))))
+                .andExpect(jsonPath("$[*].title", not(hasItem("Annapoorna Mills Whole Wheat Atta"))))
                 .andExpect(jsonPath("$[*].synthetic", everyItem(is(true))));
     }
 
-    /** Product 1's DemoMart offer costs 22999, its QuickCart offer 23499; ValueBazaar is out of stock at 22799. */
+    /** Product 9's DemoMart offer costs 265, its QuickCart offer 272; ValueBazaar is out of stock at 259. */
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
-            attribute=storage_gb:128                                     | 1,3
-            attribute=storage_gb:128&attribute=color:Black               | 1
-            query=x2&storeId=3                                           |
-            query=x2&storeId=3&availability=OUT_OF_STOCK                 | 1
-            query=x2&maxPrice=22800                                      |
-            query=x2&minPrice=22999&maxPrice=22999                       | 1
-            query=x2&storeId=1&minPrice=23000&maxPrice=24000             |
-            query=x2&storeId=2&minPrice=23000&maxPrice=24000             | 1
-            category=staples&sort=PRICE_ASC                              | 7,8,6
-            category=staples&sort=PRICE_DESC                             | 6,8,7
-            category=staples&sort=PRICE_DESC&page=1&size=1               | 8
+            attribute=net_weight_g:5000                                  | 9,6
+            attribute=net_weight_g:5000&attribute=volume_ml:1000         |
+            query=atta&storeId=3                                         |
+            query=atta&storeId=3&availability=OUT_OF_STOCK               | 9
+            query=atta&maxPrice=264                                      |
+            query=atta&minPrice=265&maxPrice=265                         | 9
+            query=atta&storeId=1&minPrice=270&maxPrice=280               |
+            query=atta&storeId=2&minPrice=270&maxPrice=280               | 9
+            category=staples&sort=PRICE_ASC                              | 7,8,9,10,6
+            category=staples&sort=PRICE_DESC                             | 6,10,9,8,7
+            category=staples&sort=PRICE_DESC&page=1&size=1               | 10
             """)
     void filtersAndSorting(String query, String expectedIds) throws Exception {
         String body = mvc.perform(get("/api/v1/products?" + query)).andExpect(status().isOk())
@@ -125,8 +125,8 @@ class CatalogApiIT {
         try {
             for (String sort : List.of("PRICE_ASC", "PRICE_DESC")) {
                 mvc.perform(get("/api/v1/products?category=staples&sort=" + sort)).andExpect(status().isOk())
-                        .andExpect(jsonPath("$.totalElements").value(4))
-                        .andExpect(jsonPath("$.content[3].id").value(id));
+                        .andExpect(jsonPath("$.totalElements").value(6))
+                        .andExpect(jsonPath("$.content[5].id").value(id));
             }
         } finally {
             jdbc.update("delete from canonical_products where id = ?", id);
@@ -136,28 +136,57 @@ class CatalogApiIT {
     @Test
     void attributeValuesAreListedForTheFilter() throws Exception {
         mvc.perform(get("/api/v1/product-attributes")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].key").value("color")).andExpect(jsonPath("$[0].value").value("black"));
+                .andExpect(jsonPath("$[0].key").value("net_weight_g")).andExpect(jsonPath("$[0].value").value("1000"));
     }
 
     @Test
     void productPriceHistoryKeepsSellersApart() throws Exception {
         String window = "from=2026-11-30T00:00:00Z&to=2026-12-16T00:00:00Z";
-        mvc.perform(get("/api/v1/products/1/price-history?" + window)).andExpect(status().isOk())
+        mvc.perform(get("/api/v1/products/9/price-history?" + window)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.sellers[*].listing.storeName", is(List.of("ValueBazaar Demo", "DemoMart", "QuickCart Demo"))))
-                .andExpect(jsonPath("$.sellers[1].points[*].price", is(List.of(24999.00, 22999.00))))
+                .andExpect(jsonPath("$.sellers[1].points[*].price", is(List.of(285.00, 265.00))))
                 .andExpect(jsonPath("$.sellers[1].summary.priceDrops").value(1));
         mvc.perform(get("/api/v1/products/999/price-history")).andExpect(status().isNotFound());
     }
 
     @Test
     void productPriceHistoryCanBeDownloadedForASpreadsheet() throws Exception {
-        mvc.perform(get("/api/v1/products/1/price-history.csv?from=2026-11-30T00:00:00Z&to=2026-12-16T00:00:00Z")).andExpect(status().isOk())
+        mvc.perform(get("/api/v1/products/9/price-history.csv?from=2026-11-30T00:00:00Z&to=2026-12-16T00:00:00Z")).andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
-                .andExpect(header().string("Content-Disposition", "attachment; filename=\"nexora-prices-1.csv\""))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"nexora-prices-9.csv\""))
                 .andExpect(content().string(startsWith("\uFEFF\"observed_at\",\"store\",\"listing_title\",\"price\",\"currency\",\"simulated\"\r\n")))
-                .andExpect(content().string(containsString(",24999.00,\"INR\",\"true\"\r\n")));
+                .andExpect(content().string(containsString(",285.00,\"INR\",\"true\"\r\n")));
         mvc.perform(get("/api/v1/products/999/price-history.csv")).andExpect(status().isNotFound())
                 .andExpect(content().contentType("application/problem+json"));
+    }
+
+    /** V106: electronics are kept for old lists and histories, but offered nowhere. */
+    @Test
+    void discontinuedProductsAreHiddenButStillThere() throws Exception {
+        mvc.perform(get("/api/v1/products?category=electronics")).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/v1/products?query=novatek")).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/v1/listings?query=novatek")).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/v1/listings?query=novatek&availability=DISCONTINUED")).andExpect(jsonPath("$.totalElements").value(6));
+        mvc.perform(get("/api/v1/product-attributes")).andExpect(jsonPath("$[*].key", not(hasItem("storage_gb"))));
+        mvc.perform(get("/api/v1/categories"))
+                .andExpect(jsonPath("$[*].slug", hasItem("groceries")))
+                .andExpect(jsonPath("$[*].slug", not(hasItem("smartphones"))))
+                .andExpect(jsonPath("$[*].slug", not(hasItem("electronics"))));
+        mvc.perform(get("/api/v1/products/1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DISCONTINUED")).andExpect(jsonPath("$.inStockOfferCount").value(0));
+        mvc.perform(get("/api/v1/products/1/price-history?from=2026-11-30T00:00:00Z&to=2026-12-16T00:00:00Z"))
+                .andExpect(jsonPath("$.sellers[*].points[*]", hasSize(6)));
+    }
+
+    /** A category somebody has just created must be visible, or nobody could put a product into it. */
+    @Test
+    void aNewEmptyCategoryIsListed() throws Exception {
+        jdbc.update("insert into categories (name, slug) values ('Empty IT', 'empty-it')");
+        try {
+            mvc.perform(get("/api/v1/categories")).andExpect(jsonPath("$[*].slug", hasItem("empty-it")));
+        } finally {
+            jdbc.update("delete from categories where slug = 'empty-it'");
+        }
     }
 
     @Test

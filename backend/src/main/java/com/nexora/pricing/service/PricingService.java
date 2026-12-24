@@ -96,6 +96,8 @@ public class PricingService {
         }
         if (c.availability() != null) {
             spec = spec.and(ListingSpecifications.availabilityIs(c.availability()));
+        } else {
+            spec = spec.and(ListingSpecifications.notDiscontinued()); // shown only when asked for
         }
         if (c.freshness() != null) {
             spec = spec.and(switch (c.freshness()) {

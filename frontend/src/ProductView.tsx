@@ -71,10 +71,11 @@ export function ProductView({
   const offers = listings
     .filter((l) => l.availability !== 'DISCONTINUED')
     .sort((a, b) => Number(b.availability === 'IN_STOCK') - Number(a.availability === 'IN_STOCK') || a.price - b.price)
+  const retired = product.status === 'DISCONTINUED'
   const best = offers.find((l) => l.availability === 'IN_STOCK')
   const saving = product.lowestPrice !== null && product.highestPrice !== null ? product.highestPrice - product.lowestPrice : 0
   const highlighted = chosen ?? best?.id ?? offers[0]?.id ?? null
-  const sellers = history?.sellers.filter((s) => s.points.length > 0 && offers.some((o) => o.id === s.listing.id)) ?? []
+  const sellers = history?.sellers.filter((s) => s.points.length > 0 && (retired || offers.some((o) => o.id === s.listing.id))) ?? []
 
   return (
     <main className="product">
@@ -105,13 +106,15 @@ export function ProductView({
               </p>
             </>
           ) : (
-            <p className="status">No store has this in stock right now.</p>
+            <p className="status">{retired
+                ? 'NEXORA does not compare this product any more. It is about groceries now.'
+                : 'No store has this in stock right now.'}</p>
           )}
           <BuyingAdvicePanel productId={product.id} currency={product.currency} />
           {onAlertCreated ? (
             <div className="product-actions">
               <FollowButton productId={product.id} />
-              <AlertForm productId={product.id} currency={product.currency} onCreated={onAlertCreated} />
+              {!retired && <AlertForm productId={product.id} currency={product.currency} onCreated={onAlertCreated} />}
             </div>
           ) : (
             <p className="muted">
@@ -127,7 +130,7 @@ export function ProductView({
             {offers.length} store{offers.length === 1 ? '' : 's'}
           </h2>
           {offers.length === 0 ? (
-            <p className="status">No offers for this product yet.</p>
+            <p className="status">{retired ? 'No store is compared for this product.' : 'No offers for this product yet.'}</p>
           ) : (
             <table className="plain">
               <thead>

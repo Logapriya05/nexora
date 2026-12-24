@@ -38,9 +38,9 @@ class DemoGuestService {
         GROCERIES.put("gokul farms toned milk 1l", 3);
     }
 
-    private static final List<String> FOLLOWED = List.of("farm fresh apple shimla 1kg", "auralis buds pro white",
-            "novatek x2 128gb black");
-    private static final String WATCHED = "auralis buds pro white";
+    private static final List<String> FOLLOWED = List.of("farm fresh apple shimla 1kg", "crunchway california almonds 500g",
+            "harvest gold basmati rice 5kg");
+    private static final String WATCHED = "crunchway california almonds 500g";
     private static final BigDecimal WATCHED_DROP = BigDecimal.TEN;
 
     private final JdbcTemplate jdbc;

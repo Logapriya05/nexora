@@ -42,25 +42,25 @@ class FollowIT {
 
     @Test
     void followingTwiceAndUnfollowingTwiceAreHarmless() throws Exception {
-        for (int productId : List.of(1, 6, 1)) {
+        for (int productId : List.of(9, 6, 9)) {
             mvc.perform(put(PATH + "/" + productId)).andExpect(status().isNoContent());
         }
-        mvc.perform(get(PATH)).andExpect(jsonPath("$[*].productId", is(List.of(6, 1))))
-                .andExpect(jsonPath("$[1].lowestPrice").value(22999.00))
+        mvc.perform(get(PATH)).andExpect(jsonPath("$[*].productId", is(List.of(6, 9))))
+                .andExpect(jsonPath("$[1].lowestPrice").value(265.00))
                 .andExpect(jsonPath("$[1].inStockOfferCount").value(2));
         for (int i = 0; i < 2; i++) {
             mvc.perform(delete(PATH + "/6")).andExpect(status().isNoContent());
         }
-        mvc.perform(get(PATH)).andExpect(jsonPath("$[*].productId", is(List.of(1))));
+        mvc.perform(get(PATH)).andExpect(jsonPath("$[*].productId", is(List.of(9))));
         mvc.perform(put(PATH + "/999999")).andExpect(status().isNotFound());
     }
 
     @Test
     void followsArePrivate() throws Exception {
         var other = SecurityMockMvcRequestPostProcessors.user(users.loadUserByUsername("reviewer@nexora.local"));
-        mvc.perform(put(PATH + "/1")).andExpect(status().isNoContent());
+        mvc.perform(put(PATH + "/9")).andExpect(status().isNoContent());
         mvc.perform(get(PATH).with(other)).andExpect(jsonPath("$", hasSize(0)));
-        mvc.perform(delete(PATH + "/1").with(other)).andExpect(status().isNoContent());
+        mvc.perform(delete(PATH + "/9").with(other)).andExpect(status().isNoContent());
         mvc.perform(get(PATH)).andExpect(jsonPath("$", hasSize(1)));
     }
 
@@ -69,7 +69,7 @@ class FollowIT {
         jdbc.update("insert into canonical_products (category_id, brand, model, normalized_title)"
                 + " select 5, 'Followtest', 'M' || n, 'followtest m' || n from generate_series(1, 100) n");
         jdbc.update("insert into product_follows select 1, id, now() from canonical_products where brand = 'Followtest'");
-        mvc.perform(put(PATH + "/1")).andExpect(status().isConflict());
+        mvc.perform(put(PATH + "/9")).andExpect(status().isConflict());
         mvc.perform(get(PATH)).andExpect(jsonPath("$", hasSize(100)));
         Long followed = jdbc.queryForObject("select min(canonical_product_id) from product_follows", Long.class);
         mvc.perform(put(PATH + "/" + followed)).andExpect(status().isNoContent());

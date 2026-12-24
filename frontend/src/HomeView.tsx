@@ -35,15 +35,15 @@ export function HomeView({ user, demo, onDemo }: { user: User | null; demo: bool
     <main className="home">
       <section className="hero">
         <div>
-          <h1>Find the cheapest way to buy your whole list</h1>
+          <h1>Find the cheapest way to buy your groceries</h1>
           <p>
-            NEXORA compares prices across stores, keeps their history and works out which store, or mix of stores, costs
+            NEXORA compares grocery prices across stores, keeps their history and works out which store, or mix of stores, costs
             least with delivery and coupons included.
           </p>
           <form className="hero-search" onSubmit={search}>
             <input
               aria-label="Search products"
-              placeholder="Search for tomato, rice, headphones…"
+              placeholder="Search for tomato, rice, milk…"
               maxLength={100}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -144,7 +144,7 @@ export function HomeView({ user, demo, onDemo }: { user: User | null; demo: bool
             <div className="points">
               <div>
                 <h3>Compares the same product</h3>
-                <p>Every store writes a product differently. NEXORA links their offers, and never mixes 128 GB with 256 GB or 1 kg with 5 kg.</p>
+                <p>Every store writes a product differently. NEXORA links their offers, and never mixes 1 kg with 5 kg.</p>
               </div>
               <div>
                 <h3>Remembers every price</h3>

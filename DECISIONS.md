@@ -388,7 +388,7 @@ Format: context, decision, alternatives, consequences.
 - **Gaps:** a store that was not seen on a day counts with its last price for up to 7 days. A day on which no store was seen does not count at all.
 - **One row per store and day** comes from the database, so a source that reports every minute does not fill the memory. No new table or index.
 - **Checked** on every product and day of a simulated year (`ShowcaseAdviceTest`): a price at least 3 % lower followed within 14 days in 96 % of the cases after `WAIT`,
-  70 % after `USUAL_PRICE` and 39 % after `BUY_NOW`. The simulated offers come back regularly, so this is no evidence for real shops.
+  70 % after `USUAL_PRICE` and 39 % after `BUY_NOW` (97 %, 76 % and 44 % since the catalog is groceries only, D58). The simulated offers come back regularly, so this is no evidence for real shops.
 - **Alternatives:** a forecast or a trained model (60 simulated days cannot support one, and it could not explain itself); the lowest price ever as the measure (almost every
   day would say wait).
 
@@ -551,3 +551,12 @@ Format: context, decision, alternatives, consequences.
   database (cost, and terms to check); one barcode column on the product (a new package gets a new barcode).
 - **Consequences:** the first listing of a barcode still needs a person, or a clear title. Two products cannot share a barcode; the second reviewer gets 409 with the owner. A wrong barcode is corrected by moving the listing, and
   the other listings with it follow. The accuracy of barcode matching is not measured, because the blind test uses barcodes as its truth.
+
+## D58. Groceries only; what leaves is discontinued, not deleted (2026-12-24)
+- **Context:** NEXORA is to be about vegetables and groceries. The live database has shopping lists, follows, alerts and comparisons that may point to electronics.
+- **Decision:** Electronics, kitchenware and sports goods leave the simulated catalog. Personal care and cleaning stay, because grocery shops sell them. `V106` sets the products and their offers to `DISCONTINUED`; nothing is
+  deleted. Search, start page, filters, matching and the listing search leave them out. In an old list such an item says that it is not compared any more, and its page and past prices can still be opened.
+- **A category is hidden** when only discontinued products are left in and below it, a store when all its offers are discontinued. An empty new category stays visible.
+- **The small demo** has grocery versions of the same cases: 5 kg and 10 kg, a listing without a size, a 25 kg pack that must not be linked. `V106` is a seed migration, because applied files cannot change.
+- **Alternatives:** deleting (cannot be undone, and would change people's lists and old comparisons); a filter in the page only (the API and the matcher would still offer electronics).
+- **Consequences:** the rows stay in the database. A list with such an item has no comparison until the item is removed. The matcher keeps its rules for storage size and form factor, because its accuracy is measured on real electronics.

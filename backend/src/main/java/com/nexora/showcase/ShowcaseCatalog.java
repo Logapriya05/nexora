@@ -59,16 +59,7 @@ final class ShowcaseCatalog {
             new Category("beverages", "Beverages", "groceries"),
             new Category("home-care", "Home & care", null),
             new Category("personal-care", "Personal care", "home-care"),
-            new Category("cleaning", "Cleaning", "home-care"),
-            new Category("kitchen", "Kitchen & lighting", "home-care"),
-            new Category("sports", "Sports & travel", "home-care"),
-            new Category("electronics", "Electronics", null),
-            new Category("smartphones", "Smartphones", "electronics"),
-            new Category("headphones", "Headphones & audio", "electronics"),
-            new Category("laptops", "Laptops & monitors", "electronics"),
-            new Category("accessories", "Accessories", "electronics"),
-            new Category("wearables", "Wearables", "electronics"),
-            new Category("tv-cameras", "TVs & cameras", "electronics"));
+            new Category("cleaning", "Cleaning", "home-care"));
 
     static final List<Store> STORES = List.of(
             new Store("Basketly", "GH", "29", "199", "5"),
@@ -76,15 +67,12 @@ final class ShowcaseCatalog {
             new Store("GreenCrate", "G", "35", "399", "0"),
             new Store("DailyDrop", "GH", "25", "149", "9"),
             new Store("ShopNest", "H", "40", "599", "0"),
-            new Store("BazaarOne", "HE", "49", "499", "0"),
-            new Store("GadgetBay", "E", "0", null, "0"),
-            new Store("VoltStreet", "E", "79", "5000", "0"));
+            new Store("BazaarOne", "H", "49", "499", "0"));
 
     static final List<Coupon> COUPONS = List.of(
             new Coupon("Basketly", "BASKET50", "FLAT", "50", null, "799"),
             new Coupon("GreenCrate", "FRESH10", "PERCENT", "10", "60", "400"),
-            new Coupon("BazaarOne", "BAZAAR5", "PERCENT", "5", "500", "2000"),
-            new Coupon("GadgetBay", "GADGET1000", "FLAT", "1000", null, "30000"));
+            new Coupon("BazaarOne", "BAZAAR5", "PERCENT", "5", "500", "2000"));
 
     private final List<Product> products;
     private final List<Offer> offers;

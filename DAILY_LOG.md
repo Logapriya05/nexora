@@ -503,3 +503,12 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 |---|---|
 | `BarcodeIT` | one approval links the listing of another store with the same barcode; a contradicting size goes to review; two reviewers at once: one succeeds, one gets 409 |
 | `./mvnw verify` | 660 tests pass (488 + 172), 19 of them new |
+
+### Groceries only
+- Electronics, kitchenware and sports goods are discontinued and hidden (seed migration V106, DECISIONS.md D58); 105 products stay. Demo data, sample file, mock seller, tests, documents and screenshots use groceries.
+
+| Command or check | Result |
+|---|---|
+| Old version started with the full catalog, then the new one on the same database | 157 products, 542 listings, 31,462 prices, list items, follows, alerts and accounts: the same number before and after; 52 products discontinued |
+| `scripts/smoke-test.mjs` on the small demo, a new full catalog and the upgraded database | all 13 checks pass on each |
+| Unit and integration tests | 663 tests pass (488 + 175), 3 of them new |

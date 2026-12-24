@@ -132,7 +132,7 @@ class KafkaImportIT {
     /** One row that is refused, so that the seed's catalog stays as other tests expect it. */
     private static byte[] csv() {
         return ("external_id,store_name,title,brand,model,price,currency,availability,observed_at\n"
-                + "KAFKA-1,Kafka Store,Novatek X2,Novatek,X2,abc,INR,IN_STOCK,2026-12-12T06:00:00Z\n").getBytes(StandardCharsets.UTF_8);
+                + "KAFKA-1,Kafka Store,Annapoorna Mills Whole Wheat Atta,Annapoorna Mills,Whole Wheat Atta,abc,INR,IN_STOCK,2026-12-12T06:00:00Z\n").getBytes(StandardCharsets.UTF_8);
     }
 
     private void awaitEnd(long job, Duration limit) {

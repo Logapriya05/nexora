@@ -247,7 +247,9 @@ function ListDetailPanel({
                     <span>
                       <strong>{item.model}</strong>
                       <span className="muted">
-                        {item.brand} · {item.inStockOfferCount} store{item.inStockOfferCount === 1 ? '' : 's'}
+                        {item.productStatus === 'DISCONTINUED'
+                          ? 'Not compared any more. Remove it to compare the rest.'
+                          : `${item.brand} · ${item.inStockOfferCount} store${item.inStockOfferCount === 1 ? '' : 's'}`}
                       </span>
                     </span>
                   </a>
@@ -333,7 +335,7 @@ function AddProductForm({ existing, onAdd }: { existing: number[]; onAdd: (produ
       <form className="filters" onSubmit={onSearch}>
         <input
           aria-label="Search products to add"
-          placeholder="Search products to add (e.g. rice, buds)"
+          placeholder="Search products to add (e.g. rice, tomato)"
           value={query}
           maxLength={100}
           onChange={(e) => setQuery(e.target.value)}

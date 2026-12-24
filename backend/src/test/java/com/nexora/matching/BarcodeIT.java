@@ -71,7 +71,7 @@ class BarcodeIT {
     private void importRows(String... rows) throws Exception {
         StringBuilder csv = new StringBuilder("external_id,title,barcode,store_name,brand,model,price,currency,availability,observed_at\n");
         for (String row : rows) {
-            csv.append(row).append(",IT Store,Novatek,X2,100,INR,IN_STOCK,2026-12-0").append(day).append("T06:00:00Z\n");
+            csv.append(row).append(",IT Store,Annapoorna Mills,Whole Wheat Atta,100,INR,IN_STOCK,2026-12-0").append(day).append("T06:00:00Z\n");
         }
         day++;
         mvc.perform(multipart("/api/v1/admin/ingestion-jobs")
@@ -90,7 +90,7 @@ class BarcodeIT {
                 .content("{\"action\":\"" + action + "\",\"productId\":" + productId + "}"));
     }
 
-    /** For example "MATCHED 1" or "NEEDS_REVIEW null". */
+    /** For example "MATCHED 9" or "NEEDS_REVIEW null". */
     private String state(String externalId) {
         return jdbc.queryForObject("select match_status || ' ' || coalesce(canonical_product_id::text, 'null') from listings where id = ?",
                 String.class, id(externalId));
@@ -98,55 +98,55 @@ class BarcodeIT {
 
     @Test
     void oneDecisionLinksEveryListingWithTheBarcodeNowAndLater() throws Exception {
-        importRows("A,Novatek X2 Black," + FIRST, "B,Novatek X2 phone," + FIRST, "C,Novatek X2 Black," + SECOND);
+        importRows("A,Annapoorna Mills Whole Wheat Atta," + FIRST, "B,Annapoorna Mills Whole Wheat Atta Flour," + FIRST, "C,Annapoorna Mills Whole Wheat Atta," + SECOND);
         assertThat(List.of(state("A"), state("B"), state("C"))).containsOnly("NEEDS_REVIEW null");
         mvc.perform(get("/api/v1/admin/match-reviews").param("size", "50"))
                 .andExpect(jsonPath("$.content[?(@.listingId == " + id("A") + ")].barcode").value("0" + FIRST));
 
-        decide("A", "APPROVE", 1).andExpect(status().isOk()).andExpect(jsonPath("$.reasons").value(containsString("learned")));
-        importRows("D,Novatek X2," + FIRST, "E,Novatek X2 256GB," + FIRST);
+        decide("A", "APPROVE", 9).andExpect(status().isOk()).andExpect(jsonPath("$.reasons").value(containsString("learned")));
+        importRows("D,Annapoorna Atta," + FIRST, "E,Annapoorna Mills Whole Wheat Atta 10kg," + FIRST);
 
-        assertThat(state("B")).isEqualTo("MATCHED 1");
+        assertThat(state("B")).isEqualTo("MATCHED 9");
         assertThat(state("C")).isEqualTo("NEEDS_REVIEW null");
-        assertThat(state("D")).isEqualTo("MATCHED 1");
-        assertThat(state("E")).as("256 GB contradicts the product of the barcode").isEqualTo("NEEDS_REVIEW null");
+        assertThat(state("D")).isEqualTo("MATCHED 9");
+        assertThat(state("E")).as("10 kg contradicts the product of the barcode").isEqualTo("NEEDS_REVIEW null");
     }
 
     @Test
     void anAutomaticMatchTeachesNoBarcode() throws Exception {
-        importRows("A,Novatek X2 128GB Black," + FIRST);
-        assertThat(state("A")).isEqualTo("MATCHED 1");
+        importRows("A,Annapoorna Mills Whole Wheat Atta 5kg," + FIRST);
+        assertThat(state("A")).isEqualTo("MATCHED 9");
         assertThat(jdbc.queryForObject("select count(*) from product_barcodes", Integer.class)).isZero();
     }
 
     @Test
     void aBarcodeCannotBelongToTwoProductsButAMistakeCanBeCorrected() throws Exception {
-        importRows("A,Novatek X2 Black," + FIRST, "B,Novatek X2 phone," + FIRST);
-        decide("A", "APPROVE", 1).andExpect(status().isOk());
-        importRows("C,Novatek X2 256GB," + FIRST);
-        decide("C", "APPROVE", 2).andExpect(status().isConflict()).andExpect(jsonPath("$.detail").value(containsString("belongs to product 1")));
+        importRows("A,Annapoorna Mills Whole Wheat Atta," + FIRST, "B,Annapoorna Mills Whole Wheat Atta Flour," + FIRST);
+        decide("A", "APPROVE", 9).andExpect(status().isOk());
+        importRows("C,Annapoorna Mills Whole Wheat Atta 10kg," + FIRST);
+        decide("C", "APPROVE", 10).andExpect(status().isConflict()).andExpect(jsonPath("$.detail").value(containsString("belongs to product 9")));
 
-        decide("A", "REASSIGN", 2).andExpect(status().isOk());
-        assertThat(state("B")).as("moves along, because it has the same barcode").isEqualTo("MATCHED 2");
-        assertThat(state("C")).isEqualTo("MATCHED 2");
+        decide("A", "REASSIGN", 10).andExpect(status().isOk());
+        assertThat(state("B")).as("moves along, because it has the same barcode").isEqualTo("MATCHED 10");
+        assertThat(state("C")).isEqualTo("MATCHED 10");
     }
 
     @Test
     void aBarcodeAddedLaterDoesNotUndoADecisionButAnotherOneDoes() throws Exception {
-        importRows("A,Novatek X2 Black,");
-        decide("A", "APPROVE", 1).andExpect(status().isOk());
-        importRows("A,Novatek X2 Black," + FIRST);
-        assertThat(state("A")).isEqualTo("MATCHED 1");
-        importRows("A,Novatek X2 Black,"); // does not mention it
+        importRows("A,Annapoorna Mills Whole Wheat Atta,");
+        decide("A", "APPROVE", 9).andExpect(status().isOk());
+        importRows("A,Annapoorna Mills Whole Wheat Atta," + FIRST);
+        assertThat(state("A")).isEqualTo("MATCHED 9");
+        importRows("A,Annapoorna Mills Whole Wheat Atta,"); // does not mention it
         assertThat(jdbc.queryForObject("select barcode from listings where id = ?", String.class, id("A"))).isEqualTo("0" + FIRST);
-        importRows("A,Novatek X2 Black," + SECOND);
+        importRows("A,Annapoorna Mills Whole Wheat Atta," + SECOND);
         assertThat(state("A")).isEqualTo("NEEDS_REVIEW null");
     }
 
     /** The primary key decides; without it the barcode would belong to whoever wrote last. */
     @Test
     void twoReviewersCannotGiveOneBarcodeToTwoProducts() throws Exception {
-        importRows("A,Novatek X2 Black," + FIRST, "B,Novatek X2 phone," + FIRST);
+        importRows("A,Annapoorna Mills Whole Wheat Atta," + FIRST, "B,Annapoorna Mills Whole Wheat Atta Flour," + FIRST);
         SecurityContext admin = TestSecurityContextHolder.getContext();
         CountDownLatch go = new CountDownLatch(1);
         List<Integer> statuses = new ArrayList<>();
@@ -154,7 +154,7 @@ class BarcodeIT {
             List<Future<Integer>> results = new ArrayList<>();
             for (int i = 0; i < 2; i++) {
                 String listing = i == 0 ? "A" : "B";
-                int product = i + 1;
+                int product = i + 9;
                 results.add(pool.submit(() -> {
                     TestSecurityContextHolder.setContext(admin);
                     go.await();
