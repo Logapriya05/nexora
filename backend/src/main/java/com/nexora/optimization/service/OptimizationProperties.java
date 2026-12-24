@@ -6,8 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * defaultMaxStores applies when the request does not set one. maxCombinations bounds the exhaustive
- * multi-store search; above it the plan is reported as SKIPPED instead of running for a long time.
+ * defaultMaxStores applies when the request does not set one. maxCombinations is the most steps
+ * the multi-store search may take; it then stops and says that a cheaper split may exist.
  */
 @Validated
 @ConfigurationProperties(prefix = "nexora.optimization")

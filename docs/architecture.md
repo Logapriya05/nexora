@@ -195,7 +195,7 @@ OptimizationController (validates maxStores 1-5) -> OptimizationService.optimize
   4. ShoppingOptimizer.optimize (pure, clock passed in)
        BASELINE      cheapest offer per item -> group by store -> EffectiveCostCalculator per order
        SINGLE_STORE  each store carrying every item, priced as one order; reasons for the rest
-       MULTI_STORE   DFS over all assignments (<= maxStores stores, <= maxCombinations leaves), exact minimum
+       MULTI_STORE   branch and bound over store sets (<= maxStores stores), exact minimum unless it needs > maxCombinations steps
        recommend cheapest feasible (ties: fewer stores, then simpler plan); summary + warnings
   5. save optimization_runs + optimization_results (recommended lines), then result_json with the run id
   6. Timer nexora.optimization.duration{status}; log line with runId, listId, status, combinations, durationMs

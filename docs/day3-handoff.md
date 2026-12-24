@@ -89,7 +89,7 @@ curl -s localhost:8081/actuator/metrics/nexora.optimization.duration
 | `NEXORA_SERVER_PORT` | `8081` | backend port |
 | `NEXORA_FLYWAY_LOCATIONS` | `classpath:db/migration,classpath:db/seed` | drop the seed location for an empty catalog |
 | `NEXORA_INGESTION_MAX_ROWS` / `NEXORA_MAX_UPLOAD_SIZE` | `5000` / `5MB` | import limits |
-| `NEXORA_OPTIMIZATION_MAX_COMBINATIONS` | `50000` | bound for the multi-store search |
+| `NEXORA_OPTIMIZATION_MAX_COMBINATIONS` | `50000` | most steps of the multi-store search |
 | `NEXORA_LOG_FORMAT` | empty, or `logstash` | plain text or JSON logs |
 | `NEXORA_IT_DB` | `false` | `true` runs PostgreSQL integration tests |
 | `NEXORA_API_URL` | `http://localhost:8081` | Vite dev proxy target |
@@ -123,8 +123,8 @@ with EXPLAIN ANALYZE, CI, deployment, measured throughput and API benchmarks. De
 
 ## 9. Interview questions
 
-1. **Why is the multi-store result exact, and how do you know?** It enumerates every assignment of list items to offers
-   (pruned only by the store limit) and prices each grouping with the same cost model, so nothing is approximated. A test
+1. **Why is the multi-store result exact, and how do you know?** It leaves out a half-finished plan only when even its best
+   possible ending costs more than a plan it already has (DECISIONS.md D60), so nothing that could win is lost. A test
    compares it with an independent brute-force odometer on 300 seeded random cases including thresholds, minimum orders
    and coupons; all match, and the greedy and single-store totals are never lower.
 2. **Why not just pick the cheapest offer per item?** Order-level rules interact. In the seed data greedy costs INR 28,389:
@@ -133,9 +133,9 @@ with EXPLAIN ANALYZE, CI, deployment, measured throughput and API benchmarks. De
 3. **How do you keep money correct?** `NUMERIC(12,2)` columns and `BigDecimal` everywhere; multiplication by integer
    quantities is exact; the only division (percentage coupons) uses `HALF_UP` to two decimals exactly once, then caps;
    `setScale(2, UNNECESSARY)` asserts no hidden rounding. The frontend only formats numbers.
-4. **How does the search stay bounded?** It multiplies the option counts per item before searching; above
-   `max-combinations` (50,000) the plan is returned as SKIPPED with a reason, and the baseline and single-store plans are
-   still shown. Lists are capped at 25 items. A run with the seed takes about 0.1 s including database reads.
+4. **How does the search stay bounded?** Changed since Day 3 (DECISIONS.md D60): branch and bound leaves out what cannot win. After
+   `max-combinations` (50,000) steps it stops and says that a cheaper split may exist; the simpler plans are always
+   shown. Lists are capped at 25 items. A run with the seed takes about 0.1 s including database reads.
 5. **Why no Redis?** The spec asks for a demonstrated hot read. None was measured: reads are single indexed queries and an
    optimization must reflect the latest prices, so caching would add staleness and an outage mode without measured
    benefit. The plan is to measure first, then add cache-aside with TTL, invalidation on price updates and DB fallback.

@@ -29,7 +29,11 @@ class BrandKeyIT {
     @Test
     @Transactional
     void theIndexServesTheSearchForAMaker() {
-        jdbc.sql("set local enable_seqscan = off").update(); // the demo catalog is too small to need an index
+        // The demo catalog is so small that reading all of it, directly or through any other index, can look cheapest.
+        // Only the plan that combines the two indexes made for this search is left.
+        for (String other : List.of("enable_seqscan", "enable_indexscan", "enable_indexonlyscan")) {
+            jdbc.sql("set local " + other + " = off").update();
+        }
         String plan = String.join("\n", jdbc.sql("""
                 explain select id from canonical_products where nexora_brand_key(brand) in ('lg', 'lgelectronics') or lower(brand) = 'lg'
                 """).query(String.class).list());

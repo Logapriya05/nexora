@@ -5,6 +5,6 @@ public enum PlanType {
     BASELINE,
     /** Everything from one store. */
     SINGLE_STORE,
-    /** Bounded exhaustive search over store assignments. */
+    /** The cheapest split over several stores. */
     MULTI_STORE
 }

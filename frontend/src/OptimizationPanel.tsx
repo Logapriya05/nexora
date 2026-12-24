@@ -83,7 +83,7 @@ export function OptimizationPanel({ run }: { run: OptimizationRun }) {
         <p className="muted">
           Run #{run.runId} · {run.algorithmVersion} · {run.durationMs} ms · {run.stats.offersConsidered} offers
           considered, {run.stats.outOfStockExcluded} out of stock and {run.stats.staleExcluded} stale excluded ·{' '}
-          {run.stats.combinationsEvaluated} store assignments checked (limit {run.constraints.maxCombinations})
+          {run.stats.combinationsEvaluated} search steps (limit {run.constraints.maxCombinations})
         </p>
       </details>
     </div>

@@ -523,3 +523,15 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | `npm run lint`, `npm run build` | OK |
 | `scripts/smoke-test.mjs` on the small demo | all 13 checks pass |
 | Start page, catalog, lists, product and government prices in a browser, start page also at phone width | no errors in the console |
+
+### Long shopping lists (first repair after the audit)
+- The search for the best mix of stores is now branch and bound (`plans-v2`, DECISIONS.md D60). Before, it was skipped from about 10 items on, and the page could say "No feasible plan" although one existed. The one-store plan no
+  longer misses a coupon when a store lists a product twice. The audit itself is in docs/audit.
+
+| Command or check | Result |
+|---|---|
+| Unit tests, and the integration tests in two parts side by side | 660 tests pass (496 + 164), 23 of them new |
+| Independent calculation on 20,000 random lists, 18,525 of them possible | no difference, best mix and one store |
+| Independent calculation on 800 lists of 5 to 25 items from the live-like catalog | no difference |
+| Running application, 24 lists of 9, 12 and 25 items | all get a plan, 31 to 90 ms per request |
+| `npm run lint`, `npm run build` | OK |

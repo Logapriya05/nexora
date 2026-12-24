@@ -162,7 +162,7 @@ public class OptimizationService {
                 .addKeyValue("offers", outcome.offersConsidered())
                 .addKeyValue("combinations", outcome.combinationsEvaluated())
                 .addKeyValue("durationMs", dto.durationMs())
-                .log("Optimization run {} for list {} finished: {} {} ({} assignments, {} ms)", run.getId(), listId, status,
+                .log("Optimization run {} for list {} finished: {} {} ({} steps, {} ms)", run.getId(), listId, status,
                         outcome.recommended(), outcome.combinationsEvaluated(), dto.durationMs());
         return dto;
     }

@@ -89,8 +89,9 @@ More: [architecture](docs/architecture.md), [tables](docs/data-model.md), [API](
 
 - **Lowest price per item:** simple, but blind to delivery and coupons.
 - **One store:** every store that has the whole list, as one order.
-- **Best mix:** tries every way to spread the items over at most 3 stores (the user can choose 1 to 5). This is exact, but the number of ways grows quickly with the list, so above 50,000 it
-  is skipped, and the page says so.
+- **Best mix:** the cheapest way to spread the items over at most 3 stores (the user can choose 1 to 5). The search leaves out a half-finished plan as soon as even its best
+  possible ending would cost more than a plan it already has. That keeps it exact and fast: a list of 25 items, the longest allowed, takes a few milliseconds. A limit of 50,000 steps
+  stops it on an extreme list, and the page then says that a cheaper split may exist.
 
 The cheapest one is recommended. A test compares the search with a brute-force solution on 300 random lists. Money is calculated with `BigDecimal`, never with `double`.
 

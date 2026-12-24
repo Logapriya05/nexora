@@ -237,7 +237,7 @@ curl -s -H 'Content-Type: application/json' -H 'X-Request-Id: demo-1' -d '{"maxS
 ```
 
 ```json
-{"runId":1,"listId":1,"listName":"Monthly order","status":"COMPLETED","algorithmVersion":"plans-v1",
+{"runId":1,"listId":1,"listName":"Monthly order","status":"COMPLETED","algorithmVersion":"plans-v2",
  "durationMs":106,"currency":"INR","recommendedPlan":"MULTI_STORE","recommendedTotal":1778.00,
  "summary":["Split the order between DemoMart, QuickCart Demo and CityBazaar Demo: ₹1,778 in total.",
             "This saves ₹34 compared with buying everything from QuickCart Demo, the cheapest single store, but means 3 deliveries.",
