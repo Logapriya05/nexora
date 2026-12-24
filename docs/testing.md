@@ -4,10 +4,10 @@ Measured on 2026-12-23 with `./mvnw verify` in the cloud container (Java 21, Pos
 
 | Kind | Runs with | Tests | Result |
 |---|---|---|---|
-| Unit and web-layer tests | `mvnw test`, no Docker | 469 | all pass |
-| Integration tests (`*IT`): the whole application on a real PostgreSQL | `mvnw verify`, needs Docker | 165 | all pass |
+| Unit and web-layer tests | `mvnw test`, no Docker | 474 | all pass |
+| Integration tests (`*IT`): the whole application on a real PostgreSQL | `mvnw verify`, needs Docker | 167 | all pass |
 
-300 of the 634 are the same optimizer test with 300 random lists, compared with a brute-force search.
+300 of the 641 are the same optimizer test with 300 random lists, compared with a brute-force search.
 
 ## Coverage
 95 % of the lines and 84 % of the branches, both kinds of tests together (JaCoCo; report in `backend/target/site/jacoco` and in every CI run).

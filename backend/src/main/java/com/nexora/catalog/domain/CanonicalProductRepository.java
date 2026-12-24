@@ -50,10 +50,14 @@ public interface CanonicalProductRepository
     Optional<CanonicalProduct> findWithDetailsById(Long id);
 
     /**
-     * Matching candidates: products with one of these lower-case brands, attributes loaded in the same query. Written out because
-     * a derived "IgnoreCase" query compares upper(brand), which cannot use the index on lower(brand).
+     * Matching candidates: products whose maker has one of these keys (V20__brand_key.sql) or exactly this lower-case name,
+     * attributes loaded in the same query. Both comparisons have an index.
      */
     @EntityGraph(attributePaths = {"attributes"})
-    @Query("select p from CanonicalProduct p where lower(p.brand) in :brands and p.status = :status")
-    List<CanonicalProduct> findCandidatesByBrand(@Param("brands") Collection<String> brands, @Param("status") ProductStatus status);
+    @Query("""
+            select p from CanonicalProduct p
+            where (function('nexora_brand_key', p.brand) in :brandKeys or lower(p.brand) = :brand) and p.status = :status
+            """)
+    List<CanonicalProduct> findCandidatesByBrand(@Param("brandKeys") Collection<String> brandKeys, @Param("brand") String brand,
+                                                 @Param("status") ProductStatus status);
 }

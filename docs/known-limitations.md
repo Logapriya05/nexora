@@ -59,8 +59,9 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
 - The stored file of a failed job is deleted after 30 days (`nexora.ingestion.file-retention`). After that the job cannot be retried; upload the file again.
 - The only network source is a synthetic seller API served by this application itself. A real one needs its own `SourceFetcher`
   and terms that allow the use.
-- Matching links few listings without a person: 18.7 % on real electronics names, with 99.0 % of the links right ([measurement](matching-accuracy.md)).
-- Matching is rule-based (`rules-v3`) with a small hard-coded brand alias list. Units are read as gigabytes, grams, millilitres, millimetres and pieces.
+- Matching links few listings without a person: 15.8 % on real electronics (98.9 % of the links right) and 0.4 % on real groceries, where a blind test counted 74.6 % of the links as
+  right ([measurement](matching-accuracy.md)). Products with the same maker, words and size cannot be told apart, because barcodes are not read.
+- Matching is rule-based (`rules-v5`) with a small hard-coded brand alias list. Ounces and pounds are not read. Units are read as gigabytes, grams, millilitres, millimetres and pieces.
   Clothing sizes are not attributes, and a title with two different lengths or generations gives none. Unmatched listings are never turned
   into new canonical products automatically; a reviewer creates them. After that up to 200 waiting listings of the brand are
   matched again. Products cannot be edited or merged, and categories cannot be moved or deleted, in the app.

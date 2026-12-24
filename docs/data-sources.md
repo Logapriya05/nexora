@@ -11,6 +11,7 @@ scraped or copied from a shop. The page **Mandi prices** shows official wholesal
 | Simulated market feed | `MOCK` | calculated by this application, see below | written for this project |
 | Demo Partner Feed (synthetic) | `MOCK` | upload by the partner account | written for this project |
 | Abt-Buy names (real) | tests only | [files](../backend/src/test/resources/matching/abt-buy/README.md) in the test folder | Creative Commons, version not stated |
+| USDA FoodData Central and Open Food Facts names (real) | tests only | [files](../backend/src/test/resources/matching/groceries/README.md) in the test folder | CC0 1.0 and Open Database License |
 | Mandi prices (real) | own tables | API of data.gov.in, once every evening | Government Open Data License - India |
 
 Listings of a `MOCK` source carry `"synthetic": true` in the API. The page says once, at the top, that prices are simulated.

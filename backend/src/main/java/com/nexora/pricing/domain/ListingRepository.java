@@ -27,10 +27,11 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpec
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select l from Listing l
-            where l.matchStatus = com.nexora.pricing.domain.MatchStatus.PENDING and lower(l.brand) = lower(:brand)
+            where l.matchStatus = com.nexora.pricing.domain.MatchStatus.PENDING
+              and (lower(l.brand) = lower(:brand) or function('nexora_brand_key', l.brand) = :brandKey)
             order by l.id
             """)
-    List<Listing> findPendingByBrandForUpdate(@Param("brand") String brand, Pageable limit);
+    List<Listing> findPendingByBrandForUpdate(@Param("brand") String brand, @Param("brandKey") String brandKey, Pageable limit);
 
     /** Listing search: store and source are fetched with the page (no N+1). */
     @Override

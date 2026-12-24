@@ -528,3 +528,17 @@ Format: context, decision, alternatives, consequences.
 - **Decision:** The weekly check asks osv.dev about the Alpine packages of the finished image, and the image build installs Alpine's newest fixes first.
 - **Alternatives:** Trivy or Grype find more kinds of problems, but are one more tool to trust and update. The data for Alpine is the same.
 - **Consequences:** Two builds of the same commit can contain different package versions. The Java runtime is not an Alpine package and is not covered.
+
+## D54. Spellings of one maker have one key (2026-12-23)
+- **Context:** 173 of 180 real listings without a product had a maker written differently, such as `LG Electronics` and `LG`, or `Tom Tom` and `TomTom`.
+- **Decision:** `ProductNormalizer.brandKey` removes company words at the end (`Inc`, `Ltd`, `Electronics` and so on), spaces and punctuation. The database builds the same key with the function `nexora_brand_key` and an index on it
+  (V20); `BrandKeyIT` compares the two. If no product has the key, a shorter name the maker starts with is tried (`Canon` for `Canon Camcorders`), for a suggestion only.
+- **Alternatives:** a longer list of aliases (never complete); similar spelling by distance (`Novatek` and `Novotek` can be two makers); a stored column written by Java (seeds and SQL changes would miss it).
+- **Consequences:** two makers that differ only in such a word are treated as one. Changing the word list needs a migration.
+
+## D55. A product name in the title is weak evidence (2026-12-23)
+- **Context:** In a blind test on groceries 57 of 106 automatic links were wrong ([docs/matching-accuracy.md](docs/matching-accuracy.md)). "Lactose Free Whole Milk" was linked to "Whole Milk", and products without a stated size to each other.
+- **Decision:** A name that is only found in the title is linked if both titles use the same words and both state more than a colour. Otherwise the listing goes to review, with the words that differ as the reason. Maker's codes and
+  model columns are not affected. The rules are now `rules-v5`.
+- **Alternatives:** ignoring harmless words such as "original" (nobody can list them); reading ounces (does not solve the missing words).
+- **Consequences:** more work for reviewers. 33 right links less on electronics. A second blind test counted 217 of 291 links as right; the other 74 agree in maker, words and size, which only a barcode could tell apart.
