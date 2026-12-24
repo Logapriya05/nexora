@@ -8,9 +8,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.nexora.support.DatabaseLocks;
 import com.nexora.support.PostgresIntegrationTest;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -97,7 +99,11 @@ class IngestionApiIT {
     }
 
     private JsonNode importCsv() throws Exception {
-        MockMultipartFile file = new MockMultipartFile("file", "it.csv", "text/csv", CSV.getBytes(StandardCharsets.UTF_8));
+        return importCsv(CSV);
+    }
+
+    private JsonNode importCsv(String content) throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "it.csv", "text/csv", content.getBytes(StandardCharsets.UTF_8));
         String response = mvc.perform(multipart("/api/v1/admin/ingestion-jobs").file(file).param("sourceId", String.valueOf(sourceId)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -265,6 +271,30 @@ class IngestionApiIT {
         assertThat(externalIds()).containsExactly("T-1", "T-2", "T-3");
         assertThat(countObservations()).isEqualTo(4);
         assertThat(jdbc.queryForObject("select count(*) from stores where source_id = ?", Integer.class, sourceId)).isEqualTo(1);
+    }
+
+    /** Another transaction is storing a newer price at the moment an older one is imported. The newer one must stay. */
+    @Test
+    void anOlderPriceNeverReplacesANewerOneSavedAtTheSameTime() throws Exception {
+        importCsv();
+        long listing = listingId("T-2");
+        String older = CSV.lines().findFirst().orElseThrow()
+                + "\nT-2,IT Store,Annapoorna Mills Whole Wheat Atta,Annapoorna Mills,Whole Wheat Atta,222.00,INR,IN_STOCK,2026-12-14T06:00:00Z\n";
+        SecurityContext admin = TestSecurityContextHolder.getContext();
+        try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
+            Future<JsonNode> job = transaction.execute(tx -> {
+                jdbc.update("update listings set current_price = 111, last_observed_at = '2026-12-15T06:00:00Z' where id = ?", listing);
+                Future<JsonNode> started = pool.submit(() -> {
+                    TestSecurityContextHolder.setContext(admin);
+                    return importCsv(older);
+                });
+                DatabaseLocks.awaitWaiting(jdbc, 1);
+                return started;
+            });
+            assertThat(job.get(30, TimeUnit.SECONDS).get("observationsCreated").asInt()).isEqualTo(1); // kept as history
+        }
+        assertThat(jdbc.queryForObject("select current_price from listings where id = ?", BigDecimal.class, listing))
+                .isEqualByComparingTo("111");
     }
 
     /** One transaction around insert and cancel, so that the worker cannot take the job in between. */

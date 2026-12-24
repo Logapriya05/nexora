@@ -8,6 +8,7 @@ What was made to fail, what happened, and what to do. Each one is an automated t
 | Bad row in a CSV | Only that row is rejected, with line, code and message; the job is `PARTIALLY_FAILED` | Correct the row and upload the file again | `IngestionApiIT.importIsPartialOnBadRowsAndIdempotentOnRerun` |
 | File with a wrong header or encoding | The job is `FAILED` and nothing is saved | Correct the file | `CsvSourceAdapterTest.missingRequiredColumnsFailTheFile`, `anotherEncodingFailsTheFileInsteadOfDamagingTheText` |
 | The same feed twice, also at the same time | Every row counts as a duplicate | None needed | `IngestionApiIT.concurrentImportsOfTheSameFileNeverDuplicate` |
+| Two imports with different prices for the same listing at the same time | The second waits for the first; the newer price stays, the older one goes to the history | None needed | `IngestionApiIT.anOlderPriceNeverReplacesANewerOneSavedAtTheSameTime` |
 | The database refuses a write | That row is rolled back completely, the others stay | Retry the job; only missing rows are written | `IngestionApiIT.failedRowRollsBackCompletelyAndARerunOnlyAddsWhatWasMissing` |
 | The server stops during an import | Saved rows stay; the job is marked `FAILED` at the next start | Retry the job | `IngestionApiIT.interruptedJobIsFailedAtStartupAndCanBeRetried` |
 | Checking a price alert fails | The price is saved; the failure is stored with its reason | Checked again every minute, five times at most | `PriceAlertIT.aFailingAlertDoesNotLoseThePrice`, `aCheckThatKeepsFailingIsGivenUp` |

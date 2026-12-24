@@ -18,7 +18,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpecificationExecutor<Listing> {
 
-    Optional<Listing> findBySourceProductId(Long sourceProductId);
+    /** SELECT ... FOR UPDATE: an import and a reviewer's decision about the same listing cannot overwrite each other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from Listing l where l.sourceProduct.id = :sourceProductId")
+    Optional<Listing> findBySourceProductIdForUpdate(@Param("sourceProductId") Long sourceProductId);
 
     /** SELECT ... FOR UPDATE: a second reviewer waits here, then sees the first one's decision. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
