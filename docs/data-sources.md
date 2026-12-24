@@ -18,7 +18,7 @@ Listings of a `MOCK` source carry `"synthetic": true` in the API. The page says 
 
 ## Simulated market feed
 With `NEXORA_SHOWCASE=true`, [catalog.txt](../backend/src/main/resources/showcase/catalog.txt) lists the products with a usual price, and
-the application calculates what each of 8 invented stores asks on a given day. The prices go through the normal import and matching.
+the application calculates what each of 6 invented stores asks on a given day. The prices go through the normal import and matching.
 Reasons: [DECISIONS.md D33](../DECISIONS.md). The product pictures are Fluent Emoji by Microsoft (MIT, licence next to the files).
 
 ## Mandi prices

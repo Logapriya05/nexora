@@ -58,7 +58,7 @@ public class MatchReviewController {
     @GetMapping
     public PageResponse<ReviewItemDto> queue(
             @RequestParam(defaultValue = "NEEDS_REVIEW") MatchStatus status,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.LAST_PAGE) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return queue.page(status, page, size);
     }

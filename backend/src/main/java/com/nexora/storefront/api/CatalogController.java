@@ -15,6 +15,7 @@ import com.nexora.storefront.service.ProductSearchCriteria;
 import com.nexora.storefront.service.ProductSort;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -65,12 +66,12 @@ public class CatalogController {
             @RequestParam(required = false) @Size(max = 120) String brand,
             @RequestParam(required = false) @Size(max = 6) List<String> attribute,
             @RequestParam(required = false) @Min(1) Long storeId,
-            @RequestParam(required = false) @DecimalMin("0") BigDecimal minPrice,
-            @RequestParam(required = false) @DecimalMin("0") BigDecimal maxPrice,
+            @RequestParam(required = false) @DecimalMin("0") @Digits(integer = 10, fraction = 4) BigDecimal minPrice,
+            @RequestParam(required = false) @DecimalMin("0") @Digits(integer = 10, fraction = 4) BigDecimal maxPrice,
             @RequestParam(required = false) Availability availability,
             @RequestParam(required = false) Freshness freshness,
             @RequestParam(defaultValue = "NAME") ProductSort sort,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.LAST_PAGE) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
         return search.search(new ProductSearchCriteria(query, category, brand, parseAttributes(attribute),
                 storeId, minPrice, maxPrice, availability, freshness), sort, page, size);

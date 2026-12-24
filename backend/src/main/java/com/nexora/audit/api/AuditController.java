@@ -27,7 +27,7 @@ public class AuditController {
     public PageResponse<AuditEventDto> list(@RequestParam(required = false) AuditAction action,
                                             @RequestParam(required = false) AuditAction.EntityType entityType,
                                             @RequestParam(required = false) @Min(1) Long entityId,
-                                            @RequestParam(defaultValue = "0") @Min(0) int page,
+                                            @RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.LAST_PAGE) int page,
                                             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return trail.list(action, entityType, entityId, page, size);
     }

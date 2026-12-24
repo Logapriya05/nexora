@@ -36,7 +36,7 @@ public class UserAdminController {
     @GetMapping
     public PageResponse<UserAdminDto> search(@RequestParam(required = false) @Size(max = 100) String query,
                                              @RequestParam(required = false) Role role,
-                                             @RequestParam(defaultValue = "0") @Min(0) int page,
+                                             @RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.LAST_PAGE) int page,
                                              @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return users.search(query, role, page, size);
     }

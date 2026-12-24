@@ -53,7 +53,7 @@ public class PartnerFeedController {
     }
 
     @GetMapping("/feeds")
-    public PageResponse<IngestionJobDto> list(@RequestParam(defaultValue = "0") @Min(0) int page,
+    public PageResponse<IngestionJobDto> list(@RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.LAST_PAGE) int page,
                                               @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return PageResponse.from(feeds.ownJobs(page, size), IngestionController::toDto);
     }
@@ -65,7 +65,7 @@ public class PartnerFeedController {
 
     @GetMapping("/feeds/{jobId}/errors")
     public PageResponse<IngestionErrorDto> errors(@PathVariable @Min(1) long jobId,
-                                                  @RequestParam(defaultValue = "0") @Min(0) int page,
+                                                  @RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.LAST_PAGE) int page,
                                                   @RequestParam(defaultValue = "50") @Min(1) @Max(200) int size) {
         return PageResponse.from(feeds.ownErrors(jobId, page, size), IngestionController::toDto);
     }
