@@ -43,6 +43,7 @@ There is no minimum that fails the build: the number shows where to look, and a 
 | `RedisCacheIT`, `KafkaImportIT` | old prices after an import, a job that runs twice or never, and pages that need Redis or Kafka. All other tests run without the two |
 | `MetricsAccessIT` | metrics that strangers can read, or a metrics token that opens more than the metrics |
 | `CsvWriterTest` | a seller's product name that runs as a formula in a spreadsheet |
+| `PastMandiPricesTest` | nothing by default except its own counting; with past prices it measures the buying advice ([results](advice-accuracy.md)) |
 | `MatchingAccuracyTest` | a rule change that links real product names wrongly or less often ([results](matching-accuracy.md)) |
 | `FileRetentionIT` | stored import files that stay forever, or vanish while a retry is still possible |
 | `PageFilesIT` | pages without a content security policy, and answers of the API kept by a browser |

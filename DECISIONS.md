@@ -551,3 +551,9 @@ Format: context, decision, alternatives, consequences.
   database (cost, and terms to check); one barcode column on the product (a new package gets a new barcode).
 - **Consequences:** the first listing of a barcode still needs a person, or a clear title. Two products cannot share a barcode; the second reviewer gets 409 with the owner. A wrong barcode is corrected by moving the listing, and
   the other listings with it follow. The accuracy of barcode matching is not measured, because the blind test uses barcodes as its truth.
+
+## D57. The buying advice stays as it is and claims no savings (2026-12-24)
+- **Context:** The rule of D39 was measured on ten years of real wholesale prices ([docs/advice-accuracy.md](docs/advice-accuracy.md)). `WAIT` saved 2.97 per 100 rupees when acting the same day and lost 1.90 one market day later.
+- **Decision:** The rule is not changed, and nothing in the project says that it saves money. The page keeps describing the past ("Nobody knows the next one").
+- **Alternatives:** tuning 60 days and 3 % until the result looks good (it would fit these prices only, and needs other prices to be tested on); removing the feature (comparing with the usual price is still correct and useful).
+- **Consequences:** a better rule has to be planned first and then tested on years it has not seen.

@@ -206,7 +206,7 @@ curl http://localhost:8080/api/v1/products/7/buying-advice
  "highest":139.00,"daysCompared":60,"cheaperDays":16}
 ```
 From the simulated market (`NEXORA_SHOWCASE=true`). Other verdicts: `WAIT`, `USUAL_PRICE`, `NOT_ENOUGH_HISTORY` (fewer than 14 days with prices)
-and `NO_CURRENT_PRICE`.
+and `NO_CURRENT_PRICE`. The verdict describes the past; it is not proven to save money ([measurement](advice-accuracy.md)).
 
 ## Listing search
 ```bash

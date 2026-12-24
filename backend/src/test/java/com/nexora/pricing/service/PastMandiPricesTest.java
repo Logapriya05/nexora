@@ -38,6 +38,8 @@ class PastMandiPricesTest {
         long paidMore;
         double saved;
         double savedByAlwaysWaiting;
+        double sumOfPrices;
+        double sumPaid;
 
         void add(double price, double lowestAhead, double paid, double lastAhead) {
             given++;
@@ -46,13 +48,16 @@ class PastMandiPricesTest {
             paidMore += paid > price ? 1 : 0;
             saved += 100 * (1 - paid / price);
             savedByAlwaysWaiting += 100 * (1 - lastAhead / price);
+            sumOfPrices += price;
+            sumPaid += paid;
         }
 
         @Override
         public String toString() {
-            return "%,d given | 3%% cheaper within 14 days %.1f%% | paid less %.1f%%, more %.1f%% | saved %.2f | always waiting saves %.2f"
+            return "%,d given | 3%% cheaper within 14 days %.1f%% | paid less %.1f%%, more %.1f%% | saved %.2f | always waiting saves %.2f | same kilos each time: saved %.2f"
                     .formatted(given, 100.0 * cheaperSoon / given, 100.0 * paidLess / given, 100.0 * paidMore / given,
-                            saved / given, savedByAlwaysWaiting / given);
+                            saved / given, savedByAlwaysWaiting / given,
+                            100 * (1 - sumPaid / sumOfPrices));
         }
     }
 

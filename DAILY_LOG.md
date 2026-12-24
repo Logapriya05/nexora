@@ -503,3 +503,11 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 |---|---|
 | `BarcodeIT` | one approval links the listing of another store with the same barcode; a contradicting size goes to review; two reviewers at once: one succeeds, one gets 409 |
 | `./mvnw verify` | 660 tests pass (488 + 172), 19 of them new |
+
+### "Buy now or wait" on real past prices
+- First check with real prices: 15 million decisions on 20 foods in Indian markets, 2016 to 2025. The plan was committed before the results. Numbers and limits: docs/advice-accuracy.md (DECISIONS.md D57).
+
+| Command or check | Result |
+|---|---|
+| PastMandiPricesTest with past prices | following `WAIT` saves 2.97 per 100 rupees, but loses 1.90 when acting one market day later: savings are not proven |
+| `./mvnw test` | 489 tests pass, 1 is skipped because it needs the past prices; 2 of them new |

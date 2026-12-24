@@ -76,7 +76,9 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
 
 ## Buy now or wait
 - It compares today with the last 60 days and predicts nothing. It knows no festivals, sale dates or seasons.
-- It is tried only on simulated prices, whose offers come back regularly. How often it is right for real shops is unknown.
+- **It is not proven to save money.** On ten years of real wholesale prices, following `WAIT` saved 3 % when buying on the very day the price turned, and nothing certain one market day later
+  ([measurement](advice-accuracy.md)). How it does for real shops is unknown.
+- `BUY_NOW` means cheaper than usual, not that the price will stop falling.
 - Item prices only, without delivery and coupons. Whether a store had the product in stock on a past day is not stored, so a past low price may not have been available.
 - The real mandi prices have no such advice: their history began on 22 December 2026.
 
