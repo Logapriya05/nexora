@@ -544,3 +544,11 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | The three new tests without the repair | the older price won, the second click got error 500, and the list passed its limit |
 | Unit tests, and the integration tests in two parts side by side | 663 tests pass (496 + 167), 3 of them new |
 | Running application: two imports at once, 6 rounds of 100 listings | before 187 listings with the older price, after 0 |
+
+### The database goes away (third repair after the audit)
+- Pages answer 503 "please try again" after at most 5 seconds, instead of 500 after 30, and nobody is logged out. An import that broke off gets its result once the database is back (DECISIONS.md D62).
+
+| Command or check | Result |
+|---|---|
+| Unit tests, and the integration tests in two parts side by side | 665 tests pass (496 + 169), 2 of them new |
+| PostgreSQL stopped for 30 s during an import, in the running application | products, login and lists: 503 after 5.0 s; pages back 4.7 s after the database; the import ended by itself and could be retried |

@@ -19,11 +19,14 @@ class IngestionWorker {
 
     private final IngestionJobRecorder recorder;
     private final IngestionService ingestion;
+    private final StoppedJobs stoppedJobs;
     private final Duration fetchInterval;
     private final Duration fileRetention;
     private final Clock clock;
 
-    IngestionWorker(IngestionJobRecorder recorder, IngestionService ingestion, IngestionProperties properties, Clock clock) {
+    IngestionWorker(IngestionJobRecorder recorder, IngestionService ingestion, StoppedJobs stoppedJobs,
+                    IngestionProperties properties, Clock clock) {
+        this.stoppedJobs = stoppedJobs;
         this.fileRetention = properties.fileRetention();
         this.clock = clock;
         this.recorder = recorder;
@@ -43,9 +46,7 @@ class IngestionWorker {
         try {
             ingestion.runClaimed(jobId);
         } catch (RuntimeException e) {
-            log.error("Ingestion job {} stopped unexpectedly", jobId, e);
-            recorder.fail(jobId, "UNEXPECTED",
-                    "The import stopped unexpectedly (" + e.getClass().getSimpleName() + "). Rows already saved are kept", true, 1);
+            stoppedJobs.stopped(jobId, e);
         }
     }
 

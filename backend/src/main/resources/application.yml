@@ -13,6 +13,8 @@ spring:
     password: ${NEXORA_DB_PASSWORD:nexora}
     hikari:
       maximum-pool-size: ${NEXORA_DB_POOL_SIZE:5}
+      # How long a request waits for the database before it is answered with 503.
+      connection-timeout: ${NEXORA_DB_CONNECTION_TIMEOUT:5000}
   jpa:
     open-in-view: false
     hibernate:

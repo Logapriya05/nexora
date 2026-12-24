@@ -14,6 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * Re-reads the account on every logged-in request, so removing a role, disabling an account or changing the password
@@ -22,9 +23,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class AccountRefreshFilter extends OncePerRequestFilter {
 
     private final AccountService accounts;
+    private final HandlerExceptionResolver errors;
 
-    AccountRefreshFilter(AccountService accounts) {
+    AccountRefreshFilter(AccountService accounts, HandlerExceptionResolver errors) {
         this.accounts = accounts;
+        this.errors = errors;
     }
 
     @Override
@@ -33,8 +36,14 @@ class AccountRefreshFilter extends OncePerRequestFilter {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof AccountPrincipal stored) {
             SecurityContext context = SecurityContextHolder.createEmptyContext();
-            Optional<AccountPrincipal> current = accounts.findActive(stored.getId())
-                    .filter(account -> account.hasSameCredentialsAs(stored));
+            Optional<AccountPrincipal> current;
+            try {
+                current = accounts.findActive(stored.getId()).filter(account -> account.hasSameCredentialsAs(stored));
+            } catch (RuntimeException e) {
+                // Without the account nothing is allowed, but the session stays: usually the database is only away for a moment.
+                errors.resolveException(request, response, null, e);
+                return;
+            }
             if (current.isPresent()) {
                 AccountPrincipal account = current.get();
                 account.eraseCredentials();

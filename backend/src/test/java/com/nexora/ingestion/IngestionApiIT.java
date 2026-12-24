@@ -1,6 +1,7 @@
 package com.nexora.ingestion;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -14,6 +15,7 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -375,6 +377,33 @@ class IngestionApiIT {
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.retryable").value(true));
         assertThat(retry(job, 201).get("listingsCreated").asInt()).isEqualTo(3);
+    }
+
+    /** What a database outage does to an import: it breaks off, and even that cannot be saved at first. */
+    @Test
+    void aJobWhoseEndCannotBeSavedIsFailedLaterWithoutARestart() throws Exception {
+        jdbc.execute("""
+                create function it_no_job_updates() returns trigger language plpgsql as $$
+                begin raise exception 'jobs cannot be saved'; end $$""");
+        long job;
+        try {
+            jdbc.execute("create trigger it_no_job_updates before update on ingestion_jobs for each row"
+                    + " when (old.source_id = " + sourceId + ") execute function it_no_job_updates()");
+            mvc.perform(multipart("/api/v1/admin/ingestion-jobs").file(new MockMultipartFile("file", "it.csv", "text/csv",
+                    CSV.getBytes(StandardCharsets.UTF_8))).param("sourceId", String.valueOf(sourceId)))
+                    .andExpect(status().isInternalServerError());
+            job = jdbc.queryForObject("select id from ingestion_jobs where source_id = ?", Long.class, sourceId);
+            assertThat(jobStatus(job)).isEqualTo("RUNNING");
+        } finally {
+            jdbc.execute("drop function it_no_job_updates() cascade");
+        }
+        await().atMost(Duration.ofSeconds(20)).until(() -> jobStatus(job).equals("FAILED"));
+        assertThat(externalIds()).containsExactly("T-1", "T-2", "T-3"); // saved before the end, and kept
+        assertThat(retry(job, 201).get("recordsDuplicate").asInt()).isEqualTo(4);
+    }
+
+    private String jobStatus(long job) {
+        return jdbc.queryForObject("select status from ingestion_jobs where id = ?", String.class, job);
     }
 
     @Test
