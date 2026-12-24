@@ -10,6 +10,7 @@ The text below describes the project as it was on that day. Repaired since:
 | DEF-2, DEF-6 | Repaired, DECISIONS.md D61 |
 | DEF-4, DEF-5 | Repaired, DECISIONS.md D62 |
 | DEF-7, DEF-8 | Repaired |
+| Browser tests (section 8) | Added, DECISIONS.md D63 |
 
 ## 1. The short answer
 

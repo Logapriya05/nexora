@@ -598,3 +598,9 @@ Format: context, decision, alternatives, consequences.
   and for logged-in visitors, who keep their session. `StoppedJobs` remembers imports whose end could not be saved and saves it once the database answers.
 - **Alternatives:** a circuit breaker (one database and one small pool: a short wait does the same); a regular search for old RUNNING jobs (with two instances it could end a job that the other one is still running).
 - **Consequences:** the memory is lost if the application stops too, but then the check at the start (`InterruptedJobRecovery`) ends the job. When all connections are busy for 5 seconds, visitors also get 503, which is true.
+
+## D63. Browser tests with Playwright, few and only for the main journey (2026-12-24)
+- **Context:** The tests covered the API, but nothing noticed when a page itself broke.
+- **Decision:** 12 tests in `frontend/e2e`, run in CI against the finished image. Playwright is a development tool and is not part of the application. Each test makes its own list, so the order does not matter.
+- **Alternatives:** unit tests for every component (many tests that break with every change of the layout, and still no proof that page and server fit together); Cypress (does the same; Playwright was already used for the checks by hand).
+- **Consequences:** CI takes a little longer. Rare pages are still checked only by hand.

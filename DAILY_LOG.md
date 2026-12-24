@@ -562,3 +562,11 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | Unit tests, and the integration tests in two parts side by side | 673 tests pass (496 + 177), 8 of them new; one new test expected the wrong status for the product search, was corrected and run again |
 | `LoadTest.java` with 10 users for 5 s and the demo password | runs to the end again. On the small demo catalog it reports 404 for random product numbers; they exist only in the speed-test data it is made for |
 | `npm run lint`, `npm run build` | OK |
+
+### Browser tests
+- 12 tests go through the main journey in Chromium, also in CI (DECISIONS.md D63).
+
+| Command or check | Result |
+|---|---|
+| `npm run e2e` against the application on this branch, twice | 12 of 12 pass, 11 s |
+| `npm run lint`, `npm run build` (now also checks the types of the tests) | OK |
