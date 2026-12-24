@@ -99,8 +99,10 @@ class PastMandiPricesTest {
             }
         }
         judge(food, advise(keepErrors ? series : withoutTypingErrors(series)));
-        tallies.forEach((name, tally) -> System.out.println(name + " | " + tally));
-        System.out.printf("Not counted, no later price: %,d. Left out as typing errors: %,d%n", withoutLaterPrice, typingErrors);
+        List<String> report = new ArrayList<>();
+        tallies.forEach((name, tally) -> report.add(name + " | " + tally));
+        report.add("Not counted, no later price: %,d. Left out as typing errors: %,d".formatted(withoutLaterPrice, typingErrors));
+        Files.write(Path.of("target", "past-prices.txt"), report);
         assertThat(tallies).isNotEmpty();
     }
 
