@@ -50,7 +50,7 @@ public class HomeService {
                   order by canonical_product_id, current_price, id) b
             join lateral (select avg(o.price) as average, count(*) as observations
                           from price_observations o where o.listing_id = b.id and o.observed_at >= ?) h on true
-            join canonical_products p on p.id = b.canonical_product_id
+            join canonical_products p on p.id = b.canonical_product_id and p.status = 'ACTIVE'
             join stores s on s.id = b.store_id
             where h.observations >= ? and b.current_price < h.average
             order by (h.average - b.current_price) / h.average desc, p.id

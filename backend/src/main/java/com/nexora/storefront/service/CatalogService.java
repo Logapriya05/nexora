@@ -4,6 +4,7 @@ import com.nexora.catalog.api.CatalogDtos.AttributeDto;
 import com.nexora.catalog.api.CatalogDtos.CategoryDto;
 import com.nexora.catalog.domain.CanonicalProduct;
 import com.nexora.catalog.domain.CanonicalProductRepository;
+import com.nexora.catalog.domain.CanonicalProductRepository.CategoryProducts;
 import com.nexora.catalog.domain.Category;
 import com.nexora.catalog.domain.CategoryRepository;
 import com.nexora.catalog.domain.ProductAttribute;
@@ -60,7 +61,20 @@ public class CatalogService {
     }
 
     public List<CategoryDto> listCategories() {
-        return categories.findAllByOrderByNameAsc().stream().map(CategoryDto::from).toList();
+        List<Category> all = categories.findAllByOrderByNameAsc();
+        Map<Long, List<Category>> children = all.stream().filter(c -> c.getParentId() != null)
+                .collect(Collectors.groupingBy(Category::getParentId));
+        Map<Long, Long> active = products.countActiveByCategory().stream()
+                .collect(Collectors.toMap(CategoryProducts::getCategoryId, CategoryProducts::getActive));
+        return all.stream().filter(c -> !isRetired(c, children, active)).map(CategoryDto::from).toList();
+    }
+
+    /** Only discontinued products are left in it and below it. A new category without any product is not retired. */
+    private static boolean isRetired(Category c, Map<Long, List<Category>> children, Map<Long, Long> active) {
+        List<Category> below = children.getOrDefault(c.getId(), List.of());
+        boolean everHadSomething = active.containsKey(c.getId()) || !below.isEmpty();
+        return everHadSomething && active.getOrDefault(c.getId(), 0L) == 0
+                && below.stream().allMatch(child -> isRetired(child, children, active));
     }
 
     /** Most common first, so a large catalog still offers useful values. */
@@ -135,7 +149,7 @@ public class CatalogService {
 
     /** Returns empty when the requested category does not exist. */
     private Optional<Specification<CanonicalProduct>> buildSpecification(ProductSearchCriteria criteria) {
-        Specification<CanonicalProduct> spec = Specification.unrestricted();
+        Specification<CanonicalProduct> spec = ProductSpecifications.isActive();
         if (hasText(criteria.query())) {
             spec = spec.and(ProductSpecifications.textContains(criteria.query()));
         }
@@ -158,7 +172,7 @@ public class CatalogService {
         return Optional.of(spec);
     }
 
-    /** "electronics" should also return products filed under "smartphones". */
+    /** "groceries" should also return products filed under "fruits". */
     private Set<Long> categoryWithDescendants(String slug) {
         List<Category> all = categories.findAll(); // small reference table
         Optional<Category> root = all.stream().filter(c -> c.getSlug().equals(slug)).findFirst();

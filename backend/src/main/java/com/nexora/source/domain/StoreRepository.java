@@ -9,6 +9,12 @@ public interface StoreRepository extends JpaRepository<Store, Long> {
 
     Optional<Store> findBySourceIdAndName(Long sourceId, String name);
 
-    @Query("select s from Store s join fetch s.source order by s.name asc, s.id asc")
+    /** For filters: a store whose offers are all discontinued has nothing to show. */
+    @Query("""
+            select s from Store s join fetch s.source
+            where exists (select 1 from Listing l where l.store = s
+                          and l.availability <> com.nexora.pricing.domain.Availability.DISCONTINUED)
+            order by s.name asc, s.id asc
+            """)
     List<Store> findAllWithSource();
 }

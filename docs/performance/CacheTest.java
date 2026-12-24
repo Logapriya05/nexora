@@ -18,7 +18,7 @@ import java.util.concurrent.Future;
  */
 public class CacheTest {
 
-    private static final String[] SELECTIONS = {"", "&category=smartphones", "&minPrice=5000"};
+    private static final String[] SELECTIONS = {"", "&category=staples", "&minPrice=5000"};
 
     public static void main(String[] args) throws Exception {
         String base = args[0];

@@ -24,7 +24,7 @@ class ShowcaseMarketTest {
 
     @Test
     void everyProductIsDistinctHasAPictureAndSeveralStores() {
-        assertThat(CATALOG.products()).hasSizeBetween(150, 200)
+        assertThat(CATALOG.products()).hasSizeBetween(100, 200)
                 .extracting(ShowcaseCatalog.Product::normalizedTitle).doesNotHaveDuplicates();
         assertThat(CATALOG.products()).allSatisfy(p -> {
             assertThat(ShowcaseCatalog.CATEGORIES).extracting(ShowcaseCatalog.Category::slug).contains(p.category());

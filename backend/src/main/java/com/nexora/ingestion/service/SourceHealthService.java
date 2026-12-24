@@ -36,7 +36,7 @@ public class SourceHealthService {
                        count(*) filter (where li.last_observed_at >= ?) as fresh,
                        count(*) filter (where li.last_observed_at < ?) as stale,
                        max(li.last_observed_at) as last_observed_at
-                from listings li join stores st on st.id = li.store_id
+                from listings li join stores st on st.id = li.store_id and li.availability <> 'DISCONTINUED'
                 group by st.source_id
             ) l on l.source_id = s.id
             left join lateral (
@@ -85,7 +85,7 @@ public class SourceHealthService {
     }
 
     private double countStale() {
-        return jdbc.queryForObject("select count(*) from listings where last_observed_at < ?", Long.class,
+        return jdbc.queryForObject("select count(*) from listings where last_observed_at < ? and availability <> 'DISCONTINUED'", Long.class,
                 Timestamp.from(freshness.staleCutoff()));
     }
 

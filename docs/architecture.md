@@ -113,10 +113,10 @@ later requests: session -> AccountRefreshFilter (re-reads status and roles, one 
 ```
 Unlisted paths need a login by default. 401 and 403 are Problem Details from `GlobalExceptionHandler`. See DECISIONS.md D20.
 
-## Request flow: `GET /api/v1/products?category=electronics`
+## Request flow: `GET /api/v1/products?category=groceries`
 1. `CatalogController` (`storefront`) binds and validates params (`size` 1–50, `page` >= 0). Invalid input → 400 Problem Details.
 2. `CatalogService` (read-only transaction) expands the category to itself plus descendants,
-   builds a `Specification` from the filters present, and loads one page sorted by brand, model, id.
+   builds a `Specification` for active products from the filters present, and loads one page sorted by brand, model, id.
 3. One grouped query on `listings` returns in-stock offer count and lowest price for the page's product ids.
 4. Entities are mapped to DTOs inside the transaction (`open-in-view` is off) and wrapped in `PageResponse`.
 

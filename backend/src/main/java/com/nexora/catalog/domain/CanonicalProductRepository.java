@@ -21,6 +21,20 @@ public interface CanonicalProductRepository
         String getValue();
     }
 
+    interface CategoryProducts {
+        Long getCategoryId();
+
+        Long getActive();
+    }
+
+    /** Categories that have or had products, with how many of them are still active. */
+    @Query("""
+            select p.category.id as categoryId,
+                   sum(case when p.status = com.nexora.catalog.domain.ProductStatus.ACTIVE then 1L else 0L end) as active
+            from CanonicalProduct p group by p.category.id
+            """)
+    List<CategoryProducts> countActiveByCategory();
+
     /**
      * Held until the transaction ends: people creating products of one brand take turns, so the second one sees the
      * product of the first. There is no unique constraint because spelling differences are resolved in Java.
@@ -31,6 +45,7 @@ public interface CanonicalProductRepository
 
     @Query("""
             select a.attributeKey as key, a.normalizedValue as value from ProductAttribute a
+            where a.product.status = com.nexora.catalog.domain.ProductStatus.ACTIVE
             group by a.attributeKey, a.normalizedValue
             order by count(a) desc, a.attributeKey, a.normalizedValue
             """)

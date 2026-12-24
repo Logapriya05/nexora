@@ -34,38 +34,39 @@ Another user's list or run is a 404, so ids do not reveal what exists.
 
 ## Search products
 ```bash
-curl "http://localhost:8080/api/v1/products?category=electronics&size=3"
+curl "http://localhost:8080/api/v1/products?category=groceries&size=1"
 ```
 ```json
 {"content":[
-  {"id":4,"brand":"Auralis","model":"Buds Pro","title":"auralis buds pro white","categorySlug":"headphones",
-   "status":"ACTIVE","inStockOfferCount":3,"lowestPrice":4399.00,"currency":"INR"},
-  …],
- "page":0,"size":3,"totalElements":5,"totalPages":2}
+  {"id":9,"brand":"Annapoorna Mills","model":"Whole Wheat Atta","title":"annapoorna mills whole wheat atta 5kg","categorySlug":"staples",
+   "status":"ACTIVE","inStockOfferCount":2,"lowestPrice":265.00,"highestPrice":272.00,"currency":"INR","variant":"5 kg",
+   "imageKey":"wheat","unitPrice":{"amount":53.00,"unit":"kg"}}],
+ "page":0,"size":1,"totalElements":10,"totalPages":10}
 ```
 `category` includes sub-categories. `query` matches title, brand or model (case-insensitive).
-`brand` is an exact, case-insensitive match. An unknown category returns an empty page.
+`brand` is an exact, case-insensitive match. An unknown category returns an empty page. Discontinued products are left out.
 
 ## Product detail
 ```bash
-curl http://localhost:8080/api/v1/products/1
+curl http://localhost:8080/api/v1/products/9
 ```
 ```json
-{"id":1,"brand":"Novatek","model":"X2","title":"novatek x2 128gb black",
- "category":{"id":2,"parentId":1,"name":"Smartphones","slug":"smartphones"},"status":"ACTIVE",
- "attributes":[{"key":"color","value":"black"},{"key":"storage_gb","value":"128"}],
- "inStockOfferCount":2,"lowestPrice":22999.00,"currency":"INR"}
+{"id":9,"brand":"Annapoorna Mills","model":"Whole Wheat Atta","title":"annapoorna mills whole wheat atta 5kg",
+ "category":{"id":5,"parentId":4,"name":"Staples","slug":"staples","version":0},"status":"ACTIVE",
+ "attributes":[{"key":"net_weight_g","value":"5000"}],
+ "inStockOfferCount":2,"lowestPrice":265.00,"highestPrice":272.00,"currency":"INR","variant":"5 kg","imageKey":"wheat",
+ "unitPrice":{"amount":53.00,"unit":"kg"}}
 ```
-`lowestPrice` counts only in-stock matched offers (an out-of-stock offer at 22,799 is ignored).
+`lowestPrice` counts only in-stock matched offers (an out-of-stock offer at 259 is ignored).
 
 ## Product listings
 ```bash
-curl http://localhost:8080/api/v1/products/1/listings
+curl http://localhost:8080/api/v1/products/9/listings
 ```
 ```json
-[{"id":3,"storeId":3,"storeName":"ValueBazaar Demo","storeRegion":"Mumbai","sourceName":"Demo Seed (synthetic)",
-  "synthetic":true,"title":"Novatek X2 128 GB - Black","url":"https://example.invalid/valuebazaar-demo/VB-0003",
-  "availability":"OUT_OF_STOCK","currency":"INR","price":22799.00,"shippingCost":0.00,
+[{"id":21,"storeId":3,"storeName":"ValueBazaar Demo","storeRegion":"Mumbai","sourceName":"Demo Seed (synthetic)",
+  "synthetic":true,"title":"Annapoorna Mills Whole Wheat Atta - 5 kg","url":"https://example.invalid/valuebazaar-demo/VB-0103",
+  "availability":"OUT_OF_STOCK","currency":"INR","price":259.00,"shippingCost":0.00,
   "lastObservedAt":"2026-12-15T06:00:00Z"},
  …]
 ```
@@ -113,10 +114,10 @@ curl http://localhost:8080/api/v1/admin/ingestion-jobs/3/errors
 ```
 ```json
 {"content":[
-  {"rowNumber":13,"sourceRecordKey":"CSV-1010","errorCode":"ATTRIBUTE_CONFLICT",
-   "message":"storage_gb column says 256 but the title says 128","retryable":false,"attemptCount":1},
-  {"rowNumber":14,"sourceRecordKey":"CSV-1011","errorCode":"INVALID_AMOUNT",
-   "message":"price '-7499.00' must be a non-negative amount with at most 2 decimals","retryable":false,"attemptCount":1},
+  {"rowNumber":13,"sourceRecordKey":"CSV-2010","errorCode":"ATTRIBUTE_CONFLICT",
+   "message":"volume_ml column says 500 but the title says 1000","retryable":false,"attemptCount":1},
+  {"rowNumber":14,"sourceRecordKey":"CSV-2011","errorCode":"INVALID_AMOUNT",
+   "message":"price '-42.00' must be a non-negative amount with at most 2 decimals","retryable":false,"attemptCount":1},
   …],"page":0,"size":50,"totalElements":5,"totalPages":1}
 ```
 A file without the required header fails as a whole:
@@ -142,19 +143,19 @@ A 1,500-row import killed after 163 rows, then retried:
 ## Matching results (from `match_decisions`)
 | CSV row | Outcome | Score | Reason (shortened) |
 |---|---|---|---|
-| Novatek X2 5G (Black, 128 GB) | AUTO_MATCHED → product 1 | 0.9700 | product 2 excluded: storage_gb 128 vs 256 |
-| Novatek X2 Smartphone 512GB Black | NO_CANDIDATE (PENDING) | – | product 1 and 2 excluded: storage_gb 512 vs 128 / 256 |
-| Novatek X2 Black | NEEDS_REVIEW, suggests product 1 | 0.7575 | listing does not state storage_gb; ambiguous with product 2 |
-| Harvest Gold Basmati Rice 5 kg | AUTO_MATCHED → product 6 | 0.8950 | product 7 excluded: net_weight_g 5000 vs 1000 |
+| Annapoorna Mills Atta, Whole Wheat (5 kg) | AUTO_MATCHED → product 9 | 1.0000 | product 10 excluded: net_weight_g 5000 vs 10000 |
+| Annapoorna Mills Whole Wheat Atta 25kg | NO_CANDIDATE (PENDING) | – | product 9 and 10 excluded: net_weight_g 25000 vs 5000 / 10000 |
+| Annapoorna Mills Whole Wheat Atta Pouch | NEEDS_REVIEW, suggests product 9 | 0.6521 | listing does not state net_weight_g; ambiguous with product 10 |
+| Harvest Gold Basmati Rice 5 kg | AUTO_MATCHED → product 6 | 1.0000 | product 7 excluded: net_weight_g 5000 vs 1000 |
 
 ## Audit trail (ADMIN)
 ```bash
-api "http://localhost:8080/api/v1/admin/audit-events?entityType=LISTING&entityId=22"
+api "http://localhost:8080/api/v1/admin/audit-events?entityType=LISTING&entityId=40"
 ```
 ```json
 {"content":[{"id":2,"createdAt":"2026-12-21T19:57:10Z","actorId":2,"actorEmail":"reviewer@nexora.local",
-  "action":"MATCH_APPROVED","entityType":"LISTING","entityId":22,
-  "metadata":{"title":"Novatek X2 Black","reason":"manual review: seller confirmed 128 GB","productId":1}}],
+  "action":"MATCH_APPROVED","entityType":"LISTING","entityId":40,
+  "metadata":{"title":"Annapoorna Mills Whole Wheat Atta Pouch","reason":"manual review: seller confirmed 5 kg","productId":9}}],
  "page":0,"size":20,"totalElements":1,"totalPages":1}
 ```
 
@@ -229,11 +230,11 @@ shortened with `...`. Amounts are JSON numbers with two decimals; the backend co
 curl -s -H 'Content-Type: application/json' -d '{"name":"Monthly order"}' localhost:8080/api/v1/shopping-lists
 # 201 {"id":1,"name":"Monthly order","createdAt":"...","updatedAt":"...","items":[]}
 
-for p in 1 4 6 8; do
+for p in 10 11 6 8; do
   curl -s -H 'Content-Type: application/json' -d "{\"productId\":$p,\"quantity\":1}" localhost:8080/api/v1/shopping-lists/1/items
 done
-# 201 {"id":1,"name":"Monthly order",...,"items":[{"id":1,"productId":1,"brand":"Novatek","model":"X2",
-#      "title":"novatek x2 128gb black","productStatus":"ACTIVE","quantity":1,"inStockOfferCount":3,"lowestPrice":22899.00,"currency":"INR"},...]}
+# 201 {"id":1,"name":"Monthly order",...,"items":[{"id":1,"productId":10,"brand":"Annapoorna Mills","model":"Whole Wheat Atta",
+#      "title":"annapoorna mills whole wheat atta 10kg","productStatus":"ACTIVE","quantity":1,"inStockOfferCount":3,"lowestPrice":489.00,"currency":"INR"},...]}
 
 curl -s -X PATCH -H 'Content-Type: application/json' -d '{"quantity":2}' localhost:8080/api/v1/shopping-lists/1/items/3
 curl -s -X DELETE localhost:8080/api/v1/shopping-lists/1/items/3
@@ -248,35 +249,36 @@ curl -s -H 'Content-Type: application/json' -H 'X-Request-Id: demo-1' -d '{"maxS
 
 ```json
 {"runId":1,"listId":1,"listName":"Monthly order","status":"COMPLETED","algorithmVersion":"plans-v1",
- "durationMs":106,"currency":"INR","recommendedPlan":"MULTI_STORE","recommendedTotal":27819.00,
- "summary":["Recommended: multi-store plan, INR 27819.00 with 3 stores.",
-            "Splitting the order saves INR 361.00 versus the best single store (QuickCart Demo), but needs 3 separate deliveries.",
-            "The greedy baseline would cost INR 28286.00; the recommended plan saves INR 467.00 by accounting for delivery thresholds, fees and coupons."],
- "warnings":["2 price(s) in this plan are AGING (not observed in the last day).",
+ "durationMs":106,"currency":"INR","recommendedPlan":"MULTI_STORE","recommendedTotal":1778.00,
+ "summary":["Recommended: multi-store plan, INR 1778.00 with 3 stores.",
+            "Splitting the order saves INR 34.00 versus the best single store (QuickCart Demo), but needs 3 separate deliveries.",
+            "The greedy baseline would cost INR 1907.00; the recommended plan saves INR 129.00 by accounting for delivery thresholds, fees and coupons."],
+ "warnings":["2 price(s) in this plan are STALE (last observed more than the stale window ago); ...",
+             "2 price(s) in this plan are AGING (not observed in the last day).",
              "Uses synthetic demo prices, not real market data.",
              "At least one store has no delivery/fee rules on record; its order-level charges are unknown."],
  "assumptions":["Only listings matched to the canonical product, IN_STOCK and priced in INR are used. ...", "..."],
  "constraints":{"maxStores":3,"excludeStale":false,"maxCombinations":50000},
- "baseline":{"type":"BASELINE","status":"FEASIBLE","total":28286.00,"storeCount":3,"orders":[...],"explanation":["Picks the cheapest offer ..."]},
- "singleStore":{"type":"SINGLE_STORE","status":"FEASIBLE","total":28180.00,"storeCount":1,"orders":[...]},
- "multiStore":{"type":"MULTI_STORE","status":"FEASIBLE","total":27819.00,"storeCount":3,
+ "baseline":{"type":"BASELINE","status":"FEASIBLE","total":1907.00,"storeCount":3,"orders":[...],"explanation":["Picks the cheapest offer ..."]},
+ "singleStore":{"type":"SINGLE_STORE","status":"FEASIBLE","total":1812.00,"storeCount":1,"orders":[...]},
+ "multiStore":{"type":"MULTI_STORE","status":"FEASIBLE","total":1778.00,"storeCount":3,
    "orders":[{"storeId":1,"storeName":"DemoMart",
-              "lines":[{"productId":1,"productName":"Novatek X2 (black, 128)","quantity":1,"listingId":1,"unitPrice":22999.00,
-                        "unitShipping":0.00,"lineItemCost":22999.00,"freshness":"AGING","synthetic":true}, ...],
-              "itemSubtotal":27498.00,"itemShipping":0.00,"deliveryFee":0.00,"orderFee":0.00,"discount":500.00,
-              "couponCode":"DEMO500","total":26998.00,"meetsMinimum":true,
-              "notes":["Free delivery: item subtotal reaches INR 999.00","Coupon applied: DEMO500: INR 500.00 off = -INR 500.00"]}, ...],
+              "lines":[{"productId":10,"productName":"Annapoorna Mills Whole Wheat Atta (10 kg)","quantity":1,"listingId":22,"unitPrice":498.00,
+                        "unitShipping":0.00,"lineItemCost":498.00,"freshness":"STALE","synthetic":true}, ...],
+              "itemSubtotal":1017.00,"itemShipping":0.00,"deliveryFee":0.00,"orderFee":0.00,"discount":60.00,
+              "couponCode":"DEMO60","total":957.00,"meetsMinimum":true,
+              "notes":["Free delivery: item subtotal reaches INR 999.00","Coupon applied: DEMO60: INR 60.00 off = -INR 60.00"]}, ...],
    "explanation":["Checked all 89 ways to assign items to offers using at most 3 store(s), ..."]},
- "storeCandidates":[{"storeId":1,"storeName":"DemoMart","status":"MISSING_ITEMS","total":null,"missingProducts":["PureLeaf Sunflower Oil 1L (1000)"]},
-                    {"storeId":2,"storeName":"QuickCart Demo","status":"FEASIBLE","total":28180.00,"missingProducts":[]}, ...],
+ "storeCandidates":[{"storeId":1,"storeName":"DemoMart","status":"MISSING_ITEMS","total":null,"missingProducts":["PureLeaf Sunflower Oil 1L (1 L)"]},
+                    {"storeId":2,"storeName":"QuickCart Demo","status":"FEASIBLE","total":1812.00,"missingProducts":[]}, ...],
  "unavailableItems":[],
- "stats":{"offersConsidered":13,"outOfStockExcluded":2,"otherCurrencyExcluded":0,"staleExcluded":0,"combinationsEvaluated":89}}
+ "stats":{"offersConsidered":13,"outOfStockExcluded":1,"otherCurrencyExcluded":0,"staleExcluded":0,"combinationsEvaluated":89}}
 ```
 
 Response headers: `201 Created`, `Location: /api/v1/optimization-runs/1`, `X-Request-Id: demo-1`.
 `GET /api/v1/optimization-runs/1` returns the identical body (verified byte-for-byte as JSON).
 
-With `{"maxStores":2,"excludeStale":true}` the recommendation is INR 27,831.00 with 2 stores, and the summary says
+With `{"maxStores":2}` the recommendation is INR 1,790.00 with 2 stores, and the summary says
 `The greedy baseline is not feasible: Uses 3 stores; the limit is 2.`
 
 ## Day 3 errors
@@ -366,11 +368,11 @@ partner's source or feed answers 404. The new role works at once in sessions tha
 ## Create a product for a listing without a match
 
 ```bash
-api -H 'Content-Type: application/json' -d '{"categoryId":2,"brand":"Novatek","model":"X2","title":"Novatek X2 512GB Black"}' \
+api -H 'Content-Type: application/json' -d '{"categoryId":5,"brand":"Annapoorna Mills","model":"Whole Wheat Atta","title":"Annapoorna Mills Whole Wheat Atta 25 kg"}' \
     http://localhost:8080/api/v1/admin/match-reviews/21/product
-# 201 {"productId":9,"listingsMatched":3}
+# 201 {"productId":16,"listingsMatched":3}
 ```
-The identity attributes (512 GB, black) come from the listing. The same variant from other sources was waiting too, so
+The identity attributes (25 kg) come from the listing. The same variant from other sources was waiting too, so
 three listings were linked. If the product exists already the answer is 409 and names it.
 
 ## Profile, preferences and rate limits

@@ -2,6 +2,7 @@ package com.nexora.storefront.service;
 
 import com.nexora.catalog.domain.CanonicalProduct;
 import com.nexora.catalog.domain.ProductAttribute;
+import com.nexora.catalog.domain.ProductStatus;
 import com.nexora.pricing.domain.Availability;
 import com.nexora.pricing.domain.Listing;
 import com.nexora.pricing.domain.MatchStatus;
@@ -27,6 +28,11 @@ import org.springframework.data.jpa.domain.Specification;
 final class ProductSpecifications {
 
     private ProductSpecifications() {
+    }
+
+    /** Discontinued products stay in lists and histories but are not offered any more. */
+    static Specification<CanonicalProduct> isActive() {
+        return (root, cq, cb) -> cb.equal(root.get("status"), ProductStatus.ACTIVE);
     }
 
     /** Case-insensitive substring match on title, brand or model. */

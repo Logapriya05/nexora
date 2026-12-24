@@ -20,7 +20,7 @@ All brands, stores and shop prices are **simulated**; the site says so. The page
 ## What it does
 
 - Imports prices from CSV files, partner feeds and a seller API. Importing the same data again adds nothing twice.
-- Links each seller's listing to one product by brand, model and attributes. 128 GB and 256 GB are never merged; unclear cases go to a reviewer.
+- Links each seller's listing to one product by brand, model and attributes. 5 kg and 10 kg are never merged; unclear cases go to a reviewer.
 - Keeps every observed price with its time and source, and marks old prices as aging or stale.
 - Compares a shopping list as one store, several stores or cheapest per item, with delivery, fees and coupons, and explains the result.
 - Shows today's biggest price drops, measured against what the same store asked over the last 30 days.
@@ -135,7 +135,7 @@ npm install
 npm run dev
 ```
 
-Set `NEXORA_SHOWCASE=true` before starting the backend for the full catalog of the live site: 157 products in 8 simulated stores, 60 days
+Set `NEXORA_SHOWCASE=true` before starting the backend for the full catalog of the live site: 105 groceries and household goods in 6 simulated stores, 60 days
 of history, new prices every day at 06:00 in India, and **Try the demo**. It is off by default, so the walkthrough in
 [docs/demo.md](docs/demo.md) keeps its small, fixed numbers. Switching it on marks the offers of the small demo as discontinued.
 
@@ -224,7 +224,7 @@ frontend build on every pull request and on `main`, then starts the image and ru
 | GET | `/api/v1/mandi-prices/markets?commodity=&state=&page=&size=` | The price at each market |
 | GET | `/api/v1/mandi-prices/history?commodity=&state=&days=` | Typical price per day, newest first |
 | GET | `/api/v1/categories` | Category list (flat, with `parentId`) |
-| GET | `/api/v1/products?query=&category=&brand=&attribute=&storeId=&minPrice=&maxPrice=&availability=&freshness=&sort=&page=&size=` | Search with pagination (`size` 1–50). `attribute=storage_gb:128` can be repeated; `sort` is `NAME`, `PRICE_ASC` or `PRICE_DESC`. One offer must meet all offer filters; only in-stock offers count unless `availability` is given |
+| GET | `/api/v1/products?query=&category=&brand=&attribute=&storeId=&minPrice=&maxPrice=&availability=&freshness=&sort=&page=&size=` | Search with pagination (`size` 1–50). `attribute=net_weight_g:5000` can be repeated; `sort` is `NAME`, `PRICE_ASC` or `PRICE_DESC`. One offer must meet all offer filters; only in-stock offers count unless `availability` is given |
 | GET | `/api/v1/product-attributes` | Common attribute values for the filter |
 | GET | `/api/v1/products/{id}` | Product detail, identity attributes, lowest in-stock price |
 | GET | `/api/v1/products/{id}/listings` | Matched seller offers, cheapest first, with freshness |
@@ -259,7 +259,7 @@ frontend build on every pull request and on `main`, then starts the image and ru
 | GET | `/api/v1/admin/alert-failures?limit=` | Alert checks that failed, with the reason and whether repeating them worked |
 | POST | `/api/v1/admin/match-reviews/{listingId}/product` | Create the product a listing has no match for (`categoryId`, `brand`, `model`, `title`) |
 | POST | `/api/v1/admin/categories` | Add a category (`name`, optional `parentId`) |
-| PATCH | `/api/v1/admin/categories/{id}` | Rename it: `{"name":"Phones","version":0}`; 409 if it changed since that version; the slug stays |
+| PATCH | `/api/v1/admin/categories/{id}` | Rename it: `{"name":"Fresh fruit","version":0}`; 409 if it changed since that version; the slug stays |
 | GET | `/api/v1/admin/audit-events?action=&entityType=&entityId=&page=&size=` | Who did what: review decisions, new sources, imports |
 | GET, POST | `/api/v1/shopping-lists` | The logged-in user's lists; create `{"name":"Monthly order"}` |
 | GET, PATCH, DELETE | `/api/v1/shopping-lists/{id}` | List with items (and lowest in-stock price); rename; delete |
@@ -298,9 +298,9 @@ computed and the cheapest feasible one is recommended (ties: fewer stores, then 
 The multi-store search is exponential in the number of items (the offers of each item multiplied together), which is why it is bounded.
 Within the bound the result is exact; above it no claim of a best plan is made.
 
-With the seed data and the list X2 128 GB + Buds Pro + Basmati 5 kg + Sunflower oil, greedy costs INR 28,389.00, the best
-single store INR 28,180.00, and the multi-store plan INR 27,831.00, because putting the phone and earbuds together at
-DemoMart unlocks its INR 500 coupon. Every run returns its summary, warnings (stale/aging/synthetic prices), per-order cost
+With the seed data and the list Atta 10 kg + Almonds + Basmati 5 kg + Sunflower oil, greedy costs INR 2,018.00, the best
+single store INR 1,812.00, and the multi-store plan INR 1,790.00, because putting the atta and the almonds together at
+DemoMart saves the delivery fee and unlocks its INR 60 coupon. Every run returns its summary, warnings (stale/aging/synthetic prices), per-order cost
 breakdown, why each store lost, and the assumptions and excluded costs.
 
 ## Logs

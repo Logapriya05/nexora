@@ -50,7 +50,7 @@ class ShoppingListOptimizationIT {
     @Test
     void seededListRecommendsTheMultiStorePlanThatGreedyMisses() throws Exception {
         long listId = createList("Monthly order");
-        for (long productId : new long[] {1, 4, 6, 8}) {
+        for (long productId : new long[] {10, 11, 6, 8}) {
             addItem(listId, productId, 1).andExpect(status().isCreated());
         }
 
@@ -59,17 +59,17 @@ class ShoppingListOptimizationIT {
                 .andExpect(header().exists("Location"))
                 .andReturn().getResponse().getContentAsString());
 
-        // Greedy: X2 at DemoMart misses the DEMO500 coupon (needs 25,000), Buds at ValueBazaar pays 79 + 79 delivery.
-        assertThat(run.get("baseline").get("total").decimalValue()).isEqualByComparingTo("28389.00");
-        // QuickCart is the only store with all four items: 29,116 + 49 shipping + 15 fee - 1,000 (QC5, capped).
-        assertThat(run.get("singleStore").get("total").decimalValue()).isEqualByComparingTo("28180.00");
-        // DemoMart X2 + Buds (27,498, DEMO500 applies) and QuickCart rice + oil (818, free delivery, fee 15).
-        assertThat(run.get("multiStore").get("total").decimalValue()).isEqualByComparingTo("27831.00");
+        // Greedy: atta at DemoMart pays 99 delivery (498 is below 999), almonds at ValueBazaar 79, rice and oil at QuickCart the fee of 15.
+        assertThat(run.get("baseline").get("total").decimalValue()).isEqualByComparingTo("2018.00");
+        // QuickCart is the only store with all four items: 1,872 + 15 fee - 75 (QC75, capped).
+        assertThat(run.get("singleStore").get("total").decimalValue()).isEqualByComparingTo("1812.00");
+        // DemoMart atta + almonds (1,017, DEMO60 applies) and QuickCart rice + oil (818, free delivery, fee 15).
+        assertThat(run.get("multiStore").get("total").decimalValue()).isEqualByComparingTo("1790.00");
         assertThat(run.get("recommendedPlan").asString()).isEqualTo("MULTI_STORE");
         assertThat(run.get("status").asString()).isEqualTo("COMPLETED");
-        assertThat(run.get("summary").toString()).contains("saves INR 349.00").contains("saves INR 558.00");
+        assertThat(run.get("summary").toString()).contains("saves INR 22.00").contains("saves INR 228.00");
         assertThat(run.get("warnings").toString()).contains("synthetic");
-        assertThat(run.get("stats").get("outOfStockExcluded").asInt()).isEqualTo(1);
+        assertThat(run.get("stats").get("outOfStockExcluded").asInt()).isZero();
 
         long runId = run.get("runId").asLong();
         JsonNode replay = json.readTree(mvc.perform(get("/api/v1/optimization-runs/{id}", runId))
@@ -106,21 +106,21 @@ class ShoppingListOptimizationIT {
     @Test
     void storeLimitOfOneFallsBackToTheSingleStorePlan() throws Exception {
         long listId = createList("One delivery");
-        for (long productId : new long[] {1, 4, 6, 8}) {
+        for (long productId : new long[] {10, 11, 6, 8}) {
             addItem(listId, productId, 1);
         }
         mvc.perform(post("/api/v1/shopping-lists/{id}/optimization-runs", listId)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"maxStores\":1}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.recommendedPlan").value("SINGLE_STORE"))
-                .andExpect(jsonPath("$.recommendedTotal").value(28180.00))
+                .andExpect(jsonPath("$.recommendedTotal").value(1812.00))
                 .andExpect(jsonPath("$.baseline.status").value("INFEASIBLE"));
     }
 
     @Test
     void savedPreferencesApplyUnlessTheRequestSaysOtherwise() throws Exception {
         long listId = createList("Preferences");
-        addItem(listId, 1, 1).andExpect(status().isCreated());
+        addItem(listId, 9, 1).andExpect(status().isCreated());
         long userId = jdbc.queryForObject("select user_id from shopping_lists where id = ?", Long.class, listId);
         jdbc.update("insert into user_preferences (user_id, max_stores, exclude_stale) values (?, 1, false)", userId);
         try {
@@ -137,18 +137,18 @@ class ShoppingListOptimizationIT {
     @Test
     void productWithoutAnyOfferIsStoredAsAnInfeasibleRunThatNamesIt() throws Exception {
         Long productId = jdbc.queryForObject("insert into canonical_products (category_id, brand, model, normalized_title)"
-                + " select category_id, 'Novatek', 'NoOffer', 'novatek nooffer' from canonical_products where id = 1"
+                + " select category_id, 'Annapoorna Mills', 'NoOffer', 'annapoorna mills nooffer' from canonical_products where id = 9"
                 + " returning id", Long.class);
         try {
             long listId = createList("Unavailable");
-            addItem(listId, 1, 1).andExpect(status().isCreated());
+            addItem(listId, 9, 1).andExpect(status().isCreated());
             addItem(listId, productId, 1).andExpect(status().isCreated());
             mvc.perform(post("/api/v1/shopping-lists/{id}/optimization-runs", listId))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.status").value("INFEASIBLE"))
                     .andExpect(jsonPath("$.multiStore.status").value("INFEASIBLE"));
             assertThat(jdbc.queryForObject("select status || ' ' || result_json::text from optimization_runs where list_id = ?",
-                    String.class, listId)).startsWith("INFEASIBLE").contains("Novatek NoOffer");
+                    String.class, listId)).startsWith("INFEASIBLE").contains("Annapoorna Mills NoOffer");
         } finally {
             cleanUp(); // the list references the product
             jdbc.update("delete from canonical_products where id = ?", productId);

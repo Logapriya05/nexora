@@ -23,18 +23,17 @@ final class ShowcaseMarket {
         String id = offer.externalId();
         long t = day.toEpochDay();
         boolean fresh = FRESH.contains(offer.product().category());
-        boolean electronics = "E".equals(offer.product().group());
 
         double factor = 0.96 + 0.10 * random("level", id);
         if (fresh) { // harvest and weather: all stores move together
             factor *= 1 + 0.10 * wave(t, 23, random("phase1", product)) + 0.06 * wave(t, 61, random("phase2", product));
         }
         // Stores keep a price for some days, then change it a little.
-        int holds = fresh ? 1 : electronics ? 7 : 5;
-        double spread = fresh ? 0.05 : electronics ? 0.05 : 0.07;
+        int holds = fresh ? 1 : 5;
+        double spread = fresh ? 0.05 : 0.07;
         long step = Math.floorDiv(t + (long) (holds * random("offset", id)), holds);
         factor *= 1 + spread * (random("step", id, Long.toString(step)) - 0.5);
-        factor *= 1 - deal(id, t, electronics ? 0.06 : 0.09, electronics ? 0.16 : 0.24);
+        factor *= 1 - deal(id, t, 0.09, 0.24);
 
         return round(offer.product().usualPrice().doubleValue() * factor);
     }

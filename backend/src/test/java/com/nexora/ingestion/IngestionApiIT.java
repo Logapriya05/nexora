@@ -47,11 +47,11 @@ class IngestionApiIT {
 
     private static final String CSV = """
             external_id,store_name,title,brand,model,price,currency,availability,observed_at
-            T-1,IT Store,"Novatek X2 (Black, 256 GB)",Novatek,X2,27000.00,INR,IN_STOCK,2026-12-10T06:00:00Z
-            T-1,IT Store,"Novatek X2 (Black, 256 GB)",Novatek,X2,26500.00,INR,IN_STOCK,2026-12-12T06:00:00Z
-            T-2,IT Store,Novatek X2 Black,Novatek,X2,20000.00,INR,IN_STOCK,2026-12-12T06:00:00Z
-            T-3,IT Store,Novatek X2 512GB Black,Novatek,X2,30000.00,INR,IN_STOCK,2026-12-12T06:00:00Z
-            T-4,IT Store,Broken row,Novatek,X2,abc,INR,IN_STOCK,2026-12-12T06:00:00Z
+            T-1,IT Store,"Annapoorna Mills Whole Wheat Atta (10 kg)",Annapoorna Mills,Whole Wheat Atta,27000.00,INR,IN_STOCK,2026-12-10T06:00:00Z
+            T-1,IT Store,"Annapoorna Mills Whole Wheat Atta (10 kg)",Annapoorna Mills,Whole Wheat Atta,26500.00,INR,IN_STOCK,2026-12-12T06:00:00Z
+            T-2,IT Store,Annapoorna Mills Whole Wheat Atta,Annapoorna Mills,Whole Wheat Atta,20000.00,INR,IN_STOCK,2026-12-12T06:00:00Z
+            T-3,IT Store,Annapoorna Mills Whole Wheat Atta 25 kg,Annapoorna Mills,Whole Wheat Atta,30000.00,INR,IN_STOCK,2026-12-12T06:00:00Z
+            T-4,IT Store,Broken row,Annapoorna Mills,Whole Wheat Atta,abc,INR,IN_STOCK,2026-12-12T06:00:00Z
             """;
 
     @Autowired
@@ -134,18 +134,18 @@ class IngestionApiIT {
     @Test
     void variantsAreMatchedConservatively() throws Exception {
         importCsv();
-        // 256 GB row: linked to the 256 GB product (id 2), never the 128 GB one.
+        // 10 kg row: linked to the 10 kg product (id 10), never the 5 kg one.
         mvc.perform(get("/api/v1/listings/" + listingId("T-1")))
                 .andExpect(jsonPath("$.matchStatus").value("MATCHED"))
-                .andExpect(jsonPath("$.productId").value(2))
+                .andExpect(jsonPath("$.productId").value(10))
                 .andExpect(jsonPath("$.price").value(26500.00));
-        // No storage stated: held for review. 512 GB: no compatible product, stays unmatched.
+        // No size stated: held for review. 25 kg: no compatible product, stays unmatched.
         mvc.perform(get("/api/v1/listings/" + listingId("T-2"))).andExpect(jsonPath("$.matchStatus").value("NEEDS_REVIEW"));
         mvc.perform(get("/api/v1/listings/" + listingId("T-3"))).andExpect(jsonPath("$.matchStatus").value("PENDING"));
 
-        // A reviewer cannot force a contradiction (512 GB onto the 128 GB product).
+        // A reviewer cannot force a contradiction (25 kg onto the 5 kg product).
         mvc.perform(post("/api/v1/admin/match-reviews/" + listingId("T-3") + "/decision")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"APPROVE\",\"productId\":1}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"APPROVE\",\"productId\":9}"))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/v1/admin/match-reviews/" + listingId("T-2") + "/decision")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"REJECT\"}"))
@@ -177,14 +177,14 @@ class IngestionApiIT {
     void approvedMatchIsLinkedAuditedAndCannotBeDecidedTwice() throws Exception {
         importCsv();
         long listing = listingId("T-2");
-        String approve = "{\"action\":\"APPROVE\",\"productId\":1,\"note\":\"checked\"}";
+        String approve = "{\"action\":\"APPROVE\",\"productId\":9,\"note\":\"checked\"}";
         mvc.perform(post("/api/v1/admin/match-reviews/" + listing + "/decision")
                         .contentType(MediaType.APPLICATION_JSON).content(approve))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.decision").value("APPROVED"));
         mvc.perform(get("/api/v1/listings/" + listing))
                 .andExpect(jsonPath("$.matchStatus").value("MATCHED"))
-                .andExpect(jsonPath("$.productId").value(1));
+                .andExpect(jsonPath("$.productId").value(9));
         mvc.perform(post("/api/v1/admin/match-reviews/" + listing + "/decision")
                         .contentType(MediaType.APPLICATION_JSON).content(approve))
                 .andExpect(status().isConflict());
@@ -201,7 +201,7 @@ class IngestionApiIT {
         jdbc.execute("""
                 create function it_refuse_t3() returns trigger language plpgsql as $$
                 begin
-                    if exists (select 1 from listings where id = new.listing_id and title like '%512GB%') then
+                    if exists (select 1 from listings where id = new.listing_id and title like '%25 kg%') then
                         raise exception 'refused by test' using errcode = 'check_violation';
                     end if;
                     return new;
@@ -298,26 +298,26 @@ class IngestionApiIT {
     @Test
     void aWrongMatchCanBeMovedToAnotherProduct() throws Exception {
         importCsv();
-        long listing = listingId("T-2"); // no storage stated, so it fits both sizes
-        decide(listing, "REASSIGN", 1, 409); // not decided yet
-        decide(listing, "APPROVE", 1, 200);
-        decide(listing, "REASSIGN", 1, 409); // already there
-        decide(listing, "REASSIGN", 2, 200);
+        long listing = listingId("T-2"); // no size stated, so it fits both sizes
+        decide(listing, "REASSIGN", 9, 409); // not decided yet
+        decide(listing, "APPROVE", 9, 200);
+        decide(listing, "REASSIGN", 9, 409); // already there
+        decide(listing, "REASSIGN", 10, 200);
         mvc.perform(get("/api/v1/listings/" + listing))
                 .andExpect(jsonPath("$.matchStatus").value("MATCHED"))
-                .andExpect(jsonPath("$.productId").value(2));
-        decide(listingId("T-1"), "REASSIGN", 1, 409); // 256 GB is not 128 GB
+                .andExpect(jsonPath("$.productId").value(10));
+        decide(listingId("T-1"), "REASSIGN", 9, 409); // 10 kg is not 5 kg
         assertThat(jdbc.queryForList("select decision from match_decisions where listing_id = ? order by id",
                 String.class, listing)).containsExactly("NEEDS_REVIEW", "APPROVED", "REASSIGNED");
         assertThat(jdbc.queryForObject("select metadata ->> 'fromProductId' from audit_events where action = 'MATCH_REASSIGNED'"
-                + " and entity_id = ?", String.class, listing)).isEqualTo("1");
+                + " and entity_id = ?", String.class, listing)).isEqualTo("9");
 
         long unmatched = listingId("T-3");
         decide(unmatched, "REJECT", null, 200);
         mvc.perform(get("/api/v1/admin/match-reviews").param("status", "REJECTED").param("size", "50"))
                 .andExpect(jsonPath("$.content[?(@.listingId == " + unmatched + ")]").exists());
         importCsv(); // importing again never undoes a person's decision
-        mvc.perform(get("/api/v1/listings/" + listing)).andExpect(jsonPath("$.productId").value(2));
+        mvc.perform(get("/api/v1/listings/" + listing)).andExpect(jsonPath("$.productId").value(10));
         mvc.perform(get("/api/v1/listings/" + unmatched)).andExpect(jsonPath("$.matchStatus").value("REJECTED"));
     }
 

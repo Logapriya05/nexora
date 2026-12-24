@@ -108,9 +108,9 @@ class SourceFetchIT {
         assertThat(job.get("listingsCreated").asInt()).isEqualTo(9);
         assertThat(jdbc.queryForList("select sp.external_product_id || ' ' || l.match_status || coalesce(' ' || l.canonical_product_id, '')"
                 + " from listings l join source_products sp on sp.id = l.source_product_id where sp.source_id = ? order by 1",
-                String.class, sourceId)).containsExactly("MS-101 MATCHED 1", "MS-102 MATCHED 2", "MS-103 MATCHED 3",
-                "MS-104 MATCHED 4", "MS-105 MATCHED 5", "MS-106 MATCHED 6", "MS-107 MATCHED 8", "MS-108 NEEDS_REVIEW",
-                "MS-109 PENDING");
+                String.class, sourceId)).containsExactly("MS-201 MATCHED 9", "MS-202 MATCHED 10", "MS-203 MATCHED 11",
+                "MS-204 MATCHED 12", "MS-205 MATCHED 15", "MS-206 MATCHED 6", "MS-207 MATCHED 8", "MS-208 NEEDS_REVIEW",
+                "MS-209 PENDING");
 
         seller.answer(n -> page(n - 1));
         assertThat(finished(fetch(202)).get("listingsCreated").asInt()).isZero();
