@@ -28,6 +28,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -68,11 +69,13 @@ public class IngestionService {
     private final int maxRows;
     private final MeterRegistry meters;
     private final AlertFailureService alertFailures;
+    private final StoppedJobs stoppedJobs;
 
     public IngestionService(SourceRepository sources, IngestionJobRepository jobs, IngestionErrorRepository errors,
                             IngestionJobRecorder recorder, ListingImportWriter writer,
                             IngestionProperties properties, List<SourceFetcher> fetchers, Clock clock,
-                            MeterRegistry meters, AlertFailureService alertFailures) {
+                            MeterRegistry meters, AlertFailureService alertFailures, StoppedJobs stoppedJobs) {
+        this.stoppedJobs = stoppedJobs;
         this.alertFailures = alertFailures;
         this.meters = meters;
         this.sources = sources;
@@ -97,7 +100,7 @@ public class IngestionService {
     public IngestionJob importCsv(long sourceId, String fileName, byte[] content, boolean queued) {
         requireActive(sourceId);
         IngestionJob job = recorder.start(sourceId, fileName, sha256(content), content, queued);
-        return queued ? job : runFile(job.getId(), sourceId, content);
+        return queued ? job : runNow(job.getId(), sourceId, () -> content);
     }
 
     /** Queues reading a source over the network. */
@@ -123,7 +126,17 @@ public class IngestionService {
         requireActive(sourceId);
         IngestionJob next = recorder.startRetry(jobId, queued);
         return next.getStatus() == IngestionStatus.PENDING ? next
-                : runFile(next.getId(), sourceId, recorder.payload(next.getId()));
+                : runNow(next.getId(), sourceId, () -> recorder.payload(next.getId()));
+    }
+
+    /** Within a request: the caller gets the error, and the job must not stay RUNNING because of it. */
+    private IngestionJob runNow(long jobId, long sourceId, Supplier<byte[]> content) {
+        try {
+            return runFile(jobId, sourceId, content.get());
+        } catch (RuntimeException e) {
+            stoppedJobs.stopped(jobId, e);
+            throw e;
+        }
     }
 
     /** Only while the job still waits in the queue. */

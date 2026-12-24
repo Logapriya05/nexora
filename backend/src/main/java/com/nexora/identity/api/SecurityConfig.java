@@ -78,7 +78,7 @@ public class SecurityConfig {
                         .referrerPolicy(policy -> policy.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))
                 .securityContext(context -> context.securityContextRepository(contexts))
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(eagerCsrfHandler()))
-                .addFilterBefore(new AccountRefreshFilter(accounts), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new AccountRefreshFilter(accounts, errors), AnonymousAuthenticationFilter.class)
                 .addFilterAfter(new RateLimitFilter(rateLimits, errors, meters), AnonymousAuthenticationFilter.class)
                 .logout(logout -> logout.logoutUrl("/api/v1/auth/logout")
                         .deleteCookies("JSESSIONID")

@@ -10,6 +10,8 @@ What was made to fail, what happened, and what to do. Each one is an automated t
 | The same feed twice, also at the same time | Every row counts as a duplicate | None needed | `IngestionApiIT.concurrentImportsOfTheSameFileNeverDuplicate` |
 | Two imports with different prices for the same listing at the same time | The second waits for the first; the newer price stays, the older one goes to the history | None needed | `IngestionApiIT.anOlderPriceNeverReplacesANewerOneSavedAtTheSameTime` |
 | The database refuses a write | That row is rolled back completely, the others stay | Retry the job; only missing rows are written | `IngestionApiIT.failedRowRollsBackCompletelyAndARerunOnlyAddsWhatWasMissing` |
+| The database goes away | Pages answer 503 "please try again" within 5 seconds and nobody is logged out | None needed: pages work again within seconds of its return | `DatabaseOutageIT.withoutADatabaseTheAnswerIsTryAgainAndNotAnError` |
+| The database goes away during an import | Saved rows stay. The job gets its result as soon as the database is back, without a restart | Retry the job | `IngestionApiIT.aJobWhoseEndCannotBeSavedIsFailedLaterWithoutARestart` |
 | The server stops during an import | Saved rows stay; the job is marked `FAILED` at the next start | Retry the job | `IngestionApiIT.interruptedJobIsFailedAtStartupAndCanBeRetried` |
 | Checking a price alert fails | The price is saved; the failure is stored with its reason | Checked again every minute, five times at most | `PriceAlertIT.aFailingAlertDoesNotLoseThePrice`, `aCheckThatKeepsFailingIsGivenUp` |
 | A wrong file is waiting in the queue | **Cancel this import** removes it before it starts | Upload the right one | `IngestionApiIT.aWaitingJobCanBeCancelledOnceAndNeverRuns` |

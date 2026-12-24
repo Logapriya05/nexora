@@ -203,6 +203,15 @@ class IngestionJobRecorder {
         return job;
     }
 
+    /** A job can already have its result: the connection may break just after it was saved. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void failIfRunning(long jobId, String reason) {
+        boolean running = jobs.findByIdForUpdate(jobId).filter(job -> job.getStatus() == IngestionStatus.RUNNING).isPresent();
+        if (running) {
+            fail(jobId, "UNEXPECTED", reason, true, 1);
+        }
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public IngestionJob finish(long jobId, JobCounters counters, List<IngestionError> rowErrors) {
         IngestionJob job = jobs.findById(jobId).orElseThrow();

@@ -8,6 +8,7 @@ The text below describes the project as it was on that day. Repaired since:
 |---|---|
 | DEF-1, DEF-3 | Repaired, DECISIONS.md D60 |
 | DEF-2, DEF-6 | Repaired, DECISIONS.md D61 |
+| DEF-4, DEF-5 | Repaired, DECISIONS.md D62 |
 
 ## 1. The short answer
 

@@ -2,6 +2,8 @@ package com.nexora.common.api;
 
 import com.nexora.common.ratelimit.TooManyRequestsException;
 import java.net.URI;
+import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,6 +35,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private static final int RETRY_AFTER_SECONDS = 5;
 
     @ExceptionHandler(ResourceNotFoundException.class)
     ProblemDetail handleNotFound(ResourceNotFoundException ex) {
@@ -75,13 +78,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     /** One message for wrong password, unknown email and disabled account, so login does not reveal which emails exist. */
     @ExceptionHandler(AuthenticationException.class)
-    ProblemDetail handleUnauthenticated(AuthenticationException ex) {
+    ResponseEntity<ProblemDetail> handleUnauthenticated(AuthenticationException ex) {
+        if (isDatabaseUnavailable(ex)) { // the password could not be checked, which does not make it wrong
+            return databaseUnavailable(ex);
+        }
         boolean failedLogin = ex instanceof BadCredentialsException || ex instanceof AccountStatusException;
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
                 failedLogin ? "Email or password is incorrect" : "Log in to use this endpoint");
         problem.setTitle("Unauthorized");
         problem.setType(URI.create("https://nexora.local/problems/unauthorized"));
-        return problem;
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problem);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -135,11 +141,39 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     /** Last resort: log the cause, but never leak stack traces or SQL to the client. */
     @ExceptionHandler(Exception.class)
-    ProblemDetail handleUnexpected(Exception ex) {
+    ResponseEntity<ProblemDetail> handleUnexpected(Exception ex) {
+        if (isDatabaseUnavailable(ex)) {
+            return databaseUnavailable(ex);
+        }
         log.error("Unhandled error", ex);
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
         problem.setTitle("Internal error");
-        return problem;
+        return ResponseEntity.internalServerError().body(problem);
+    }
+
+    /** No connection in time, or it broke: SQL state class 08, or 57P01 to 57P03 while PostgreSQL stops or starts. */
+    private static boolean isDatabaseUnavailable(Throwable ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLTransientConnectionException) {
+                return true;
+            }
+            if (cause instanceof SQLException sql && sql.getSQLState() != null
+                    && (sql.getSQLState().startsWith("08") || sql.getSQLState().startsWith("57P0"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Not a fault of the request: say that trying again helps. One line in the log, because every request ends up here. */
+    private static ResponseEntity<ProblemDetail> databaseUnavailable(Exception ex) {
+        log.warn("The database is not available: {}", ex.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "NEXORA cannot reach its data right now. Please try again in a moment.");
+        problem.setTitle("Temporarily unavailable");
+        problem.setType(URI.create("https://nexora.local/problems/unavailable"));
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(RETRY_AFTER_SECONDS)).body(problem);
     }
 }

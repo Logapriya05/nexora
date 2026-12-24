@@ -591,3 +591,10 @@ Format: context, decision, alternatives, consequences.
 - **Alternatives:** a version column (the loser has to repeat its work, and imports of the same feed would collide often; it also needs a migration); one lock for all imports (would stop imports that have nothing in common).
 - **Consequences:** in six rounds with 100 listings each, none kept the older price; before, 187 did. New rows and new prices are imported as fast as before. Repeating an unchanged file is slower
   (in one test 1,500 rows took 3.1 s instead of 1.6 s), because taking a lock is a small write. The limit of 20 lists per user is still only checked, not locked: passing it by one does no harm.
+
+## D62. What happens when the database goes away (2026-12-24)
+- **Context:** The audit stopped the database while NEXORA was running. Every page waited 30 seconds and then answered 500. An import whose end could not be saved stayed RUNNING, and could not be retried until a restart.
+- **Decision:** a request waits at most 5 seconds for a connection (`NEXORA_DB_CONNECTION_TIMEOUT`). The answer is then 503 with `Retry-After` and "please try again in a moment", also at login, where the password was never checked,
+  and for logged-in visitors, who keep their session. `StoppedJobs` remembers imports whose end could not be saved and saves it once the database answers.
+- **Alternatives:** a circuit breaker (one database and one small pool: a short wait does the same); a regular search for old RUNNING jobs (with two instances it could end a job that the other one is still running).
+- **Consequences:** the memory is lost if the application stops too, but then the check at the start (`InterruptedJobRecovery`) ends the job. When all connections are busy for 5 seconds, visitors also get 503, which is true.
