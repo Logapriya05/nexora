@@ -552,3 +552,13 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 |---|---|
 | Unit tests, and the integration tests in two parts side by side | 665 tests pass (496 + 169), 2 of them new |
 | PostgreSQL stopped for 30 s during an import, in the running application | products, login and lists: 503 after 5.0 s; pages back 4.7 s after the database; the import ended by itself and could be retried |
+
+### Small faults (fourth repair after the audit)
+- A page number of two billion, a price like 1e999999 and an invisible NUL character now get 400 instead of 500. A quantity of 1.5 is refused instead of saved as 1.
+- The load test uses products that are still sold, the documents name six invented stores, and the page's "cannot reach" message no longer names a setting.
+
+| Command or check | Result |
+|---|---|
+| Unit tests, and the integration tests in two parts side by side | 673 tests pass (496 + 177), 8 of them new; one new test expected the wrong status for the product search, was corrected and run again |
+| `LoadTest.java` with 10 users for 5 s and the demo password | runs to the end again. On the small demo catalog it reports 404 for random product numbers; they exist only in the speed-test data it is made for |
+| `npm run lint`, `npm run build` | OK |

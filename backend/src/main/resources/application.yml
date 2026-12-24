@@ -29,6 +29,10 @@ spring:
     # A database created on Day 1 already has V100 (seed) applied, so V2 arrives "out of order".
     # Real migrations never depend on seed rows, so applying them after the seed is safe (DECISIONS.md D9).
     out-of-order: true
+  jackson:
+    deserialization:
+      # A quantity of 1.5 is refused instead of silently becoming 1.
+      accept-float-as-int: false
   mvc:
     problemdetails:
       enabled: true

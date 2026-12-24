@@ -132,7 +132,7 @@ public class LoadTest {
         if (!id.find()) {
             throw new IllegalStateException("No list id in " + list);
         }
-        for (int product : new int[] {1, 4, 6, 8}) {
+        for (int product : new int[] {6, 8, 9, 11}) {
             send(http, post(cookies, base + "/api/v1/shopping-lists/" + id.group(1) + "/items",
                     "{\"productId\":" + product + ",\"quantity\":1}"));
         }

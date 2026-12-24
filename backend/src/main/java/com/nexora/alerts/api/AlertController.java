@@ -79,7 +79,7 @@ public class AlertController {
     }
 
     @GetMapping("/deliveries")
-    public PageResponse<DeliveryDto> deliveries(@RequestParam(defaultValue = "0") @Min(0) int page,
+    public PageResponse<DeliveryDto> deliveries(@RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.LAST_PAGE) int page,
                                                 @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return service.deliveries(page, size);
     }

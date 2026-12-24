@@ -262,7 +262,7 @@ async function getJson<T>(path: string, signal?: AbortSignal, init?: RequestInit
     })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
-    throw new ApiError(0, 'Cannot reach the NEXORA API. Is the backend running (see NEXORA_API_URL)?')
+    throw new ApiError(0, 'Cannot reach NEXORA. Check your internet connection and try again in a moment.')
   }
   if (!response.ok) {
     let message = `Request failed (${response.status})`

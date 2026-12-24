@@ -10,6 +10,7 @@ import com.nexora.pricing.service.PricingService.ListingRowDto;
 import com.nexora.pricing.service.PricingService.ListingSort;
 import com.nexora.pricing.service.PricingService.PriceHistoryDto;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -41,10 +42,10 @@ public class PricingController {
             @RequestParam(required = false) MatchStatus matchStatus,
             @RequestParam(required = false) Availability availability,
             @RequestParam(required = false) Freshness freshness,
-            @RequestParam(required = false) @DecimalMin("0") BigDecimal minPrice,
-            @RequestParam(required = false) @DecimalMin("0") BigDecimal maxPrice,
+            @RequestParam(required = false) @DecimalMin("0") @Digits(integer = 10, fraction = 4) BigDecimal minPrice,
+            @RequestParam(required = false) @DecimalMin("0") @Digits(integer = 10, fraction = 4) BigDecimal maxPrice,
             @RequestParam(defaultValue = "OBSERVED_DESC") ListingSort sort,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(PageResponse.LAST_PAGE) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return pricing.searchListings(new ListingSearchCriteria(query, storeId, productId, matchStatus, availability,
                 freshness, minPrice, maxPrice), sort, page, size);

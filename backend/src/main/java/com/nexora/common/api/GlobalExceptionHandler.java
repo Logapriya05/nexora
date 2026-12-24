@@ -36,6 +36,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
     private static final int RETRY_AFTER_SECONDS = 5;
+    /** PostgreSQL has no NUL character in texts; it is invisible, so nobody types it by accident. */
+    private static final String UNSTORABLE_TEXT = "22021";
 
     @ExceptionHandler(ResourceNotFoundException.class)
     ProblemDetail handleNotFound(ResourceNotFoundException ex) {
@@ -142,6 +144,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /** Last resort: log the cause, but never leak stack traces or SQL to the client. */
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(Exception ex) {
+        if (hasSqlState(ex, UNSTORABLE_TEXT)) {
+            return ResponseEntity.badRequest().body(handleInvalidRequest(
+                    new InvalidRequestException("The text contains a character that cannot be stored")));
+        }
         if (isDatabaseUnavailable(ex)) {
             return databaseUnavailable(ex);
         }
@@ -160,6 +166,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             }
             if (cause instanceof SQLException sql && sql.getSQLState() != null
                     && (sql.getSQLState().startsWith("08") || sql.getSQLState().startsWith("57P0"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasSqlState(Throwable ex, String state) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sql && state.equals(sql.getSQLState())) {
                 return true;
             }
         }
