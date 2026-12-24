@@ -463,45 +463,6 @@
           "mode": "multi"
         }
       }
-    },
-    {
-      "id": 12,
-      "title": "Kafka messages",
-      "description": "Only with Kafka, since the application started. skipped: came twice, cancelled or paused",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 24,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "expr": "sum by (result) (nexora_ingestion_messages_total)",
-          "legendFormat": "{{result}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
     }
   ]
 }

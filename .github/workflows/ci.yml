@@ -68,10 +68,9 @@ jobs:
     env:
       NEXORA_DEMO_PASSWORD: ci-only-password
       NEXORA_REDIS_URL: redis://redis:6379
-      NEXORA_KAFKA_SERVERS: kafka:29092
     steps:
       - uses: actions/checkout@v7
-      # Builds the image, starts it with PostgreSQL, Redis and Kafka and waits until all are healthy.
+      # Builds the image, starts it with PostgreSQL and Redis and waits until all are healthy.
       - run: docker compose --profile app --profile extras up -d --build --wait --wait-timeout 180
       - name: The page and the API answer, and the app runs without root
         run: |
@@ -81,14 +80,13 @@ jobs:
           docker compose exec -T app grep -q app.jsa /proc/1/maps # the class archive is in use
       - name: The whole journey works, from import to comparison
         run: node scripts/smoke-test.mjs http://localhost:8080
-      - name: Redis and Kafka were used
+      - name: Redis was used
         run: |
           curl -fsS http://localhost:8080/api/v1/home > /dev/null
           docker compose exec -T redis redis-cli --scan --pattern 'nexora:v1:home:*' | grep -q home
-          docker compose --profile extras logs kafka | grep -q nexora.import-jobs
-      - name: The page also works after Redis and Kafka are gone
+      - name: The page also works after Redis is gone
         run: |
-          docker compose --profile extras stop redis kafka
+          docker compose --profile extras stop redis
           curl -fsS http://localhost:8080/api/v1/home | grep -q '"stats"'
           node scripts/smoke-test.mjs http://localhost:8080
       - if: failure()

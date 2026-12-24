@@ -1,18 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { fetchHome, formatDateTime, formatMoney, type Home, type PriceDrop, type User } from './api'
+import { useEffect, useState } from 'react'
+import { fetchHome, formatMoney, type Example, type Home, type User } from './api'
 import { DemoButton } from './DemoButton'
-import { MandiToday } from './MandiToday'
-import { ProductImage } from './ProductImage'
-import { goTo, hrefTo } from './route'
 import { LoadError } from './LoadError'
+import { ProductImage } from './ProductImage'
+import { hrefTo } from './route'
 
-const count = new Intl.NumberFormat('en-IN')
-
-/** Start page: what NEXORA is for, today's best prices and the ways in. */
+/** Start page. Shows one thing: a list, the stores, the cheapest way to buy it, and why. */
 export function HomeView({ user, demo, onDemo }: { user: User | null; demo: boolean; onDemo: (user: User) => void }) {
   const [home, setHome] = useState<Home | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -24,155 +20,113 @@ export function HomeView({ user, demo, onDemo }: { user: User | null; demo: bool
     return () => controller.abort()
   }, [])
 
-  function search(e: FormEvent) {
-    e.preventDefault()
-    if (query.trim()) goTo('search', query.trim())
-    else goTo('catalog')
-  }
-
-  const best = home?.priceDrops[0]
   return (
     <main className="home">
       <section className="hero">
-        <div>
-          <h1>Find the cheapest way to buy your groceries</h1>
-          <p>
-            NEXORA compares grocery prices across stores, keeps their history and works out which store, or mix of stores, costs
-            least with delivery and coupons included.
-          </p>
-          <form className="hero-search" onSubmit={search}>
-            <input
-              aria-label="Search products"
-              placeholder="Search for tomato, rice, milk…"
-              maxLength={100}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <button type="submit">Search</button>
-          </form>
-          <div className="hero-actions">
-            {user ? (
-              <a className="button light" href={hrefTo('lists')}>
-                Open your shopping lists
-              </a>
-            ) : demo ? (
-              <DemoButton onStarted={onDemo} secondary />
-            ) : (
-              <a className="button light" href={hrefTo('login')}>
-                Log in
-              </a>
-            )}
-            {!user && demo && <span>No sign-up. Your own shopping list is ready to compare.</span>}
-          </div>
+        <h1>Find the cheapest way to buy your groceries</h1>
+        <p>
+          Write a shopping list. NEXORA adds up the whole bill at every store, with delivery, fees and coupons, and tells you
+          where to buy and why.
+        </p>
+        <div className="hero-actions">
+          {user ? (
+            <a className="button light" href={hrefTo('lists')}>
+              Open your shopping lists
+            </a>
+          ) : demo ? (
+            <DemoButton onStarted={onDemo} secondary />
+          ) : (
+            <a className="button light" href={hrefTo('login')}>
+              Log in to make a list
+            </a>
+          )}
+          {!user && demo && <span>No sign-up. You get this list and can change it.</span>}
         </div>
-        {best && (
-          <a className="hero-deal" href={hrefTo('product', best.productId)}>
-            <span className="hero-deal-label">Best price drop today</span>
-            <ProductImage name={best.imageKey} size="large" />
-            <strong>{best.model}</strong>
-            <span className="hero-price">{formatMoney(best.price, best.currency)}</span>
-            <span>
-              {Math.round(best.percentBelow)}% below its 30-day average at {best.storeName}
-            </span>
-          </a>
-        )}
       </section>
 
       {error && <LoadError message={error} />}
-      {!home && !error && <p className="status">Loading today’s prices…</p>}
-
-      {home && (
-        <>
-          <dl className="stats">
-            <div>
-              <dt>Products</dt>
-              <dd>{count.format(home.stats.products)}</dd>
-            </div>
-            <div>
-              <dt>Stores compared</dt>
-              <dd>{count.format(home.stats.stores)}</dd>
-            </div>
-            <div>
-              <dt>Prices recorded</dt>
-              <dd>{count.format(home.stats.pricePoints)}</dd>
-            </div>
-            <div>
-              <dt>Last update</dt>
-              <dd>{home.stats.lastUpdated ? formatDateTime(home.stats.lastUpdated) : '—'}</dd>
-            </div>
-          </dl>
-
-          {home.priceDrops.length > 1 && (
-            <section>
-              <div className="section-head">
-                <h2>Biggest price drops today</h2>
-                <a href={hrefTo('catalog')}>See all products</a>
-              </div>
-              <div className="cards">
-                {home.priceDrops.map((d) => (
-                  <DropCard key={d.productId} drop={d} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          <MandiToday />
-
-          <section>
-            <div className="section-head">
-              <h2>Shop by category</h2>
-            </div>
-            <div className="tiles">
-              {home.categories.map((c) => (
-                <a key={c.slug} className="tile" href={hrefTo('catalog', c.slug)}>
-                  <ProductImage name={c.imageKey} size="small" />
-                  <span>
-                    <strong>{c.name}</strong>
-                    <span className="muted">
-                      {c.products} product{c.products === 1 ? '' : 's'}
-                    </span>
-                  </span>
-                </a>
-              ))}
-            </div>
-          </section>
-
-          <section>
-            <div className="section-head">
-              <h2>What NEXORA does for you</h2>
-            </div>
-            <div className="points">
-              <div>
-                <h3>Compares the same product</h3>
-                <p>Every store writes a product differently. NEXORA links their offers, and never mixes 1 kg with 5 kg.</p>
-              </div>
-              <div>
-                <h3>Remembers every price</h3>
-                <p>See whether today’s price is really low, and set an alert for the price you want to pay.</p>
-              </div>
-              <div>
-                <h3>Plans the whole basket</h3>
-                <p>One store or several? It adds up items, delivery, fees and coupons, and explains the answer.</p>
-              </div>
-            </div>
-          </section>
-        </>
-      )}
+      {!home && !error && <p className="status">Comparing the stores…</p>}
+      {home?.example && <ExampleSteps example={home.example} />}
+      {home && !home.example && <p className="status">The example list cannot be compared right now. Your own lists still can.</p>}
     </main>
   )
 }
 
-function DropCard({ drop }: { drop: PriceDrop }) {
+function ExampleSteps({ example: { items, comparison } }: { example: Example }) {
+  const { currency } = comparison
+  const best = [comparison.singleStore, comparison.baseline, comparison.multiStore].find((p) => p.type === comparison.recommendedPlan)
+  if (!best) return null
+  const stores = [...comparison.storeCandidates].sort((a, b) => (a.total ?? Infinity) - (b.total ?? Infinity))
+  // The first sentence is the answer itself, which step 3 already shows.
+  const reasons = comparison.summary.slice(1)
+
   return (
-    <a className="card" href={hrefTo('product', drop.productId)}>
-      <span className="card-tag">{Math.round(drop.percentBelow)}% lower</span>
-      <ProductImage name={drop.imageKey} />
-      <span className="muted">{drop.brand}</span>
-      <strong className="card-name">{drop.model}</strong>
-      <span className="card-price">{formatMoney(drop.price, drop.currency)}</span>
-      <span className="muted">
-        at {drop.storeName}, usually {formatMoney(Math.round(drop.averagePrice), drop.currency)}
-      </span>
-    </a>
+    <section aria-label="Example">
+      <div className="section-head">
+        <h2>How it works, with an example</h2>
+        <span className="badge sample">Sample prices, not real shops</span>
+      </div>
+      <ol className="steps">
+        <li className="step">
+          <h3>Your list</h3>
+          <ul className="step-list">
+            {items.map((item) => (
+              <li key={item.productId}>
+                <ProductImage name={item.imageKey} size="small" />
+                <span>
+                  {item.name}{' '}
+                  {/* Some names already end with the size. */}
+                  {!item.name.endsWith(item.variant.replace(' ', '')) && <span className="muted">{item.variant}</span>}
+                </span>
+                <span className="muted">× {item.quantity}</span>
+              </li>
+            ))}
+          </ul>
+        </li>
+
+        <li className="step">
+          <h3>The whole list at each store</h3>
+          <ul className="step-list">
+            {stores.map((s) => (
+              <li key={s.storeId}>
+                <span>
+                  {s.storeName}
+                  {s.status === 'MISSING_ITEMS' && <span className="muted"> does not have everything</span>}
+                  {s.status === 'BELOW_MINIMUM' && <span className="muted"> has a higher minimum order</span>}
+                </span>
+                <strong>{formatMoney(s.total, currency)}</strong>
+              </li>
+            ))}
+          </ul>
+          <p className="muted">With delivery, fees and coupons.</p>
+        </li>
+
+        <li className="step step-answer">
+          <h3>The cheapest way</h3>
+          <p className="step-total">{formatMoney(best.total, currency)}</p>
+          <ul className="step-list">
+            {best.orders.map((order) => (
+              <li key={order.storeId}>
+                <span>
+                  <strong>{order.storeName}</strong>
+                  <span className="muted step-items">
+                    {order.lines.length === items.length
+                      ? 'everything on the list'
+                      : order.lines.map((l) => items.find((i) => i.productId === l.productId)?.name ?? l.productName).join(', ')}
+                  </span>
+                </span>
+                <strong>{formatMoney(order.total, currency)}</strong>
+              </li>
+            ))}
+          </ul>
+          <h3>Why</h3>
+          <ul className="step-why">
+            {reasons.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        </li>
+      </ol>
+    </section>
   )
 }

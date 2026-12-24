@@ -18,7 +18,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.OptionalLong;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -58,7 +57,6 @@ class IngestionJobRecorder {
         jdbc.update("insert into ingestion_payloads (job_id, content) values (?, ?)", jobId, content);
         audit.record(AuditAction.IMPORT_STARTED, jobId,
                 Map.of("sourceId", sourceId, "fileName", fileName, "sha256", sha256));
-        announceIfWaiting(job);
         return job;
     }
 
@@ -66,22 +64,7 @@ class IngestionJobRecorder {
     public IngestionJob queueFetch(long sourceId, String fetcher) {
         IngestionJob job = saveFetch(IngestionJob.fetch(sourceId, fetcher, clock.instant()));
         audit.record(AuditAction.IMPORT_STARTED, job.getId(), Map.of("sourceId", sourceId, "fetcher", fetcher));
-        announceIfWaiting(job);
         return job;
-    }
-
-    /** For Kafka, if it is used; otherwise nobody listens and the worker finds the row. */
-    private void announceIfWaiting(IngestionJob job) {
-        if (job.getStatus() == IngestionStatus.PENDING) {
-            events.publishEvent(new JobQueued(job.getId(), job.getSourceId()));
-        }
-    }
-
-    private int insertAndAnnounce(String sql, Object... values) {
-        List<JobQueued> queued = jdbc.query(sql + " returning id, source_id",
-                (rs, i) -> new JobQueued(rs.getLong("id"), rs.getLong("source_id")), values);
-        queued.forEach(events::publishEvent);
-        return queued.size();
     }
 
     /** The partial unique index decides, so two clicks or two instances cannot both queue a fetch. */
@@ -100,7 +83,7 @@ class IngestionJobRecorder {
      */
     @Transactional
     public boolean queueScheduledFetch(long sourceId) {
-        return insertAndAnnounce("""
+        return jdbc.update("""
                 insert into ingestion_jobs (source_id, status, kind, file_name, started_at)
                 select id, 'PENDING', 'FETCH', fetcher, ? from sources
                 where id = ? and fetcher is not null and status = 'ACTIVE'
@@ -112,7 +95,7 @@ class IngestionJobRecorder {
     @Transactional
     public int queueDueFetches(Duration interval) {
         Instant now = clock.instant();
-        return insertAndAnnounce("""
+        return jdbc.update("""
                 insert into ingestion_jobs (source_id, status, kind, file_name, started_at)
                 select s.id, 'PENDING', 'FETCH', s.fetcher, ?
                 from sources s
@@ -126,32 +109,10 @@ class IngestionJobRecorder {
     /** Marks the next queued job RUNNING, which makes it this worker's. */
     @Transactional
     public OptionalLong claimNext() {
-        return start(jobs.lockNextPending());
-    }
-
-    /** The same, but only for jobs that wait longer than they should with Kafka. */
-    @Transactional
-    public OptionalLong claimNextQueuedBefore(Instant time) {
-        return start(jobs.lockNextPendingBefore(time));
-    }
-
-    private OptionalLong start(Optional<IngestionJob> next) {
-        return next.map(job -> {
+        return jobs.lockNextPending().map(job -> {
             job.start(clock.instant());
             return OptionalLong.of(job.getId());
         }).orElseGet(OptionalLong::empty);
-    }
-
-    /**
-     * Takes this job, if it still waits and its source is active. The row lock lets only one of several callers have it.
-     *
-     * @return false when there is nothing to do: taken, finished, cancelled, or its source is paused
-     */
-    @Transactional
-    public boolean claim(long jobId) {
-        Optional<IngestionJob> job = jobs.lockPending(jobId);
-        job.ifPresent(j -> j.start(clock.instant()));
-        return job.isPresent();
     }
 
     public byte[] payload(long jobId) {
@@ -177,7 +138,6 @@ class IngestionJobRecorder {
         jdbc.update("update ingestion_payloads set job_id = ? where job_id = ?", jobId, previousJobId);
         audit.record(AuditAction.IMPORT_RETRIED, jobId,
                 Map.of("sourceId", previous.getSourceId(), "retryOfJobId", previousJobId));
-        announceIfWaiting(next);
         return next;
     }
 

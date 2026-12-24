@@ -32,6 +32,6 @@ Checked on 2026-12-22. Test names are classes in `backend/src/test`.
 | Failure cases of section 9 | Each has a test: Redis unavailable, source timeout and 429, bad row, duplicate feed, failed transaction, low confidence, partial batch, stale price, no feasible plan. Details: [failure-drills.md](failure-drills.md) |
 | Load test | [performance/README.md](performance/README.md#load-test) |
 | Deployment | Online at <https://nexora-h4aa.onrender.com> on free hosting, see [deployment.md](deployment.md) |
-| Optional parts | Redis (D43) and Kafka (D44) are built and can be switched on. Spring Batch is left out (D10) |
+| Optional parts | Redis (D43) is built and can be switched on. Kafka was tried and removed again (D44, D59). Spring Batch is left out (D10) |
 
 What each part cannot do is listed in [known-limitations.md](known-limitations.md).

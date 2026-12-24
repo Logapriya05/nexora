@@ -380,6 +380,7 @@ Format: context, decision, alternatives, consequences.
   concerned were matched again automatically, and none went to review.
 
 ## D39. "Buy now or wait" compares with the past and does not predict (2026-12-22)
+- **Removed again by D59.**
 - **Context:** The product page showed 60 days of prices but left the conclusion to the visitor.
 - **Decision:** The lowest price now is compared with the median of the daily lowest prices of the last 60 days. At least 3 % below is `BUY_NOW`, at least 3 % above
   is `WAIT`, between them `USUAL_PRICE`. With fewer than 14 days there is no advice. The page shows the numbers behind the verdict.
@@ -450,6 +451,7 @@ Format: context, decision, alternatives, consequences.
 - **Result:** 288 to 3 ms (median, ten visitors). The start page did not get faster, because it was already shared in memory; with Redis several instances share it.
 
 ## D44. Kafka as an optional way to hand out import jobs (2026-12-23)
+- **Removed again by D59.**
 - **Context:** D27 chose the job table as the queue, and for a few imports a day that is enough. The owner wants Kafka in the project. The build spec asks for a reason and for
   consumers that can take a message twice.
 - **What it is good for here:** the worker looks into the table once a second and runs one job at a time. With Kafka a job starts as soon as it is saved, and up to three sources are
@@ -560,3 +562,13 @@ Format: context, decision, alternatives, consequences.
 - **The small demo** has grocery versions of the same cases: 5 kg and 10 kg, a listing without a size, a 25 kg pack that must not be linked. `V106` is a seed migration, because applied files cannot change.
 - **Alternatives:** deleting (cannot be undone, and would change people's lists and old comparisons); a filter in the page only (the API and the matcher would still offer electronics).
 - **Consequences:** the rows stay in the database. A list with such an item has no comparison until the item is removed. The matcher keeps its rules for storage size and form factor, because its accuracy is measured on real electronics.
+
+## D59. One story: a list, the stores, the cheapest way, and why (2026-12-24)
+- **Context:** A visitor could not say after a short look what NEXORA is for. The start page had seven sections. Two parts could not be defended: "buy now or wait", and Kafka.
+- **Decision:** The start page explains one example list with the real optimizer and nothing else. It is the list a demo visitor gets, is calculated again at most once a minute and is not stored. Price drops and
+  categories moved to the catalog. The optimizer explains itself without the names of its plans.
+- **"Buy now or wait" is removed** (D39). Tested on ten years of real wholesale prices, following it was not shown to save money (pull request 40).
+- **Kafka is removed** (D44). It only announced jobs that are in a table anyway, and saved up to a second per import. The table with `FOR UPDATE SKIP LOCKED` already survives restarts and lets no two instances
+  take the same job. Redis stays, because it was added for a query measured as slow (D43).
+- **Shop prices are labelled "Sample data" on every page**; the real government prices have one page of their own.
+- **Consequences:** a queued import waits up to a second again, and the worker runs one import at a time. No table changed.

@@ -50,8 +50,8 @@ public final class OptimizationDtos {
                                      PlanDto singleStore, PlanDto multiStore, List<StoreCandidate> storeCandidates,
                                      List<String> unavailableItems, StatsDto stats) {
 
-        public OptimizationRunDto withRunId(Long id) {
-            return new OptimizationRunDto(id, listId, listName, status, algorithmVersion, createdAt, durationMs,
+        public OptimizationRunDto of(Long run, Long list, String name) {
+            return new OptimizationRunDto(run, list, name, status, algorithmVersion, createdAt, durationMs,
                     currency, recommendedPlan, recommendedTotal, summary, warnings, assumptions, constraints, baseline,
                     singleStore, multiStore, storeCandidates, unavailableItems, stats);
         }

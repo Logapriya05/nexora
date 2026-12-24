@@ -3,9 +3,9 @@ import { formatMoney, type OptimizationRun, type Plan, type PlanType } from './a
 import { FreshnessBadge } from './FreshnessBadge'
 
 const LABELS: Record<PlanType, string> = {
-  BASELINE: 'Baseline (greedy)',
-  SINGLE_STORE: 'Single store',
-  MULTI_STORE: 'Multi-store',
+  BASELINE: 'Lowest price per item',
+  SINGLE_STORE: 'Everything from one store',
+  MULTI_STORE: 'Best mix of stores',
 }
 
 /** Shows every plan the backend evaluated, the recommendation and the cost breakdown behind it. */
@@ -40,7 +40,7 @@ export function OptimizationPanel({ run }: { run: OptimizationRun }) {
           >
             <span className="plan-name">
               {LABELS[p.type]}{' '}
-              {p.type === run.recommendedPlan && <span className="badge">recommended</span>}
+              {p.type === run.recommendedPlan && <span className="badge">cheapest</span>}
             </span>
             <span className="plan-total">{p.status === 'FEASIBLE' ? formatMoney(p.total, cur) : p.status.toLowerCase()}</span>
             <span className="muted">
@@ -54,7 +54,7 @@ export function OptimizationPanel({ run }: { run: OptimizationRun }) {
 
       {run.storeCandidates.length > 0 && (
         <>
-          <h3>Single-store candidates</h3>
+          <h3>The whole list at each store</h3>
           <table>
             <tbody>
               {run.storeCandidates.map((c) => (
@@ -74,7 +74,7 @@ export function OptimizationPanel({ run }: { run: OptimizationRun }) {
       )}
 
       <details className="assumptions">
-        <summary>Assumptions and excluded costs</summary>
+        <summary>How this was calculated</summary>
         <ul>
           {run.assumptions.map((a) => (
             <li key={a}>{a}</li>

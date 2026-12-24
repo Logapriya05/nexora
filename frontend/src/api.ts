@@ -373,22 +373,6 @@ export function productHistoryFileUrl(history: ProductHistory) {
   return `/api/v1/products/${history.productId}/price-history.csv?${new URLSearchParams({ from: history.from, to: history.to })}`
 }
 
-/** Today's lowest price compared with the last 60 days. The prices are null without enough history. */
-export interface BuyingAdvice {
-  verdict: 'BUY_NOW' | 'WAIT' | 'USUAL_PRICE' | 'NOT_ENOUGH_HISTORY' | 'NO_CURRENT_PRICE'
-  usualPrice: number | null
-  percentFromUsual: number | null
-  lowest: number | null
-  /** A day without a time, e.g. "2026-12-03". */
-  lowestOn: string | null
-  daysCompared: number
-  cheaperDays: number
-}
-
-export function fetchBuyingAdvice(id: number, signal?: AbortSignal) {
-  return getJson<BuyingAdvice>(`/api/v1/products/${id}/buying-advice`, signal)
-}
-
 // --------------------------------------------------------------- start page
 
 /** A product's cheapest offer, compared with the same store's average of the last 30 days. */
@@ -404,10 +388,17 @@ export interface PriceDrop {
   currency: string
 }
 
+/** The list that the start page explains; comparison is what the optimizer answers for it, not stored and without ids. */
+export interface Example {
+  items: { productId: number; name: string; variant: string; imageKey: string | null; quantity: number }[]
+  comparison: Omit<OptimizationRun, 'runId' | 'listId' | 'listName'>
+}
+
 export interface Home {
   stats: { products: number; stores: number; pricePoints: number; lastUpdated: string | null }
   priceDrops: PriceDrop[]
   categories: { slug: string; name: string; products: number; imageKey: string | null }[]
+  example: Example | null
 }
 
 export function fetchHome(signal?: AbortSignal) {

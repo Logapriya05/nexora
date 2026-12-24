@@ -198,17 +198,6 @@ curl "http://localhost:8080/api/v1/listings/24/price-history?from=2026-12-01T00:
             "change":{"from":145.00,"to":134.00,"amount":-11.00,"percent":-7.59},"priceDrops":2}}
 ```
 
-## Buy now or wait
-```bash
-curl http://localhost:8080/api/v1/products/7/buying-advice
-```
-```json
-{"verdict":"BUY_NOW","price":119.00,"usualPrice":134.00,"percentFromUsual":-11.19,"lowest":106.00,"lowestOn":"2026-11-30",
- "highest":139.00,"daysCompared":60,"cheaperDays":16}
-```
-From the simulated market (`NEXORA_SHOWCASE=true`). Other verdicts: `WAIT`, `USUAL_PRICE`, `NOT_ENOUGH_HISTORY` (fewer than 14 days with prices)
-and `NO_CURRENT_PRICE`.
-
 ## Listing search
 ```bash
 curl "http://localhost:8080/api/v1/listings?matchStatus=NEEDS_REVIEW&freshness=FRESH&sort=PRICE_ASC"
@@ -250,12 +239,12 @@ curl -s -H 'Content-Type: application/json' -H 'X-Request-Id: demo-1' -d '{"maxS
 ```json
 {"runId":1,"listId":1,"listName":"Monthly order","status":"COMPLETED","algorithmVersion":"plans-v1",
  "durationMs":106,"currency":"INR","recommendedPlan":"MULTI_STORE","recommendedTotal":1778.00,
- "summary":["Recommended: multi-store plan, INR 1778.00 with 3 stores.",
-            "Splitting the order saves INR 34.00 versus the best single store (QuickCart Demo), but needs 3 separate deliveries.",
-            "The greedy baseline would cost INR 1907.00; the recommended plan saves INR 129.00 by accounting for delivery thresholds, fees and coupons."],
- "warnings":["2 price(s) in this plan are STALE (last observed more than the stale window ago); ...",
-             "2 price(s) in this plan are AGING (not observed in the last day).",
-             "Uses synthetic demo prices, not real market data.",
+ "summary":["Split the order between DemoMart, QuickCart Demo and CityBazaar Demo: ₹1,778 in total.",
+            "This saves ₹34 compared with buying everything from QuickCart Demo, the cheapest single store, but means 3 deliveries.",
+            "Taking the lowest price for each item would cost ₹1,907, which is ₹129 more, because delivery, fees and coupons count per store."],
+ "warnings":["2 price(s) in this plan are STALE: too long not seen, so the store may ask something else now.",
+             "2 price(s) in this plan were not checked in the last day.",
+             "These are sample prices, not real shop prices.",
              "At least one store has no delivery/fee rules on record; its order-level charges are unknown."],
  "assumptions":["Only listings matched to the canonical product, IN_STOCK and priced in INR are used. ...", "..."],
  "constraints":{"maxStores":3,"excludeStale":false,"maxCombinations":50000},
@@ -267,7 +256,7 @@ curl -s -H 'Content-Type: application/json' -H 'X-Request-Id: demo-1' -d '{"maxS
                         "unitShipping":0.00,"lineItemCost":498.00,"freshness":"STALE","synthetic":true}, ...],
               "itemSubtotal":1017.00,"itemShipping":0.00,"deliveryFee":0.00,"orderFee":0.00,"discount":60.00,
               "couponCode":"DEMO60","total":957.00,"meetsMinimum":true,
-              "notes":["Free delivery: item subtotal reaches INR 999.00","Coupon applied: DEMO60: INR 60.00 off = -INR 60.00"]}, ...],
+              "notes":["Free delivery: item subtotal reaches ₹999","Coupon applied: DEMO60: ₹60 off = -₹60"]}, ...],
    "explanation":["Checked all 89 ways to assign items to offers using at most 3 store(s), ..."]},
  "storeCandidates":[{"storeId":1,"storeName":"DemoMart","status":"MISSING_ITEMS","total":null,"missingProducts":["PureLeaf Sunflower Oil 1L (1 L)"]},
                     {"storeId":2,"storeName":"QuickCart Demo","status":"FEASIBLE","total":1812.00,"missingProducts":[]}, ...],
@@ -278,8 +267,8 @@ curl -s -H 'Content-Type: application/json' -H 'X-Request-Id: demo-1' -d '{"maxS
 Response headers: `201 Created`, `Location: /api/v1/optimization-runs/1`, `X-Request-Id: demo-1`.
 `GET /api/v1/optimization-runs/1` returns the identical body (verified byte-for-byte as JSON).
 
-With `{"maxStores":2}` the recommendation is INR 1,790.00 with 2 stores, and the summary says
-`The greedy baseline is not feasible: Uses 3 stores; the limit is 2.`
+With `{"maxStores":2}` the recommendation is ₹1,790 with 2 stores, and the summary says
+`Taking the lowest price for each item is not possible: Uses 3 stores; the limit is 2.`
 
 ## Day 3 errors
 
@@ -341,7 +330,6 @@ curl -s "localhost:8080/actuator/metrics/nexora.matching.decisions?tag=score:0.8
 | Prices saved although their alerts failed | `nexora.alerts.failures` |
 | Cache hit ratio (with Redis) | `nexora.cache.requests` by `cache` and `result`: `hit` against `hit` + `miss`; `bypass` = Redis was not asked |
 | Redis failed, cache cleared | `nexora.cache.failures`, `nexora.cache.invalidations` |
-| Import jobs through Kafka | `nexora.ingestion.messages` by `result`: `run`, `skipped` (came twice, cancelled or paused), `not_sent` |
 | Refused by a rate limit | `nexora.rate.limited` by `limit` |
 | Request times | `http.server.requests` by `uri`, `status` |
 

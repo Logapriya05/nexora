@@ -95,6 +95,6 @@ class HomePageTest {
     }
 
     private static HomeDto home(long products) {
-        return new HomeDto(new StatsDto(products, 1, 1, START), List.of(), List.of());
+        return new HomeDto(new StatsDto(products, 1, 1, START), List.of(), List.of(), null);
     }
 }

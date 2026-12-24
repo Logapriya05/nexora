@@ -15,7 +15,7 @@ public class HomeController {
         this.home = home;
     }
 
-    @Operation(summary = "Start page: totals, the biggest price drops and the categories")
+    @Operation(summary = "Start page: an example list with its cheapest order; totals, price drops and categories")
     @GetMapping("/api/v1/home")
     public HomeDto home() {
         return home.get();

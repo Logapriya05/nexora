@@ -19,5 +19,3 @@ What was made to fail, what happened, and what to do. Each one is an automated t
 | Old prices | Marked aging or stale; alerts ignore stale prices; a comparison warns or leaves them out | Import newer prices | `PriceCalculationsTest.freshnessWindows`, `ShoppingOptimizerTest.staleOffersCanBeExcluded` |
 | No shop can supply the list | The run is `INFEASIBLE` and names the item | Change the list | `ShoppingListOptimizationIT.productWithoutAnyOfferIsStoredAsAnInfeasibleRunThatNamesIt` |
 | Redis is down or hangs | Pages come from PostgreSQL and are as slow as without a cache; imports go on; the health check stays UP | None needed: asked again every 10 s | `RedisCacheIT.whenRedisStopsAnsweringPagesAndImportsWorkWithoutIt` |
-| Kafka is down or hangs | Uploads are accepted; the worker takes the job from the table after 30 s | None needed | `KafkaImportIT.whenKafkaStopsAnsweringUploadsAreImportedFromTheTable` |
-| A Kafka message is lost, comes twice or is unreadable | The job still runs, and only once | None needed | `KafkaImportIT.aJobWhoseMessageWasLostIsFoundInTheTable`, `aMessageThatComesTwiceRunsTheJobOnce`, `anUnreadableMessageDoesNotStopTheNextOnes` |

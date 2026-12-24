@@ -1,16 +1,16 @@
 # Testing
 
-Measured on 2026-12-24 with `./mvnw verify` in the cloud container (Java 21, PostgreSQL 16, Redis and Kafka in Docker).
+Measured on 2026-12-24 with `./mvnw verify` in the cloud container (Java 21, PostgreSQL 16 and Redis in Docker).
 
 | Kind | Runs with | Tests | Result |
 |---|---|---|---|
-| Unit and web-layer tests | `mvnw test`, no Docker | 488 | all pass |
-| Integration tests (`*IT`): the whole application on a real PostgreSQL | `mvnw verify`, needs Docker | 175 | all pass |
+| Unit and web-layer tests | `mvnw test`, no Docker | 473 | all pass |
+| Integration tests (`*IT`): the whole application on a real PostgreSQL | `mvnw verify`, needs Docker | 164 | all pass |
 
-300 of the 663 are the same optimizer test with 300 random lists, compared with a brute-force search.
+300 of the 637 are the same optimizer test with 300 random lists, compared with a brute-force search.
 
 ## Coverage
-95 % of the lines and 84 % of the branches, both kinds of tests together (JaCoCo; report in `backend/target/site/jacoco` and in every CI run).
+95 % of the lines and 84 % of the branches (measured before Kafka and "buy now or wait" were removed), both kinds of tests together (JaCoCo; report in `backend/target/site/jacoco` and in every CI run).
 There is no minimum that fails the build: the number shows where to look, and a test written only to raise it proves nothing.
 
 | Module | Lines | Branches |
@@ -40,7 +40,7 @@ There is no minimum that fails the build: the number shows where to look, and a 
 | `ArchitectureTest` | circles between modules, transactions in controllers |
 | `QueryCountIT` | a page that needs more queries when it has more rows |
 | `OpenApiIT` | API documentation that says something else about logging in than the application does |
-| `RedisCacheIT`, `KafkaImportIT` | old prices after an import, a job that runs twice or never, and pages that need Redis or Kafka. All other tests run without the two |
+| `RedisCacheIT` | old prices after an import, and pages that need Redis. All other tests run without it |
 | `MetricsAccessIT` | metrics that strangers can read, or a metrics token that opens more than the metrics |
 | `CsvWriterTest` | a seller's product name that runs as a formula in a spreadsheet |
 | `MatchingAccuracyTest` | a rule change that links real product names wrongly or less often ([results](matching-accuracy.md)) |

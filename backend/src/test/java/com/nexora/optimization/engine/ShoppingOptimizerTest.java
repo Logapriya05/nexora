@@ -36,7 +36,7 @@ class ShoppingOptimizerTest {
         assertThat(out.singleStore().total()).isEqualByComparingTo("550.00");
         assertThat(out.multiStore().total()).isEqualByComparingTo("550.00");
         assertThat(out.recommended()).isEqualTo(PlanType.SINGLE_STORE);
-        assertThat(out.summary()).anyMatch(s -> s.contains("saves INR 90.00"));
+        assertThat(out.summary()).anyMatch(s -> s.contains("\u20b990 more"));
         assertThat(out.storeCandidates()).extracting(StoreCandidate::total)
                 .usingElementComparator(BigDecimal::compareTo)
                 .containsExactly(new BigDecimal("550.00"), new BigDecimal("560.00"));
@@ -55,7 +55,7 @@ class ShoppingOptimizerTest {
         assertThat(split.recommended()).isEqualTo(PlanType.BASELINE);
         assertThat(split.multiStore().total()).isEqualByComparingTo("200.00");
         assertThat(split.multiStore().storeCount()).isEqualTo(2);
-        assertThat(split.summary()).anyMatch(s -> s.contains("saves INR 400.00 versus the best single store"));
+        assertThat(split.summary()).anyMatch(s -> s.contains("saves \u20b9400 compared"));
 
         OptimizationOutcome oneStore = optimizer.optimize(demands, offers, terms,
                 new OptimizationConstraints(1, false, 50_000), NOW);

@@ -67,8 +67,8 @@ class ShoppingListOptimizationIT {
         assertThat(run.get("multiStore").get("total").decimalValue()).isEqualByComparingTo("1790.00");
         assertThat(run.get("recommendedPlan").asString()).isEqualTo("MULTI_STORE");
         assertThat(run.get("status").asString()).isEqualTo("COMPLETED");
-        assertThat(run.get("summary").toString()).contains("saves INR 22.00").contains("saves INR 228.00");
-        assertThat(run.get("warnings").toString()).contains("synthetic");
+        assertThat(run.get("summary").toString()).contains("saves \u20b922 compared").contains("which is \u20b9228 more");
+        assertThat(run.get("warnings").toString()).contains("sample prices");
         assertThat(run.get("stats").get("outOfStockExcluded").asInt()).isZero();
 
         long runId = run.get("runId").asLong();
@@ -77,6 +77,18 @@ class ShoppingListOptimizationIT {
         assertThat(replay).isEqualTo(run);
         assertThat(jdbc.queryForObject("select count(*) from optimization_results where run_id = ?", Long.class, runId))
                 .isEqualTo(4L);
+    }
+
+    @Test
+    void theStartPageExplainsTheSameListWithoutStoringIt() throws Exception {
+        long runs = jdbc.queryForObject("select count(*) from optimization_runs", Long.class);
+        mvc.perform(get("/api/v1/home")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.example.items.length()").value(4))
+                .andExpect(jsonPath("$.example.items[0].variant").value("10 kg"))
+                .andExpect(jsonPath("$.example.comparison.recommendedTotal").value(1790.00))
+                .andExpect(jsonPath("$.example.comparison.singleStore.total").value(1812.00))
+                .andExpect(jsonPath("$.example.comparison.runId").isEmpty());
+        assertThat(jdbc.queryForObject("select count(*) from optimization_runs", Long.class)).isEqualTo(runs);
     }
 
     @Test

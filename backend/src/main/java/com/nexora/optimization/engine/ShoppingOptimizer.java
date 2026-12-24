@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
  * Builds three plans for a shopping list and recommends the cheapest feasible one.
@@ -83,7 +84,7 @@ public final class ShoppingOptimizer {
                 best = plan;
             }
         }
-        List<String> summary = summarize(best, baseline, single, multi);
+        List<String> summary = summarize(best, baseline, single, multi, constraints.maxStores());
         List<String> warnings = best == null ? List.of() : warnings(best);
         return new OptimizationOutcome(best == null ? null : best.type(), baseline, single, multi, candidates,
                 List.of(), summary, warnings, evaluated[0], considered, staleExcluded);
@@ -174,7 +175,7 @@ public final class ShoppingOptimizer {
             if (space > constraints.maxCombinations()) {
                 return Plan.notFeasible(PlanType.MULTI_STORE, PlanStatus.SKIPPED, List.of(),
                         List.of("Skipped: more than " + constraints.maxCombinations()
-                                + " store assignments to check. Showing the baseline and single-store plans only."));
+                                + " store assignments to check. Only the two simpler plans are compared."));
             }
         }
         Search search = new Search(demands, options, terms, constraints.maxStores(), now);
@@ -284,40 +285,39 @@ public final class ShoppingOptimizer {
         return cmp < 0 || (cmp == 0 && stores < current.storeCount());
     }
 
-    private static List<String> summarize(Plan best, Plan baseline, Plan single, Plan multi) {
+    /** The answer first, then the reasons, in words that need no knowledge of the three plans. */
+    private static List<String> summarize(Plan best, Plan baseline, Plan single, Plan multi, int maxStores) {
         List<String> summary = new ArrayList<>();
         if (best == null) {
             summary.add("No feasible plan: every option breaks a minimum order value or the store limit. "
                     + "Add items, raise the store limit, or remove an item.");
             return summary;
         }
-        summary.add("Recommended: " + label(best.type()) + " plan, " + Money.format(best.total()) + " with "
-                + best.storeCount() + " store" + (best.storeCount() == 1 ? "" : "s") + ".");
-        if (best.storeCount() > 1 && single.feasible() && best.total().compareTo(single.total()) < 0) {
-            summary.add("Splitting the order saves " + Money.format(single.total().subtract(best.total()))
-                    + " versus the best single store (" + single.orders().get(0).storeName() + "), but needs "
-                    + best.storeCount() + " separate deliveries.");
-        } else if (single.feasible() && best.type() != PlanType.SINGLE_STORE
-                && best.total().compareTo(single.total()) == 0) {
-            summary.add("The best single store costs the same.");
-        } else if (best.type() == PlanType.SINGLE_STORE && multi.feasible()) {
-            summary.add("No combination of stores is cheaper than buying everything from "
-                    + best.orders().get(0).storeName() + ".");
+        String stores = best.orders().stream().map(OrderCost::storeName).collect(Collectors.joining(", "))
+                .replaceFirst(", (?=[^,]*$)", " and ");
+        summary.add((best.storeCount() == 1 ? "Buy everything from " : "Split the order between ") + stores + ": "
+                + Money.format(best.total()) + " in total.");
+        if (single.feasible() && best.storeCount() > 1) {
+            String oneStore = single.orders().get(0).storeName();
+            summary.add(best.total().compareTo(single.total()) < 0
+                    ? "This saves " + Money.format(single.total().subtract(best.total())) + " compared with buying everything from "
+                            + oneStore + ", the cheapest single store, but means " + best.storeCount() + " deliveries."
+                    : "Buying everything from " + oneStore + " costs the same.");
+        } else if (best.storeCount() == 1 && multi.feasible() && maxStores > 1) {
+            summary.add("No mix of up to " + maxStores + " stores is cheaper.");
         }
-        if (best.type() == PlanType.BASELINE && multi.feasible()) {
-            summary.add("The exhaustive multi-store search found nothing cheaper, so the greedy choice is optimal here.");
-        }
-        if (baseline.feasible() && best.total().compareTo(baseline.total()) < 0) {
-            summary.add("The greedy baseline would cost " + Money.format(baseline.total()) + "; the recommended plan saves "
-                    + Money.format(baseline.total().subtract(best.total()))
-                    + " by accounting for delivery thresholds, fees and coupons.");
-        } else if (!baseline.feasible()) {
-            summary.add("The greedy baseline is not feasible: " + String.join("; ",
+        if (!baseline.feasible()) {
+            summary.add("Taking the lowest price for each item is not possible: " + String.join("; ",
                     baseline.explanation().subList(1, baseline.explanation().size())) + ".");
+        } else if (best.total().compareTo(baseline.total()) < 0) {
+            summary.add("Taking the lowest price for each item would cost " + Money.format(baseline.total()) + ", which is "
+                    + Money.format(baseline.total().subtract(best.total()))
+                    + " more, because delivery, fees and coupons count per store.");
+        } else if (multi.feasible()) {
+            summary.add("Here the lowest price for each item is also the cheapest order, with delivery, fees and coupons counted.");
         }
         if (multi.status() == PlanStatus.SKIPPED) {
-            summary.add("The multi-store search was skipped because the list has too many offer combinations; "
-                    + "a cheaper split may exist.");
+            summary.add("The list is too long to check every mix of stores, so that search was skipped; a cheaper split may exist.");
         }
         return summary;
     }
@@ -340,26 +340,17 @@ public final class ShoppingOptimizer {
             noRules |= order.notes().stream().anyMatch(n -> n.startsWith("No delivery, fee"));
         }
         if (stale > 0) {
-            warnings.add(stale + " price(s) in this plan are STALE (last observed more than the stale window ago); "
-                    + "the real price may differ. Re-import or exclude stale offers.");
+            warnings.add(stale + " price(s) in this plan are STALE: too long not seen, so the store may ask something else now.");
         }
         if (aging > 0) {
-            warnings.add(aging + " price(s) in this plan are AGING (not observed in the last day).");
+            warnings.add(aging + " price(s) in this plan were not checked in the last day.");
         }
         if (synthetic) {
-            warnings.add("Uses synthetic demo prices, not real market data.");
+            warnings.add("These are sample prices, not real shop prices.");
         }
         if (noRules) {
             warnings.add("At least one store has no delivery/fee rules on record; its order-level charges are unknown.");
         }
         return warnings;
-    }
-
-    private static String label(PlanType type) {
-        return switch (type) {
-            case BASELINE -> "baseline";
-            case SINGLE_STORE -> "single-store";
-            case MULTI_STORE -> "multi-store";
-        };
     }
 }

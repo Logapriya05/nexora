@@ -150,46 +150,49 @@ tbody tr.selected > :first-child { box-shadow: inset 3px 0 var(--brand); }
 .narrow-only { display: none; }
 
 /* Start page */
-.home { display: grid; gap: 2.25rem; margin-top: 1rem; }
+.home { display: grid; gap: 1.75rem; margin-top: 1rem; }
 .home > section { min-width: 0; }
 .home h2 { margin: 0; font-size: 1.35rem; }
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 2.5rem; align-items: center; padding: 2.75rem; border-radius: 20px; background: var(--navy); color: #d8d4f0; }
-.hero h1 { max-width: 15em; font-size: clamp(1.8rem, 3.4vw, 2.7rem); color: #fff; text-wrap: balance; }
-.hero p { max-width: 36em; margin: 1rem 0 1.5rem; font-size: 1.05rem; }
-.hero-search { display: flex; gap: 0.6rem; max-width: 520px; }
-.hero-search input { flex: 1; padding: 0.75rem 1rem; border-color: transparent; }
-.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-top: 1rem; font-size: 0.9rem; }
+.hero { padding: 2rem 2.5rem; border-radius: 20px; background: var(--navy); color: #d8d4f0; }
+.hero h1 { font-size: clamp(1.7rem, 3vw, 2.4rem); color: #fff; text-wrap: balance; }
+.hero p { max-width: 44em; margin: 0.75rem 0 1.25rem; font-size: 1.05rem; }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; font-size: 0.9rem; }
 .hero .error { color: #ffb4ab; }
 .button { display: inline-block; padding: 0.58rem 1.05rem; border-radius: 10px; font-weight: 600; text-decoration: none; }
 .button.light { background: #fff; color: var(--ink); }
 .button.light:hover { background: var(--brand-soft); color: var(--brand-dark); }
-.hero-deal { display: grid; justify-items: center; gap: 0.15rem; padding: 1.25rem; border-radius: 16px; background: #221d52; color: #d8d4f0; text-align: center; text-decoration: none; font-size: 0.9rem; }
-.hero-deal:hover { background: #2c2568; color: #d8d4f0; }
-.hero-deal .picture { width: 150px; height: 150px; margin: 0.8rem 0; background: none; }
-.hero-deal .picture img { width: 140px; }
-.hero-deal strong { color: #fff; font-size: 1.05rem; }
-.hero-deal-label { font-weight: 600; color: #c4b5ff; }
-.hero-price { color: #fff; font-size: 1.7rem; font-weight: 700; letter-spacing: -0.02em; }
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 0; }
-.stats div { padding: 0 0 0 1rem; border-left: 3px solid var(--brand); }
-.stats dt { color: var(--muted); font-size: 0.87rem; }
-.stats dd { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
-.section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 1rem; margin-bottom: 1rem; }
-.section-head a { font-weight: 600; }
-.home .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 1rem; }
+.steps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr); gap: 1.25rem; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.step { padding: 1.25rem; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+.step h3 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+.step > h3:first-child { display: flex; align-items: center; gap: 0.6rem; }
+.step > h3:first-child::before { counter-increment: step; content: counter(step); display: grid; place-items: center; flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--brand); color: #fff; font-size: 0.85rem; }
+.step-answer { border: 2px solid var(--brand); }
+.step-list { margin: 0; padding: 0; list-style: none; }
+.step-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+.step-list li:last-child { border-bottom: none; }
+.step-list .picture { width: 34px; height: 34px; }
+.step-list .picture img { width: 24px; }
+.step-list .picture + span { flex: 1; }
+.step-list > li > :last-child { flex: none; }
+.step-list + p { margin: 0.5rem 0 0; }
+.step-items { display: block; }
+.step-total { margin: 0 0 0.25rem; font-size: 2.1rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; color: var(--brand); }
+.step-answer h3 ~ h3 { margin: 1rem 0 0.4rem; }
+.step-why { margin: 0; padding-left: 1.2rem; }
+.step-why li { margin-bottom: 0.35rem; }
+
+/* Catalog */
+.catalog-start { margin-bottom: 1.75rem; }
+.catalog-start h2, .catalog-all { margin-bottom: 0.8rem; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.75rem; }
 .tile { display: flex; align-items: center; gap: 0.8rem; padding: 0.75rem; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); text-decoration: none; }
 .tile:hover { border-color: var(--brand); color: var(--ink); }
 .tile > span:last-child { display: grid; }
-.points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem 2rem; }
-.points h3 { margin: 0 0 0.3rem; }
-.points p { margin: 0; color: var(--muted); }
 
 /* Mandi prices */
 .mandi-source { margin: 0 0 1.25rem; padding: 0.8rem 1rem; border-radius: var(--radius); background: #e9f8ef; font-size: 0.9rem; }
 .mandi-source p { margin: 0; }
-.mandi-today .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.mandi-today .tile strong { font-size: 1.1rem; }
 .mandi-list { max-height: 34rem; overflow-y: auto; }
 .mandi-list thead th { position: sticky; top: 0; background: #fff; }
 
@@ -205,12 +208,6 @@ tbody tr.selected > :first-child { box-shadow: inset 3px 0 var(--brand); }
 .badge.best-badge { background: var(--brand); color: #fff; }
 .product-actions { display: grid; justify-items: start; gap: 0.25rem; margin-top: 1rem; }
 .product-actions h3 { margin: 0.9rem 0 0.5rem; }
-.advice { max-width: 36rem; margin-top: 1rem; padding: 0.8rem 1rem; border-radius: 10px; background: var(--page); }
-.advice h2 { margin: 0; font-size: 1.05rem; }
-.advice-buy_now { background: #e9f8ef; }
-.advice-buy_now h2 { color: var(--good); }
-.advice-wait { background: #fdf0cd; }
-.advice-wait h2 { color: #7d4a05; }
 .product-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .price-chart { margin: 0.5rem 0 0; }
 .price-chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
@@ -229,6 +226,8 @@ tbody tr.selected > :first-child { box-shadow: inset 3px 0 var(--brand); }
 .badge, .match, .job { display: inline-block; border-radius: 999px; padding: 0.1rem 0.55rem; font-size: 0.75rem; font-weight: 600; white-space: nowrap; background: #eceaf5; color: #45415f; }
 .fresh-fresh, .match-matched, .job-completed { background: #dcf5e6; color: var(--good); }
 .fresh-aging, .match-needs_review, .job-partially_failed { background: #fdf0cd; color: #7d4a05; }
+.badge.sample { background: #fdf0cd; color: #7d4a05; }
+.badge.real { background: #dcf5e6; color: var(--good); }
 .fresh-stale, .match-rejected, .job-failed { background: #fde5e2; color: #98190f; }
 .up { color: var(--bad); }
 .down { color: var(--good); }
@@ -289,10 +288,9 @@ tfoot tr:first-child td { padding-top: 0.7rem; }
 .auth-demo p { margin: 0 0 0.75rem; }
 
 @media (max-width: 1150px) {
+  .steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .step-answer { grid-column: 1 / -1; }
   .layout, .lists-layout { grid-template-columns: minmax(0, 1fr); }
-  .home .cards { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
-  .mandi-today .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .hero { grid-template-columns: minmax(0, 1fr) 240px; gap: 1.5rem; padding: 2rem; }
 }
 @media (max-width: 860px) {
   .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
@@ -311,15 +309,14 @@ tfoot tr:first-child td { padding-top: 0.7rem; }
   .auth { margin: 1.5rem auto; padding: 1.5rem; }
 }
 @media (max-width: 600px) {
-  .hero { grid-template-columns: minmax(0, 1fr); padding: 1.5rem; }
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cards, .home .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+  .hero { padding: 1.5rem; }
+  .steps { grid-template-columns: minmax(0, 1fr); }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
   .picture-card { height: 104px; }
   .picture-card img { width: 70px; }
-  .points { grid-template-columns: minmax(0, 1fr); }
   .price-chart text { font-size: 17px; }
   .detail .with-picture .picture { display: none; }
-  .tiles, .mandi-today .tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .mandi-list th { white-space: normal; }
   .tile { flex-direction: column; align-items: flex-start; }
   .product-top { flex-direction: column; gap: 1.25rem; }

@@ -44,11 +44,10 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
 - Delivery constraints (region, delivery date) are not modelled; trade-offs shown are cost, number of stores and freshness.
 - The start page can be up to a minute old, and one visitor per minute waits while it is read again (DECISIONS.md D40).
 
-## Redis and Kafka
-- Both are optional and **not used on the live site**: the free hosting has no room for them. There the application runs from PostgreSQL alone.
-- Neither is needed for the current amount of data and imports. They were added on the owner's wish; the measured gains and costs are in [performance/README.md](performance/README.md#with-redis-and-kafka).
+## Redis
+- It is optional and **not used on the live site**: the free hosting has no room for it. There the application runs from PostgreSQL alone.
+- It is not needed for the current amount of data. The measured gain and cost are in [performance/README.md](performance/README.md#with-redis).
 - A list sorted by price can be up to a minute behind while a long import runs, or if Redis failed at the moment of clearing.
-- One Kafka broker without copies, without encryption or login. That is for one machine only.
 - Two instances of the application share the cache and the import jobs, but not login sessions and rate limits, and a starting instance still marks running imports of the others as interrupted.
 
 ## Day 2 scope limits
@@ -73,12 +72,6 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
 - A reviewer's REJECTED listing is matched again only if its title or identity attributes change in a later import.
 - Only `INR` prices are accepted.
 - The product search "lowest price" still includes AGING/STALE offers; offers carry a freshness badge instead.
-
-## Buy now or wait
-- It compares today with the last 60 days and predicts nothing. It knows no festivals, sale dates or seasons.
-- It is tried only on simulated prices, whose offers come back regularly. How often it is right for real shops is unknown.
-- Item prices only, without delivery and coupons. Whether a store had the product in stock on a past day is not stored, so a past low price may not have been available.
-- The real mandi prices have no such advice: their history began on 22 December 2026.
 
 ## Mandi prices
 - Wholesale prices of loose produce. They are not compared with shop offers, not used by the shopping list and cannot have alerts.

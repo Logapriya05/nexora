@@ -4,12 +4,11 @@ import com.nexora.alerts.domain.AlertCondition;
 import com.nexora.alerts.service.AlertService;
 import com.nexora.follows.service.FollowService;
 import com.nexora.lists.service.ShoppingListService;
+import com.nexora.optimization.service.ExampleComparison;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -24,19 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 class DemoGuestService {
 
     private static final Logger log = LoggerFactory.getLogger(DemoGuestService.class);
-
-    /** Normalized title and quantity. Seven items in four stores stay below the default limit of the multi-store search. */
-    private static final Map<String, Integer> GROCERIES = new LinkedHashMap<>();
-
-    static {
-        GROCERIES.put("harvest gold sona masoori rice 5kg", 1);
-        GROCERIES.put("dalwala toor dal 1kg", 1);
-        GROCERIES.put("pureleaf sunflower oil 1l", 2);
-        GROCERIES.put("farm fresh tomato hybrid 1kg", 2);
-        GROCERIES.put("farm fresh onion nashik 1kg", 2);
-        GROCERIES.put("farm fresh banana robusta 12 pcs", 1);
-        GROCERIES.put("gokul farms toned milk 1l", 3);
-    }
 
     private static final List<String> FOLLOWED = List.of("farm fresh apple shimla 1kg", "crunchway california almonds 500g",
             "harvest gold basmati rice 5kg");
@@ -61,7 +47,7 @@ class DemoGuestService {
     @Transactional
     public void prepareAccount() {
         long listId = lists.create("Weekly groceries").id();
-        GROCERIES.forEach((title, quantity) -> find(title).forEach(id -> lists.addItem(listId, id, quantity)));
+        ExampleComparison.WEEKLY_GROCERIES.forEach((title, quantity) -> find(title).forEach(id -> lists.addItem(listId, id, quantity)));
         FOLLOWED.forEach(title -> find(title).forEach(follows::follow));
         find(WATCHED).stream().filter(this::hasPrice)
                 .forEach(id -> alerts.create(id, AlertCondition.PERCENT_DROP, WATCHED_DROP));

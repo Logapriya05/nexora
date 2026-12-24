@@ -90,6 +90,23 @@ class ShowcaseIT {
     }
 
     @Test
+    void homeExplainsTheListThatADemoVisitorGets() throws Exception {
+        JsonNode example = json.readTree(mvc.perform(get("/api/v1/home")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("example");
+        MockHttpSession session = startDemo();
+        long listId = json.readTree(mvc.perform(get("/api/v1/shopping-lists").session(session))
+                .andReturn().getResponse().getContentAsString()).get(0).get("id").asLong();
+        JsonNode run = json.readTree(mvc.perform(post("/api/v1/shopping-lists/" + listId + "/optimization-runs").session(session))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+
+        assertThat(example.get("items")).hasSize(7);
+        JsonNode comparison = example.get("comparison");
+        assertThat(comparison.get("recommendedTotal").asDouble()).isEqualTo(run.get("recommendedTotal").asDouble());
+        assertThat(comparison.get("summary")).isEqualTo(run.get("summary"));
+        assertThat(comparison.get("storeCandidates")).hasSize(4);
+    }
+
+    @Test
     void demoVisitorGetsAFilledPrivateAccount() throws Exception {
         MockHttpSession session = startDemo();
         long listId = json.readTree(mvc.perform(get("/api/v1/shopping-lists").session(session)).andExpect(status().isOk())

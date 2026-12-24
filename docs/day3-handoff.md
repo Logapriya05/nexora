@@ -52,7 +52,7 @@ On the laptop: `.\mvnw.cmd verify`, and with the DB running
 
 ## 4. APIs
 
-Full table in the [README](../README.md#api), request/response examples in [api-examples.md](api-examples.md),
+Full table in [api-reference.md](api-reference.md), request/response examples in [api-examples.md](api-examples.md),
 live contract at `http://localhost:8081/swagger-ui.html`.
 
 ```bash

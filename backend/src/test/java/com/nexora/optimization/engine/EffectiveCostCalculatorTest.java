@@ -49,7 +49,7 @@ class EffectiveCostCalculatorTest {
         OrderCost small = calculator.price(t, List.of(new Line(demand(1, 1), offer(10, 1, 1, "999.99", "0"))), NOW);
         assertThat(small.discount()).isEqualByComparingTo("0.00");
         assertThat(small.couponCode()).isNull();
-        assertThat(small.notes()).anyMatch(n -> n.contains("short by INR 0.01"));
+        assertThat(small.notes()).anyMatch(n -> n.contains("short by \u20b90.01"));
 
         OrderCost mid = calculator.price(t, List.of(new Line(demand(1, 1), offer(10, 1, 1, "1200.00", "0"))), NOW);
         assertThat(mid.couponCode()).isEqualTo("PCT10");   // 120.00 > 100.00

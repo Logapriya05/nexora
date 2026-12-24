@@ -193,7 +193,6 @@ class AuthIT {
     @CsvSource({
             "GET,  /api/v1/products,                          200, 200, 200, 200, 200",
             "GET,  /api/v1/listings/1/price-history,          200, 200, 200, 200, 200",
-            "GET,  /api/v1/products/1/buying-advice,          200, 200, 200, 200, 200",
             "GET,  /actuator/health,                          200, 200, 200, 200, 200",
             "GET,  /v3/api-docs,                              200, 200, 200, 200, 200",
             "GET,  /api/v1/shopping-lists,                    401, 200, 200, 200, 200",
