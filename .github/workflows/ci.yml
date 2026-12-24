@@ -67,6 +67,7 @@ jobs:
     timeout-minutes: 15
     env:
       NEXORA_DEMO_PASSWORD: ci-only-password
+      NEXORA_LIMIT_LOGIN: 100 # the tests below log in more often than one person does
       NEXORA_REDIS_URL: redis://redis:6379
     steps:
       - uses: actions/checkout@v7
@@ -80,6 +81,17 @@ jobs:
           docker compose exec -T app grep -q app.jsa /proc/1/maps # the class archive is in use
       - name: The whole journey works, from import to comparison
         run: node scripts/smoke-test.mjs http://localhost:8080
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: The same journey in a real browser
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          NEXORA_URL=http://localhost:8080 npm run e2e
       - name: Redis was used
         run: |
           curl -fsS http://localhost:8080/api/v1/home > /dev/null
@@ -89,5 +101,11 @@ jobs:
           docker compose --profile extras stop redis
           curl -fsS http://localhost:8080/api/v1/home | grep -q '"stats"'
           node scripts/smoke-test.mjs http://localhost:8080
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-screenshots
+          path: frontend/node_modules/.tmp/e2e
+          if-no-files-found: ignore
       - if: failure()
         run: docker compose --profile app --profile extras logs --tail 200

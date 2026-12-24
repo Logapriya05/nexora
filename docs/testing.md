@@ -4,10 +4,11 @@ Measured on 2026-12-24 with `./mvnw verify` in the cloud container (Java 21, Pos
 
 | Kind | Runs with | Tests | Result |
 |---|---|---|---|
-| Unit and web-layer tests | `mvnw test`, no Docker | 473 | all pass |
-| Integration tests (`*IT`): the whole application on a real PostgreSQL | `mvnw verify`, needs Docker | 164 | all pass |
+| Unit and web-layer tests | `mvnw test`, no Docker | 496 | all pass |
+| Integration tests (`*IT`): the whole application on a real PostgreSQL | `mvnw verify`, needs Docker | 177 | all pass |
+| Browser tests: the main journey in Chromium | `npm run e2e` in `frontend`, needs a running NEXORA | 12 | all pass |
 
-300 of the 637 are the same optimizer test with 300 random lists, compared with a brute-force search.
+320 of the 496 unit tests are the optimizer with random lists: 300 small ones compared with a brute-force search, and 20 with 25 items.
 
 ## Coverage
 95 % of the lines and 84 % of the branches (measured before Kafka and "buy now or wait" were removed), both kinds of tests together (JaCoCo; report in `backend/target/site/jacoco` and in every CI run).
@@ -57,5 +58,15 @@ lists of known vulnerabilities: when a library changes, and every Monday. High a
 A second job builds the image and does the same for its Alpine packages; there every finding counts, because these lists name only problems that a newer package fixes.
 
 ## Frontend
-`npm run lint` and `npm run build` (with type check) run in CI. There are no unit tests for the pages. CI starts the finished image and
-`scripts/smoke-test.mjs` goes through the main journey over HTTP. Pages were checked by hand with axe-core and Playwright; the results are in [DAILY_LOG.md](../DAILY_LOG.md).
+`npm run lint` and `npm run build` (with type check) run in CI. There are no unit tests for the pages. CI starts the finished image;
+`scripts/smoke-test.mjs` goes through the main journey over HTTP, and [journey.spec.ts](../frontend/e2e/journey.spec.ts) does it in a real browser (Playwright): start page, catalog, a shopping list
+from the first item to the result, a failed comparison, a wrong password, the menu of a shopper and of an administrator, an import with refused rows, and five pages at phone width.
+
+To run the browser tests, start NEXORA with the demo data (never use the live site: they create lists and import a file), then in `frontend`:
+
+```bash
+npx playwright install chromium    # once, about 150 MB
+NEXORA_URL=http://localhost:8080 NEXORA_DEMO_PASSWORD=<demo password> npm run e2e
+```
+
+Accessibility was checked by hand with axe-core; the results are in [DAILY_LOG.md](../DAILY_LOG.md).
