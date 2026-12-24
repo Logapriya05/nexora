@@ -1,6 +1,7 @@
 package com.nexora.pricing.domain;
 
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpecificationExecutor<Listing> {
@@ -32,6 +34,22 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpec
             order by l.id
             """)
     List<Listing> findPendingByBrandForUpdate(@Param("brand") String brand, @Param("brandKey") String brandKey, Pageable limit);
+
+    /**
+     * Other listings with a barcode whose product was just decided: undecided ones, and those of the product that lost the
+     * barcode. Listings another transaction is deciding on are skipped, so nobody waits for each other.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2")) // SKIP LOCKED
+    @Query("""
+            select l from Listing l
+            where l.barcode = :barcode and l.id <> :exceptId
+              and (l.matchStatus in (com.nexora.pricing.domain.MatchStatus.PENDING, com.nexora.pricing.domain.MatchStatus.NEEDS_REVIEW)
+                   or l.canonicalProduct.id = :previousProductId)
+            order by l.id
+            """)
+    List<Listing> findByBarcodeForUpdate(@Param("barcode") String barcode, @Param("exceptId") Long exceptId,
+                                         @Param("previousProductId") Long previousProductId, Pageable limit);
 
     /** Listing search: store and source are fetched with the page (no N+1). */
     @Override

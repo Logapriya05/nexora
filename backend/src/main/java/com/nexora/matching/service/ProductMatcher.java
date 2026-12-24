@@ -18,6 +18,8 @@ import java.util.stream.Collectors;
  *
  * <p>Rules (version {@value #RULE_VERSION}):
  * <ol>
+ *   <li>A barcode that belongs to a product decides, whatever the title leaves out. If maker or attributes contradict it,
+ *       a reviewer decides. A listing with a barcode is never linked by its text to a product with only other ones.</li>
  *   <li>A candidate whose identity attribute differs from the listing's (256 GB vs 128 GB,
  *       5 kg vs 1 kg) is excluded outright. Similar names never override a variant difference.</li>
  *   <li>Score = 0.30 brand + 0.35 model + 0.20 attribute agreement + 0.15 title similarity. A model that is only
@@ -34,7 +36,7 @@ import java.util.stream.Collectors;
  */
 public final class ProductMatcher {
 
-    public static final String RULE_VERSION = "rules-v5";
+    public static final String RULE_VERSION = "rules-v6";
     static final double BRAND_WEIGHT = 0.30;
     static final double MODEL_WEIGHT = 0.35;
     static final double ATTRIBUTE_WEIGHT = 0.20;
@@ -47,20 +49,25 @@ public final class ProductMatcher {
     public enum Outcome { AUTO_MATCH, REVIEW, NO_CANDIDATE }
 
     /**
-     * The incoming listing, already normalized. model is compact (see ProductNormalizer.compactModel) or null; brandKey
-     * and shorterBrandKeys come from the methods of the same names.
+     * The incoming listing, already normalized. model is compact (see ProductNormalizer.compactModel) or null; barcode is a
+     * GTIN or null; brandKey and shorterBrandKeys come from the methods of the same names.
      */
-    public record ListingIdentity(String brandKey, List<String> shorterBrandKeys, String model, List<String> titleTokens,
-                                  Map<String, String> attributes) {
+    public record ListingIdentity(String brandKey, List<String> shorterBrandKeys, String model, String barcode,
+                                  List<String> titleTokens, Map<String, String> attributes) {
     }
 
     /** A canonical product: display brand and model, attributes, and the comparable forms, built once for all listings. */
     public record Candidate(long productId, String brand, String model, Map<String, String> attributes, String brandKey,
-                            String compactModel, List<String> brandTokens, List<String> titleTokens) {
+                            String compactModel, List<String> brandTokens, List<String> titleTokens, Set<String> barcodes) {
+
+        public Candidate(long productId, String brand, String model, String normalizedTitle, Map<String, String> attributes,
+                         Set<String> barcodes) {
+            this(productId, brand, model, attributes, ProductNormalizer.brandKey(brand), ProductNormalizer.compactModel(model),
+                    ProductNormalizer.titleTokens(brand), ProductNormalizer.titleTokens(normalizedTitle), barcodes);
+        }
 
         public Candidate(long productId, String brand, String model, String normalizedTitle, Map<String, String> attributes) {
-            this(productId, brand, model, attributes, ProductNormalizer.brandKey(brand), ProductNormalizer.compactModel(model),
-                    ProductNormalizer.titleTokens(brand), ProductNormalizer.titleTokens(normalizedTitle));
+            this(productId, brand, model, normalizedTitle, attributes, Set.of());
         }
     }
 
@@ -83,6 +90,11 @@ public final class ProductMatcher {
     }
 
     public Result match(ListingIdentity listing, List<Candidate> candidates) {
+        for (Candidate c : candidates) {
+            if (listing.barcode() != null && c.barcodes().contains(listing.barcode())) {
+                return matchByBarcode(listing, c);
+            }
+        }
         List<String> reasons = new ArrayList<>();
         List<Scored> scored = new ArrayList<>();
         List<Candidate> sameBrand = ofBrand(candidates, listing.brandKey());
@@ -118,6 +130,9 @@ public final class ProductMatcher {
         List<String> blockers = new ArrayList<>();
         if (brandShortened) {
             blockers.add("maker is only similar to '" + best.candidate().brand() + "'");
+        }
+        if (listing.barcode() != null && !best.candidate().barcodes().isEmpty()) {
+            blockers.add("product has another barcode than " + listing.barcode());
         }
         if (best.score() < autoThreshold) {
             blockers.add("score below auto threshold " + autoThreshold);
@@ -178,6 +193,19 @@ public final class ProductMatcher {
     /** Without sizes such as 500g: they are compared as attributes, where 0.5 kg is the same. */
     private static Set<String> describingWords(List<String> tokens) {
         return tokens.stream().filter(t -> !SIZE.matcher(t).matches()).collect(Collectors.toCollection(HashSet::new));
+    }
+
+    private static Result matchByBarcode(ListingIdentity listing, Candidate c) {
+        List<String> doubts = conflicts(listing.attributes(), c.attributes());
+        if (!listing.brandKey().equals(c.brandKey()) && !listing.shorterBrandKeys().contains(c.brandKey())
+                && !ProductNormalizer.shorterBrandKeys(c.brand()).contains(listing.brandKey())) {
+            doubts.add("maker is not '" + c.brand() + "'");
+        }
+        List<String> reasons = new ArrayList<>();
+        reasons.add("barcode " + listing.barcode() + " belongs to product " + c.productId());
+        reasons.addAll(doubts);
+        return new Result(doubts.isEmpty() ? Outcome.AUTO_MATCH : Outcome.REVIEW, c.productId(),
+                doubts.isEmpty() ? BigDecimal.ONE.setScale(4) : null, reasons);
     }
 
     private static List<Candidate> ofBrand(List<Candidate> candidates, String brandKey) {

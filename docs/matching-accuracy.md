@@ -1,6 +1,8 @@
 # How accurate is the matching?
 
 Measured on 2026-12-23 with real product names, not with the simulated catalog. Rules: `rules-v5`.
+`rules-v6` adds barcodes and decides listings without one the same way, so the numbers still hold. They say **nothing about matching by barcode**: here the barcode is the
+answer key, and a matcher that may see the key would always look right.
 [MatchingAccuracyTest](../backend/src/test/java/com/nexora/matching/service/MatchingAccuracyTest.java) repeats the first two rows in every test run.
 
 | Names | Used to improve the rules? | Automatic links right (precision) | Listings linked automatically (recall) | Right product linked or suggested |
@@ -14,7 +16,7 @@ everything goes to a person. The 95 % interval of the blind result is 69 to 79 %
 
 **What the 74 wrong links are:** all of them were read. Maker, words and size are the same on both sides, only the barcode is different, for example
 `KIKKOMAN SOY SAUCE 296 mL` with two barcodes. Some are probably the same product in a new package, others are certainly not (`ROCKSTAR ENERGY DRINK 473 mL` exists in many
-flavours, and the name does not say which). The names cannot decide it, so all count as wrong. **Only a barcode would help:** NEXORA does not read one today.
+flavours, and the name does not say which). The names cannot decide it, so all count as wrong. **Only a barcode helps.** Since `rules-v6` NEXORA reads one if the source sends it ([D56](../DECISIONS.md)).
 
 ## Electronics (Abt-Buy)
 [Abt-Buy](../backend/src/test/resources/matching/abt-buy/README.md): two real electronics shops, with the pairs that are the same product.

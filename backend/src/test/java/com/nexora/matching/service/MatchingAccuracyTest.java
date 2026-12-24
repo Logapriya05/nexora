@@ -92,7 +92,7 @@ class MatchingAccuracyTest {
             List<Candidate> candidates = Stream.concat(Stream.of(brand), shorter.stream())
                     .flatMap(key -> byBrand.getOrDefault(key, List.of()).stream())
                     .filter(c -> !withoutTruth || !right.contains(c.productId())).toList();
-            Result result = matcher.match(new ListingIdentity(brand, shorter, null, ProductNormalizer.titleTokens(row.title()),
+            Result result = matcher.match(new ListingIdentity(brand, shorter, null, null, ProductNormalizer.titleTokens(row.title()),
                     extraction.attributes()), candidates);
             int wrong = result.productId() != null && right.contains(result.productId()) ? 0 : 1;
             switch (result.outcome()) {

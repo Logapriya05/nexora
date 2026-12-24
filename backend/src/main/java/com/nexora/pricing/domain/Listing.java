@@ -79,6 +79,10 @@ public class Listing {
     @Column(length = 120)
     private String model;
 
+    /** GTIN with 14 digits, or null if the source sends none. */
+    @Column(length = 14)
+    private String barcode;
+
     /** Normalized identity attributes (storage_gb, color, net_weight_g ...) from the latest source row. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "identity_attributes", nullable = false, columnDefinition = "jsonb")
@@ -96,15 +100,21 @@ public class Listing {
 
     /**
      * Moves the current-price projection to a newer observation. Returns true when the
-     * identity fields (title, brand, model, attributes) changed, which means matching must run again.
+     * identity fields (title, brand, model, attributes, barcode) changed, which means matching must run again.
+     * A barcode that is only added to a matched listing is kept for later and does not undo the match.
      */
     public boolean applyNewerObservation(Store store, ListingSnapshot snapshot) {
         boolean identityChanged = !Objects.equals(title, snapshot.title())
                 || !Objects.equals(brand, snapshot.brand())
                 || !Objects.equals(model, snapshot.model())
                 || !Objects.equals(identityAttributes, snapshot.identityAttributes());
+        String oldBarcode = barcode;
         apply(store, snapshot);
-        return identityChanged;
+        if (!identityChanged && barcode == null) {
+            barcode = oldBarcode; // this row just does not mention it
+        }
+        boolean onlyAdded = oldBarcode == null && matchStatus == MatchStatus.MATCHED;
+        return identityChanged || !Objects.equals(barcode, oldBarcode) && !onlyAdded;
     }
 
     private void apply(Store store, ListingSnapshot s) {
@@ -113,6 +123,7 @@ public class Listing {
         this.url = s.url();
         this.brand = s.brand();
         this.model = s.model();
+        this.barcode = s.barcode();
         this.identityAttributes = new TreeMap<>(s.identityAttributes());
         this.availability = s.availability();
         this.currency = s.currency();
@@ -149,5 +160,6 @@ public class Listing {
     public Instant getLastObservedAt() { return lastObservedAt; }
     public String getBrand() { return brand; }
     public String getModel() { return model; }
+    public String getBarcode() { return barcode; }
     public Map<String, String> getIdentityAttributes() { return identityAttributes; }
 }

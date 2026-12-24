@@ -1,6 +1,7 @@
 package com.nexora.ingestion.service;
 
 import com.nexora.ingestion.adapter.SourceRecord;
+import com.nexora.normalization.Barcode;
 import com.nexora.normalization.ProductNormalizer.AttributeExtraction;
 import com.nexora.normalization.ProductNormalizer;
 import com.nexora.pricing.domain.Availability;
@@ -64,6 +65,7 @@ public final class ListingRecordNormalizer {
         String title = text(record, "title", 300, true, errors);
         String brand = text(record, "brand", 120, true, errors);
         String model = text(record, "model", 120, false, errors);
+        String barcode = barcode(record, errors);
         BigDecimal price = amount(record, "price", true, errors);
         BigDecimal shipping = amount(record, "shipping_cost", false, errors);
         String currency = currency(record, errors);
@@ -82,7 +84,7 @@ public final class ListingRecordNormalizer {
         if (!errors.isEmpty()) {
             return new Rejected(errors);
         }
-        ListingSnapshot snapshot = new ListingSnapshot(title, url, brand, model, attributes, availability, currency,
+        ListingSnapshot snapshot = new ListingSnapshot(title, url, brand, model, barcode, attributes, availability, currency,
                 price, shipping == null ? new BigDecimal("0.00") : shipping, observedAt);
         return new Accepted(new NormalizedListing(record.rowNumber(), externalId, storeName,
                 storeRegion == null ? "Unspecified" : storeRegion, sourceUpdatedAt, snapshot));
@@ -156,6 +158,19 @@ public final class ListingRecordNormalizer {
                     "availability '" + raw + "' must be IN_STOCK, OUT_OF_STOCK or DISCONTINUED"));
         }
         return value;
+    }
+
+    private static String barcode(SourceRecord r, List<RowError> errors) {
+        String raw = r.field("barcode");
+        if (raw == null) {
+            return null;
+        }
+        Barcode.Parsed parsed = Barcode.parse(raw);
+        if (!parsed.valid()) {
+            errors.add(RowError.permanent("INVALID_BARCODE", "barcode '" + raw + "' must be a GTIN of 8, 12, 13 or 14 digits"
+                    + " whose last digit fits; a spreadsheet may have shortened it, so format the column as text"));
+        }
+        return parsed.gtin();
     }
 
     private static String url(SourceRecord r, List<RowError> errors) {

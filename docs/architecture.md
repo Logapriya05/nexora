@@ -168,13 +168,18 @@ Creating or changing an alert takes the same product lock, then evaluates it onc
 `GET /api/v1/admin/sources/health` is one SQL query: listings per source grouped into fresh, aging and stale with the same
 `FreshnessPolicy` windows as the product pages, plus the last job. Two gauges read the database when they are requested.
 
-## Matching (`rules-v5`)
+## Matching (`rules-v6`)
+A listing whose barcode belongs to a product is linked to it, even if the title leaves out size or colour. If the maker or an attribute contradicts the product, a
+reviewer decides. A listing whose barcode is not among those of the product is not linked to it by text alone. Barcodes are learned only when a reviewer links a
+listing or creates a product from it; the other listings with the same barcode are then matched again. A barcode belongs to one product (primary key of
+`product_barcodes`), and moving a listing moves its barcode too (D56). Without a barcode the text decides:
+
 Candidates: ACTIVE products with the same maker's key, so that `LG Electronics Inc.` and `LG` are one (one query on an expression index, attributes fetched
 with it). A maker that only starts the same (`Canon Camcorders`) gives a suggestion, never a link. Any identity
 attribute that differs (storage, weight, volume, colour, pack count, form factor, length, generation) excludes a candidate. Score =
 0.30 brand + 0.35 model (exact, or a maker's code such as DSC-W150 in the title; a name there counts in full only if both titles use the same words and state a size, else 0.7 and review) + 0.20 share of the product's
 attributes present on the listing + 0.15 title-token Jaccard. Auto-match needs ≥ 0.85, the model, no missing/extra
-attribute and no rival within 0.05. See DECISIONS.md D12, D50, D54 and D55, and [matching-accuracy.md](matching-accuracy.md) for measured precision and recall. A reviewer can move a matched or rejected listing to another product later;
+attribute and no rival within 0.05. See DECISIONS.md D12, D50, D54, D55 and D56, and [matching-accuracy.md](matching-accuracy.md) for measured precision and recall. A reviewer can move a matched or rejected listing to another product later;
 the old decision stays and a `REASSIGNED` one is added.
 
 ## Request flow: `GET /api/v1/listings/{id}/price-history`

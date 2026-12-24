@@ -542,3 +542,12 @@ Format: context, decision, alternatives, consequences.
   model columns are not affected. The rules are now `rules-v5`.
 - **Alternatives:** ignoring harmless words such as "original" (nobody can list them); reading ounces (does not solve the missing words).
 - **Consequences:** more work for reviewers. 33 right links less on electronics. A second blind test counted 217 of 291 links as right; the other 74 agree in maker, words and size, which only a barcode could tell apart.
+
+## D56. A barcode decides, but only a person teaches it (2026-12-24)
+- **Context:** Products with the same maker, words and size differ only in the barcode (D55). CSV files can now have a `barcode` column.
+- **Decision:** Only GTINs with a correct check digit count, stored with 14 digits so that UPC and EAN of one product are equal. Numbers a shop gives itself are ignored. A barcode belongs to one product
+  and is learned when a reviewer approves or moves a listing or creates a product. Then every listing with it is linked, unless maker or attributes contradict the product. The rules are now `rules-v6`, migration V21.
+- **Alternatives:** learning from automatic links as well (one wrong link would spread to every store and look certain); letting the barcode win over contradictions (sellers copy wrong barcodes); a paid barcode
+  database (cost, and terms to check); one barcode column on the product (a new package gets a new barcode).
+- **Consequences:** the first listing of a barcode still needs a person, or a clear title. Two products cannot share a barcode; the second reviewer gets 409 with the owner. A wrong barcode is corrected by moving the listing, and
+  the other listings with it follow. The accuracy of barcode matching is not measured, because the blind test uses barcodes as its truth.

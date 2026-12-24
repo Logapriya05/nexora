@@ -628,6 +628,8 @@ export interface ReviewItem {
   title: string
   brand: string | null
   model: string | null
+  /** 14 digits, or null if the store sends none. */
+  barcode: string | null
   attributes: Record<string, string>
   storeName: string
   sourceName: string
