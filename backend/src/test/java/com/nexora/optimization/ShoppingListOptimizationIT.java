@@ -9,17 +9,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.nexora.support.DatabaseLocks;
 import com.nexora.support.PostgresIntegrationTest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -36,6 +44,9 @@ class ShoppingListOptimizationIT {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    TransactionTemplate transaction;
 
     @Autowired
     ObjectMapper json;
@@ -165,6 +176,52 @@ class ShoppingListOptimizationIT {
             cleanUp(); // the list references the product
             jdbc.update("delete from canonical_products where id = ?", productId);
         }
+    }
+
+    @Test
+    void theSameProductAddedAtTheSameMomentIsAddedOnce() throws Exception {
+        long listId = createList("Double click");
+        assertThat(addAtTheSameMoment(listId, 6, 6, 6, 6)).containsExactlyInAnyOrder(201, 409, 409, 409);
+    }
+
+    @Test
+    void requestsAtTheSameMomentCannotPassTheItemLimit() throws Exception {
+        long listId = createList("Almost full");
+        jdbc.update("""
+                insert into canonical_products (category_id, brand, model, normalized_title)
+                select (select min(id) from categories), 'IT filler', 'Item ' || n, 'it filler item ' || n from generate_series(1, 24) n""");
+        try {
+            jdbc.update("""
+                    insert into shopping_list_items (list_id, canonical_product_id, quantity)
+                    select ?, id, 1 from canonical_products where brand = 'IT filler'""", listId);
+            assertThat(addAtTheSameMoment(listId, 6, 8, 9, 10)).containsExactlyInAnyOrder(201, 409, 409, 409);
+        } finally {
+            jdbc.update("delete from shopping_lists where id = ?", listId);
+            jdbc.update("delete from canonical_products where brand = 'IT filler'");
+        }
+    }
+
+    private List<Integer> addAtTheSameMoment(long listId, long... productIds) throws Exception {
+        SecurityContext user = TestSecurityContextHolder.getContext();
+        List<Integer> statuses = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(productIds.length)) {
+            List<Future<Integer>> requests = transaction.execute(tx -> {
+                jdbc.queryForList("select id from shopping_lists where id = ? for update", listId);
+                List<Future<Integer>> started = new ArrayList<>();
+                for (long productId : productIds) {
+                    started.add(pool.submit(() -> {
+                        TestSecurityContextHolder.setContext(user);
+                        return addItem(listId, productId, 1).andReturn().getResponse().getStatus();
+                    }));
+                }
+                DatabaseLocks.awaitWaiting(jdbc, productIds.length);
+                return started;
+            });
+            for (Future<Integer> request : requests) {
+                statuses.add(request.get(30, TimeUnit.SECONDS));
+            }
+        }
+        return statuses;
     }
 
     @Test

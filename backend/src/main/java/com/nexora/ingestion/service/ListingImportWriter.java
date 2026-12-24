@@ -76,12 +76,14 @@ class ListingImportWriter {
     public Outcome write(long jobId, long sourceId, String origin, NormalizedListing record, boolean withAlerts) {
         Source source = sources.getReferenceById(sourceId);
         ListingSnapshot snapshot = record.snapshot();
+        // Both rows stay locked until the commit. Otherwise two imports could decide on the same old state, and the older
+        // price could be written last.
         SourceProduct sourceProduct = sourceProducts
-                .findBySourceIdAndExternalProductId(sourceId, record.externalId())
+                .findForUpdate(sourceId, record.externalId())
                 .orElseGet(() -> sourceProducts.save(
                         new SourceProduct(source, record.externalId(), snapshot.observedAt())));
         Listing listing = sourceProduct.getId() == null ? null
-                : listings.findBySourceProductId(sourceProduct.getId()).orElse(null);
+                : listings.findBySourceProductIdForUpdate(sourceProduct.getId()).orElse(null);
 
         BigDecimal storedPrice = listing == null ? null
                 : observations.findByListingIdAndObservedAt(listing.getId(), snapshot.observedAt())

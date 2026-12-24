@@ -89,7 +89,9 @@ public class ShoppingListService {
 
     @Transactional
     public ListDetailDto addItem(long listId, long productId, int quantity) {
-        ShoppingList list = requireOwned(listId);
+        // Locked, so that two requests at once cannot both pass the checks below.
+        ShoppingList list = lists.findByIdAndUserIdForUpdate(listId, currentUser.requireId())
+                .orElseThrow(() -> new ResourceNotFoundException("Shopping list", listId));
         CanonicalProduct product = products.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", productId));
         if (product.getStatus() != ProductStatus.ACTIVE) {

@@ -583,3 +583,11 @@ Format: context, decision, alternatives, consequences.
 - **Alternatives:** a higher limit (time grows by a factor per item); a heuristic (no longer exact); a solver library (a large dependency, and the thresholds are harder to explain).
 - **Consequences:** no difference from an independent calculation on 18,525 small random lists, nor on 800 lists of 5 to 25 items from the live-like catalog. A list of 25 items takes about 1 ms instead of being skipped.
   Stored runs keep their old version number and result.
+
+## D61. Row locks where two requests change the same thing (2026-12-24)
+- **Context:** The audit found two races. Two imports could both read a listing, both decide that their price is the newest, and the older one could be written last (15 to 40 of 100 listings in a test). Two clicks on "add"
+  could both pass the checks of a shopping list: the second got error 500, and the limit of 25 items could be passed.
+- **Decision:** `SELECT ... FOR UPDATE`. An import locks the source's product and its listing until the row is saved. Adding to a list locks the list. The second request waits a moment and then decides on what the first one stored.
+- **Alternatives:** a version column (the loser has to repeat its work, and imports of the same feed would collide often; it also needs a migration); one lock for all imports (would stop imports that have nothing in common).
+- **Consequences:** in six rounds with 100 listings each, none kept the older price; before, 187 did. New rows and new prices are imported as fast as before. Repeating an unchanged file is slower
+  (in one test 1,500 rows took 3.1 s instead of 1.6 s), because taking a lock is a small write. The limit of 20 lists per user is still only checked, not locked: passing it by one does no harm.

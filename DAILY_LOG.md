@@ -535,3 +535,12 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | Independent calculation on 800 lists of 5 to 25 items from the live-like catalog | no difference |
 | Running application, 24 lists of 9, 12 and 25 items | all get a plan, 31 to 90 ms per request |
 | `npm run lint`, `npm run build` | OK |
+
+### Two changes at the same time (second repair after the audit)
+- An import locks the listing it changes, and adding an item locks the shopping list (DECISIONS.md D61). An older price can no longer replace a newer one, and a double click no longer gives an error.
+
+| Command or check | Result |
+|---|---|
+| The three new tests without the repair | the older price won, the second click got error 500, and the list passed its limit |
+| Unit tests, and the integration tests in two parts side by side | 663 tests pass (496 + 167), 3 of them new |
+| Running application: two imports at once, 6 rounds of 100 listings | before 187 listings with the older price, after 0 |
