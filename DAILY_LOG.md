@@ -494,3 +494,12 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 | Second blind test, 420,762 unused grocery names, `rules-v5` | 217 of 291 automatic links right, 0.4 % of the listings linked |
 | Electronics, `rules-v5` | 172 of 174 automatic links right, right product linked or suggested for 81.3 % |
 | `./mvnw verify` | 641 tests pass (474 + 167), 7 of them new |
+
+## 2026-12-24
+### Barcodes
+- Imported files can have a `barcode` column. It is checked, stored and used for matching (`rules-v6`, migration V21, DECISIONS.md D56), and shown on the review page.
+
+| Command or check | Result |
+|---|---|
+| `BarcodeIT` | one approval links the listing of another store with the same barcode; a contradicting size goes to review; two reviewers at once: one succeeds, one gets 409 |
+| `./mvnw verify` | 660 tests pass (488 + 172), 19 of them new |

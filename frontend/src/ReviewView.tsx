@@ -170,6 +170,7 @@ function Decision({ item, onDecided }: { item: ReviewItem; onDecided: (message: 
       <h2>{item.title}</h2>
       <p className="muted">
         {item.storeName} · {item.sourceName}
+        {item.barcode && <> · barcode {item.barcode}</>}
       </p>
       <Comparison item={item} productId={product?.id ?? null} />
       <h3>{decided ? 'Last decision' : 'Why it was held'}</h3>

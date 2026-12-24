@@ -10,6 +10,7 @@ public record ListingSnapshot(
         String url,
         String brand,
         String model,
+        String barcode,
         Map<String, String> identityAttributes,
         Availability availability,
         String currency,

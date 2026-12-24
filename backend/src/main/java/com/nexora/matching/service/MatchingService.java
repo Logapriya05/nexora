@@ -8,6 +8,8 @@ import com.nexora.catalog.domain.CanonicalProductRepository;
 import com.nexora.catalog.domain.Category;
 import com.nexora.catalog.domain.CategoryRepository;
 import com.nexora.catalog.domain.ProductAttribute;
+import com.nexora.catalog.domain.ProductBarcode;
+import com.nexora.catalog.domain.ProductBarcodeRepository;
 import com.nexora.catalog.domain.ProductStatus;
 import com.nexora.common.api.ConflictException;
 import com.nexora.common.api.InvalidRequestException;
@@ -24,6 +26,7 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -57,6 +60,7 @@ public class MatchingService {
     }
 
     private final CanonicalProductRepository products;
+    private final ProductBarcodeRepository barcodes;
     private final CategoryRepository categories;
     private final ListingRepository listings;
     private final MatchDecisionRepository decisions;
@@ -67,11 +71,12 @@ public class MatchingService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    public MatchingService(CanonicalProductRepository products, CategoryRepository categories, ListingRepository listings,
+    public MatchingService(CanonicalProductRepository products, ProductBarcodeRepository barcodes, CategoryRepository categories, ListingRepository listings,
                            MatchDecisionRepository decisions, MatchingProperties properties, AuditService audit,
                            AlertEvaluator alerts, MeterRegistry meters, ApplicationEventPublisher events, Clock clock) {
         this.events = events;
         this.products = products;
+        this.barcodes = barcodes;
         this.categories = categories;
         this.listings = listings;
         this.decisions = decisions;
@@ -88,12 +93,11 @@ public class MatchingService {
         String brand = ProductNormalizer.brandKey(listing.getBrand());
         List<String> shorterBrands = ProductNormalizer.shorterBrandKeys(listing.getBrand());
         List<ProductMatcher.Candidate> candidates = brand.isEmpty() ? List.of()
-                : candidatesOf(listing.getBrand(), shorterBrands).stream()
-                        .map(MatchingService::toCandidate)
-                        .toList();
+                : toCandidates(withOwnerOfBarcode(listing.getBarcode(), candidatesOf(listing.getBrand(), shorterBrands)),
+                        listing.getBarcode() != null);
         String model = listing.getModel() == null ? null : ProductNormalizer.compactModel(listing.getModel());
         ProductMatcher.ListingIdentity identity = new ProductMatcher.ListingIdentity(
-                brand, shorterBrands, model, ProductNormalizer.titleTokens(listing.getTitle()), listing.getIdentityAttributes());
+                brand, shorterBrands, model, listing.getBarcode(), ProductNormalizer.titleTokens(listing.getTitle()), listing.getIdentityAttributes());
 
         ProductMatcher.Result result = matcher.match(identity, candidates);
         MatchDecisionType type = switch (result.outcome()) {
@@ -166,12 +170,15 @@ public class MatchingService {
         if (action == ReviewAction.REASSIGN) {
             return reassign(listing, product, reviewerId, reason);
         }
+        reason += learnBarcode(listing, product);
         listing.matchTo(product);
         alerts.offersChanged(List.of(productId)); // the product may just have got a cheaper offer
         audit.record(AuditAction.MATCH_APPROVED, listingId,
                 Map.of("title", listing.getTitle(), "productId", productId, "reason", reason));
-        return decisions.save(new MatchDecision(listingId, productId, null, "manual", MatchDecisionType.APPROVED,
-                reason, reviewerId, clock.instant()));
+        MatchDecision decision = decisions.save(new MatchDecision(listingId, productId, null, "manual",
+                MatchDecisionType.APPROVED, reason, reviewerId, clock.instant()));
+        matchOthersWithBarcode(listing, null);
+        return decision;
     }
 
     /** Corrects a wrong decision, automatic or manual. Price history belongs to the listing, so it moves along. */
@@ -180,12 +187,58 @@ public class MatchingService {
         if (previous != null && previous.getId().equals(product.getId())) {
             throw new ConflictException("Listing " + listing.getId() + " is already linked to product " + product.getId());
         }
+        if (listing.getBarcode() != null) {
+            barcodes.moveTo(listing.getBarcode(), product.getId());
+            reason += "; barcode " + listing.getBarcode() + " now belongs to product " + product.getId();
+        }
         listing.matchTo(product);
         alerts.offersChanged(previous == null ? List.of(product.getId()) : List.of(previous.getId(), product.getId()));
         audit.record(AuditAction.MATCH_REASSIGNED, listing.getId(), Map.of("title", listing.getTitle(),
                 "fromProductId", previous == null ? "none" : previous.getId(), "productId", product.getId(), "reason", reason));
-        return decisions.save(new MatchDecision(listing.getId(), product.getId(), null, "manual",
+        MatchDecision decision = decisions.save(new MatchDecision(listing.getId(), product.getId(), null, "manual",
                 MatchDecisionType.REASSIGNED, reason, reviewerId, clock.instant()));
+        matchOthersWithBarcode(listing, previous == null ? null : previous.getId());
+        return decision;
+    }
+
+    /** Only a person's decision teaches a barcode; a wrong automatic match must not spread to other stores. */
+    private String learnBarcode(Listing listing, CanonicalProduct product) {
+        String barcode = listing.getBarcode();
+        if (barcode == null) {
+            return "";
+        }
+        if (barcodes.addIfFree(barcode, product.getId()) == 0) {
+            Long owner = barcodes.findOwner(barcode).orElseThrow();
+            if (!owner.equals(product.getId())) {
+                throw new ConflictException("Barcode " + barcode + " belongs to product " + owner
+                        + "; link the listing to that product, or first move the listing that is wrongly linked to it");
+            }
+            return "";
+        }
+        return "; barcode " + barcode + " learned";
+    }
+
+    /** One decision about a barcode counts for every store that sends it. Returns how many listings were linked. */
+    private int matchOthersWithBarcode(Listing decided, Long previousProductId) {
+        if (decided.getBarcode() == null) {
+            return 0;
+        }
+        int matched = 0;
+        Set<Long> affected = new HashSet<>();
+        for (Listing other : listings.findByBarcodeForUpdate(decided.getBarcode(), decided.getId(),
+                previousProductId == null ? -1L : previousProductId, PageRequest.of(0, REMATCH_LIMIT))) {
+            if (other.getCanonicalProduct() != null) {
+                affected.add(other.getCanonicalProduct().getId());
+            }
+            if (matchAutomatically(other).getDecision() == MatchDecisionType.AUTO_MATCHED) {
+                matched++;
+                affected.add(other.getCanonicalProduct().getId());
+            }
+        }
+        if (!affected.isEmpty()) {
+            alerts.offersChanged(affected);
+        }
+        return matched;
     }
 
     /**
@@ -215,13 +268,14 @@ public class MatchingService {
         }
         CanonicalProduct product = products.saveAndFlush(new CanonicalProduct(category, displayBrand,
                 ProductNormalizer.cleanDisplayText(request.model()), title, listing.getIdentityAttributes()));
+        String learned = learnBarcode(listing, product);
         listing.matchTo(product);
         decisions.save(new MatchDecision(listingId, product.getId(), null, "manual", MatchDecisionType.APPROVED,
-                "manual review: new product created from this listing", reviewerId, clock.instant()));
+                "manual review: new product created from this listing" + learned, reviewerId, clock.instant()));
 
-        int matched = 1;
+        int matched = 1 + matchOthersWithBarcode(listing, null);
         for (Listing waiting : listings.findPendingByBrandForUpdate(displayBrand, brand, PageRequest.of(0, REMATCH_LIMIT))) {
-            if (!waiting.getId().equals(listingId)
+            if (!waiting.getId().equals(listingId) && waiting.getMatchStatus() == MatchStatus.PENDING
                     && matchAutomatically(waiting).getDecision() == MatchDecisionType.AUTO_MATCHED) {
                 matched++;
             }
@@ -260,9 +314,24 @@ public class MatchingService {
         return listing;
     }
 
-    private static ProductMatcher.Candidate toCandidate(CanonicalProduct p) {
-        return new ProductMatcher.Candidate(p.getId(), p.getBrand(), p.getModel(), p.getNormalizedTitle(),
-                attributesOf(p));
+    private List<CanonicalProduct> withOwnerOfBarcode(String barcode, List<CanonicalProduct> candidates) {
+        Long owner = barcode == null ? null : barcodes.findOwner(barcode).orElse(null);
+        if (owner == null || candidates.stream().anyMatch(p -> p.getId().equals(owner))) {
+            return candidates;
+        }
+        List<CanonicalProduct> all = new ArrayList<>(candidates);
+        products.findWithDetailsById(owner).filter(p -> p.getStatus() == ProductStatus.ACTIVE).ifPresent(all::add);
+        return all;
+    }
+
+    /** @param withBarcodes false saves a query: without a barcode in the listing they are not compared */
+    private List<ProductMatcher.Candidate> toCandidates(List<CanonicalProduct> found, boolean withBarcodes) {
+        Map<Long, Set<String>> byProduct = !withBarcodes || found.isEmpty() ? Map.of()
+                : barcodes.findByProductIdIn(found.stream().map(CanonicalProduct::getId).toList()).stream()
+                        .collect(Collectors.groupingBy(ProductBarcode::getProductId,
+                                Collectors.mapping(ProductBarcode::getBarcode, Collectors.toSet())));
+        return found.stream().map(p -> new ProductMatcher.Candidate(p.getId(), p.getBrand(), p.getModel(),
+                p.getNormalizedTitle(), attributesOf(p), byProduct.getOrDefault(p.getId(), Set.of()))).toList();
     }
 
     private static Map<String, String> attributesOf(CanonicalProduct p) {

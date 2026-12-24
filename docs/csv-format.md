@@ -13,6 +13,7 @@ Sample: [samples/demo-prices.csv](../samples/demo-prices.csv).
 | `title` | yes | Max 300. Identity attributes are read from it (see below). |
 | `brand` | yes | Max 120. Compared case- and punctuation-insensitively, with a small alias list. |
 | `model` | no | Max 120. Compared without spaces/punctuation (`Z5-Lite` = `z5 lite`). If empty, the model is looked for in the title. |
+| `barcode` | no | GTIN (UPC, EAN) of 8, 12, 13 or 14 digits; spaces and hyphens are ignored. The last digit is checked. Stored with 14 digits. Numbers a shop gives itself (EAN starting with 2, for example) are accepted but not stored, because another shop uses them for something else. Format the column as text: a spreadsheet drops leading zeros or writes `8.9E+12`. |
 | `price` | yes | Non-negative, at most 2 decimals. `1,299`, `₹1299.5`, `Rs. 49` accepted. `10.999` is rejected, never rounded. |
 | `currency` | yes | ISO code. Only `INR` is accepted for now (no FX conversion). |
 | `shipping_cost` | no | Same rules as price, default `0.00`. |
@@ -38,7 +39,8 @@ Two different values for one key, or a column that contradicts the title, reject
    - same instant, different price: rejected (`OBSERVATION_CONFLICT`);
    - newer than the current price: stored, and the listing's current price/availability move to it;
    - older (late row): stored in history only.
-3. New listings, and listings whose title/brand/model/attributes changed, go through matching.
+3. New listings, and listings whose title/brand/model/attributes/barcode changed, go through matching. A barcode that is only added to a matched listing
+   does not undo the match, and a row without a barcode does not delete the stored one.
 4. Each row commits in its own transaction. A failed row is recorded in `ingestion_errors` and never rolls back others.
 
 Job status: `COMPLETED` (no failed rows), `PARTIALLY_FAILED`, or `FAILED` (unreadable file or every row failed).
@@ -46,5 +48,5 @@ Re-running a file is always safe.
 
 ## Error codes
 `MALFORMED_ROW`, `MISSING_FIELD`, `FIELD_TOO_LONG`, `INVALID_AMOUNT`, `UNSUPPORTED_CURRENCY`, `INVALID_AVAILABILITY`,
-`INVALID_URL`, `INVALID_TIMESTAMP`, `FUTURE_TIMESTAMP`, `ATTRIBUTE_CONFLICT`, `OBSERVATION_CONFLICT`, `CURRENCY_CHANGED`
+`INVALID_URL`, `INVALID_BARCODE`, `INVALID_TIMESTAMP`, `FUTURE_TIMESTAMP`, `ATTRIBUTE_CONFLICT`, `OBSERVATION_CONFLICT`, `CURRENCY_CHANGED`
 (all permanent: fix the file), `DB_CONSTRAINT`, `UNEXPECTED` (retryable: re-run the import), and `INVALID_FILE` (line 0: bad header, unterminated quote, too many rows).

@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReviewQueueService {
 
     public record ReviewItemDto(
-            Long listingId, String title, String brand, String model, Map<String, String> attributes,
+            Long listingId, String title, String brand, String model, String barcode, Map<String, String> attributes,
             String storeName, String sourceName, boolean synthetic, BigDecimal price, String currency,
             String matchStatus, Long suggestedProductId, String suggestedProductTitle, BigDecimal score,
             String reasons, Instant decidedAt) {
@@ -63,7 +63,7 @@ public class ReviewQueueService {
             MatchDecision d = latest.get(l.getId());
             Long productId = productId(l, d);
             CanonicalProduct p = productId == null ? null : suggested.get(productId);
-            return new ReviewItemDto(l.getId(), l.getTitle(), l.getBrand(), l.getModel(), l.getIdentityAttributes(),
+            return new ReviewItemDto(l.getId(), l.getTitle(), l.getBrand(), l.getModel(), l.getBarcode(), l.getIdentityAttributes(),
                     l.getStore().getName(), l.getStore().getSource().getName(), l.getStore().getSource().isSynthetic(),
                     l.getCurrentPrice(), l.getCurrency(), l.getMatchStatus().name(),
                     p == null ? null : p.getId(), p == null ? null : p.getNormalizedTitle(),

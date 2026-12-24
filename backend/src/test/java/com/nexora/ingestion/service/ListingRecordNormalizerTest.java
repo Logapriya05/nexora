@@ -93,4 +93,14 @@ class ListingRecordNormalizerTest {
         ListingRecordNormalizer.Result r = normalizer.normalize(new SourceRecord(7, "A-9", Map.of(), "expected 8 fields"));
         assertThat(((Rejected) r).errors()).extracting(RowError::code).containsExactly("MALFORMED_ROW");
     }
+
+    @Test
+    void readsABarcodeAndRefusesAMistypedOne() {
+        Map<String, String> row = validRow();
+        row.put("barcode", "9520123456788");
+        assertThat(((Accepted) normalize(row)).listing().snapshot().barcode()).isEqualTo("09520123456788");
+        row.put("barcode", "9.52E+12");
+        assertThat(((Rejected) normalize(row)).errors()).singleElement()
+                .satisfies(e -> assertThat(e.code()).isEqualTo("INVALID_BARCODE"));
+    }
 }

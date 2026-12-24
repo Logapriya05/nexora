@@ -9,6 +9,7 @@ import com.nexora.matching.service.ProductMatcher.Result;
 import com.nexora.normalization.ProductNormalizer;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class ProductMatcherTest {
@@ -22,7 +23,7 @@ class ProductMatcherTest {
     private static final List<Candidate> PHONES = List.of(X2_128, X2_256);
 
     private static ListingIdentity listing(String title, String model, Map<String, String> attributes) {
-        return new ListingIdentity("novatek", List.of(), model == null ? null : ProductNormalizer.compactModel(model),
+        return new ListingIdentity("novatek", List.of(), model == null ? null : ProductNormalizer.compactModel(model), null,
                 ProductNormalizer.titleTokens(title), attributes);
     }
 
@@ -64,7 +65,7 @@ class ProductMatcherTest {
     void modelFoundInTitleCanAutoMatch() {
         Candidate rice = new Candidate(6, "Harvest Gold", "Basmati Rice 5kg", "harvest gold basmati rice 5kg",
                 Map.of("net_weight_g", "5000"));
-        Result r = new ProductMatcher(0.85, 0.50).match(new ListingIdentity("harvestgold", List.of(), null,
+        Result r = new ProductMatcher(0.85, 0.50).match(new ListingIdentity("harvestgold", List.of(), null, null,
                 ProductNormalizer.titleTokens("Harvest Gold Basmati Rice 5 kg"), Map.of("net_weight_g", "5000")),
                 List.of(rice));
         assertThat(r.outcome()).isEqualTo(Outcome.AUTO_MATCH);
@@ -126,7 +127,7 @@ class ProductMatcherTest {
     @Test
     void aSimilarMakerIsSuggestedButNeverLinked() {
         Candidate camera = new Candidate(20, "Novatek", "DSCW150", "novatek camera dscw150", Map.of());
-        ListingIdentity listing = new ListingIdentity("novatekcameras", List.of("novatek"), null,
+        ListingIdentity listing = new ListingIdentity("novatekcameras", List.of("novatek"), null, null,
                 ProductNormalizer.titleTokens("Novatek DSCW150 Camera"), Map.of());
         Result r = matcher.match(listing, List.of(camera));
         assertThat(r.outcome()).isEqualTo(Outcome.REVIEW);
@@ -157,5 +158,39 @@ class ProductMatcherTest {
 
     private Result matchMilk(Candidate product, String title, Map<String, String> attributes) {
         return matcher.match(listing(title, null, attributes), List.of(product));
+    }
+
+    private static final Candidate X2_WITH_BARCODE = new Candidate(1, "Novatek", "X2", "novatek x2 128gb black",
+            Map.of("storage_gb", "128", "color", "black"), Set.of("09520123456788"));
+
+    private Result matchBarcode(String brandKey, String barcode, Map<String, String> attributes) {
+        return matcher.match(new ListingIdentity(brandKey, List.of(), "x2", barcode,
+                ProductNormalizer.titleTokens("Novatek X2"), attributes), List.of(X2_WITH_BARCODE, X2_256));
+    }
+
+    @Test
+    void aKnownBarcodeDecidesAlthoughTheTitleSaysLittle() {
+        Result r = matchBarcode("novatek", "09520123456788", Map.of());
+        assertThat(r.outcome()).isEqualTo(Outcome.AUTO_MATCH);
+        assertThat(r.productId()).isEqualTo(1L);
+        assertThat(r.reasons()).containsExactly("barcode 09520123456788 belongs to product 1");
+    }
+
+    @Test
+    void aKnownBarcodeThatContradictsTheListingGoesToReview() {
+        Result r = matchBarcode("novatek", "09520123456788", Map.of("storage_gb", "256"));
+        assertThat(r.outcome()).isEqualTo(Outcome.REVIEW);
+        assertThat(r.reasons()).contains("storage_gb 256 vs 128");
+        assertThat(matchBarcode("zentro", "09520123456788", Map.of()).outcome()).isEqualTo(Outcome.REVIEW);
+    }
+
+    @Test
+    void anotherBarcodeThanTheProductsStopsAnAutomaticMatch() {
+        Map<String, String> same = Map.of("storage_gb", "128", "color", "black");
+        assertThat(matchBarcode("novatek", null, same).outcome()).isEqualTo(Outcome.AUTO_MATCH);
+        Result r = matchBarcode("novatek", "09520123456795", same);
+        assertThat(r.outcome()).isEqualTo(Outcome.REVIEW);
+        assertThat(r.productId()).isEqualTo(1L);
+        assertThat(r.reasons()).contains("product has another barcode than 09520123456795");
     }
 }

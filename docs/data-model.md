@@ -10,6 +10,7 @@ erDiagram
   categories ||--o{ categories : "parent of"
   categories ||--o{ canonical_products : contains
   canonical_products ||--o{ product_attributes : "identified by"
+  canonical_products ||--o{ product_barcodes : "known by"
   canonical_products |o--o{ listings : "offered as, once matched"
   sources ||--o{ stores : has
   sources ||--o{ source_products : reports
@@ -35,6 +36,8 @@ erDiagram
   product_attributes { bigint canonical_product_id FK
     varchar attribute_key "storage_gb, color, length_mm, ..."
     varchar normalized_value }
+  product_barcodes { varchar barcode PK "14 digits"
+    bigint canonical_product_id FK }
   sources { bigint id PK
     varchar name UK
     varchar status
@@ -52,6 +55,7 @@ erDiagram
     bigint canonical_product_id FK "empty until matched"
     numeric current_price
     varchar match_status
+    varchar barcode "if the source sends one"
     jsonb identity_attributes }
   price_observations { bigint id PK
     bigint listing_id FK
