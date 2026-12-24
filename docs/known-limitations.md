@@ -36,11 +36,9 @@ Honest list of what is missing or partial. Updated on 2026-12-23.
 - Stock quantity is not modelled: an IN_STOCK listing is assumed to have the requested quantity.
 - One coupon per order, on the item subtotal of the whole order or of certain products. The demo data has no coupon for certain products. No bank
   offers or cashback.
-- The multi-store search is exhaustive and bounded (default 50,000 assignments). Bigger lists get the baseline and
-  single-store plans plus a SKIPPED multi-store plan; no heuristic or DP fallback yet.
-- The single-store plan takes each item's cheapest listing in that store; only the multi-store search considers a
-  dearer listing in the same store (which could matter at a threshold). The recommendation always includes the exact
-  multi-store result when it ran.
+- The multi-store search is exact, but stops after a number of steps (default 50,000, DECISIONS.md D60). On 2,000 random lists of 25 items from
+  six stores it never needed more than 17,400 steps for up to 3 stores. For up to 5 stores a few lists needed more; then the best plan found is
+  shown together with the note that a cheaper split may exist.
 - Delivery constraints (region, delivery date) are not modelled; trade-offs shown are cost, number of stores and freshness.
 - The start page can be up to a minute old, and one visitor per minute waits while it is read again (DECISIONS.md D40).
 

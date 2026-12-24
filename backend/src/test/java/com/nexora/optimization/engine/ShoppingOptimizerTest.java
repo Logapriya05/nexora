@@ -101,8 +101,69 @@ class ShoppingOptimizerTest {
         assertThat(without.staleOffersExcluded()).isEqualTo(1);
     }
 
+    /** No store has everything and the lowest prices need six stores, so only the search can find a plan. */
+    @RepeatedTest(20)
+    void findsTheCheapestPlanForTheLongestList(org.junit.jupiter.api.RepetitionInfo info) {
+        Random random = new Random(info.getCurrentRepetition());
+        int stores = 6;
+        int products = 25;
+        long[][] paise = new long[products + 1][stores + 1];
+        List<Offer> offers = new ArrayList<>();
+        List<Demand> demands = new ArrayList<>();
+        for (int p = 1; p <= products; p++) {
+            demands.add(demand(p, 1));
+            for (int s = 1; s <= stores; s++) {
+                boolean missing = p % stores == s - 1;
+                paise[p][s] = missing ? Long.MAX_VALUE : 2_000 + random.nextInt(20_000);
+                if (!missing) {
+                    offers.add(offer(p * 10L + s, s, p, BigDecimal.valueOf(paise[p][s], 2).toPlainString(), "0"));
+                }
+            }
+        }
+        // Without charges the best plan for a pair of stores is the lower price for each item.
+        long expected = Long.MAX_VALUE;
+        for (int a = 1; a <= stores; a++) {
+            for (int b = a + 1; b <= stores; b++) {
+                long total = 0;
+                for (int p = 1; p <= products; p++) {
+                    total += Math.min(paise[p][a], paise[p][b]);
+                }
+                expected = Math.min(expected, total);
+            }
+        }
+
+        OptimizationOutcome out = optimizer.optimize(demands, offers, Map.of(), new OptimizationConstraints(2, false, 50_000), NOW);
+
+        assertThat(out.baseline().feasible()).isFalse();
+        assertThat(out.singleStore().feasible()).isFalse();
+        assertThat(out.recommended()).isEqualTo(PlanType.MULTI_STORE);
+        assertThat(out.recommendedPlan().total()).isEqualByComparingTo(BigDecimal.valueOf(expected, 2));
+        assertThat(out.summary()).noneMatch(s -> s.contains("may exist"));
+    }
+
     @Test
-    void multiStoreIsSkippedAboveTheBound() {
+    void oneStorePlanTakesTheDearerListingWhenItReachesACoupon() {
+        Map<Long, StoreTerms> terms = Map.of(1L, terms(1, "0.00", null, "0.00", null, flat("SAVE50", "50.00", "200.00")));
+        List<Offer> offers = List.of(offer(1, 1, 1, "190.00", "0"), offer(2, 1, 1, "200.00", "0"));
+
+        OptimizationOutcome out = optimizer.optimize(List.of(demand(1, 1)), offers, terms, DEFAULTS, NOW);
+
+        assertThat(out.singleStore().total()).isEqualByComparingTo("150.00"); // 200 - 50, not 190
+        assertThat(out.storeCandidates().get(0).total()).isEqualByComparingTo("150.00");
+    }
+
+    @Test
+    void oneStorePlanTakesTheDearerListingWhenItReachesTheMinimumOrder() {
+        Map<Long, StoreTerms> terms = Map.of(1L, terms(1, "0.00", null, "0.00", "200.00"));
+        List<Offer> offers = List.of(offer(1, 1, 1, "190.00", "0"), offer(2, 1, 1, "200.00", "0"));
+
+        OptimizationOutcome out = optimizer.optimize(List.of(demand(1, 1)), offers, terms, DEFAULTS, NOW);
+
+        assertThat(out.singleStore().total()).isEqualByComparingTo("200.00");
+    }
+
+    @Test
+    void atTheStepLimitTheSimplerPlansStayAndTheUserIsTold() {
         List<Offer> offers = new ArrayList<>();
         List<Demand> demands = new ArrayList<>();
         for (long p = 1; p <= 4; p++) {
@@ -111,11 +172,30 @@ class ShoppingOptimizerTest {
                 offers.add(offer(p * 10 + s, s, p, "10.00", "0"));
             }
         }
-        OptimizationOutcome out = optimizer.optimize(demands, offers, Map.of(),
-                new OptimizationConstraints(3, false, 80), NOW); // 3^4 = 81 > 80
+        OptimizationOutcome out = optimizer.optimize(demands, offers, Map.of(), new OptimizationConstraints(3, false, 5), NOW);
+
         assertThat(out.multiStore().status()).isEqualTo(PlanStatus.SKIPPED);
+        assertThat(out.combinationsEvaluated()).isEqualTo(5);
         assertThat(out.feasible()).isTrue();
-        assertThat(out.summary()).anyMatch(s -> s.contains("skipped"));
+        assertThat(out.summary()).anyMatch(s -> s.contains("a cheaper one may exist"))
+                .noneMatch(s -> s.startsWith("No mix of"));
+    }
+
+    @Test
+    void atTheStepLimitItNeverClaimsThatNoPlanExists() {
+        // Each store lacks one item and the lowest prices need three stores; two stores would do.
+        List<Offer> offers = List.of(
+                offer(1, 1, 1, "10.00", "0"), offer(2, 2, 1, "11.00", "0"),
+                offer(3, 2, 2, "10.00", "0"), offer(4, 3, 2, "11.00", "0"),
+                offer(5, 3, 3, "10.00", "0"), offer(6, 1, 3, "11.00", "0"));
+        List<Demand> demands = List.of(demand(1, 1), demand(2, 1), demand(3, 1));
+
+        OptimizationOutcome stopped = optimizer.optimize(demands, offers, Map.of(), new OptimizationConstraints(2, false, 5), NOW);
+        assertThat(stopped.feasible()).isFalse();
+        assertThat(stopped.summary().get(0)).contains("one may still exist").doesNotContain("No feasible plan");
+
+        OptimizationOutcome finished = optimizer.optimize(demands, offers, Map.of(), new OptimizationConstraints(2, false, 50_000), NOW);
+        assertThat(finished.recommendedPlan().total()).isEqualByComparingTo("31.00");
     }
 
     /**
@@ -177,6 +257,11 @@ class ShoppingOptimizerTest {
         }
         if (out.singleStore().feasible()) {
             assertThat(out.singleStore().total()).isGreaterThanOrEqualTo(expected);
+        }
+        BigDecimal oneStore = bruteForce(demands, offers, terms, 1);
+        assertThat(out.singleStore().feasible()).isEqualTo(oneStore != null);
+        if (oneStore != null) {
+            assertThat(out.singleStore().total()).isEqualByComparingTo(oneStore);
         }
     }
 

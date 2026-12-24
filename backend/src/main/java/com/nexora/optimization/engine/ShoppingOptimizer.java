@@ -18,18 +18,16 @@ import java.util.stream.Collectors;
  *   <li>BASELINE: per item, the offer with the lowest price + item shipping, chosen independently,
  *       then priced as real store orders (delivery, fees, coupons, minimum order).</li>
  *   <li>SINGLE_STORE: every store that carries all items, each priced as one order.</li>
- *   <li>MULTI_STORE: exhaustive depth-first search over every assignment of items to offers, using at
- *       most {@code maxStores} stores. It only runs when the number of assignments is within
- *       {@code maxCombinations}; otherwise it is reported as SKIPPED. Because it is exhaustive, it
- *       is exact for the cost model, including free-delivery thresholds and coupons that make
- *       greedy choices wrong.</li>
+ *   <li>MULTI_STORE: the cheapest way to split the list over at most {@code maxStores} stores, found by
+ *       {@link StoreMixSearch}. It is exact for the cost model, including free-delivery thresholds and
+ *       coupons that make greedy choices wrong. If it needs more than {@code maxCombinations} steps it
+ *       stops; the outcome then says that a cheaper split may exist.</li>
  * </ol>
- * Ties are broken by fewer stores, then by the deterministic enumeration order (cheapest offer first,
- * then lowest listing id). Pure: no I/O, the clock is an argument.
+ * Ties are broken by fewer stores, then by the deterministic search order. Pure: no I/O, the clock is an argument.
  */
 public final class ShoppingOptimizer {
 
-    public static final String ALGORITHM_VERSION = "plans-v1";
+    public static final String ALGORITHM_VERSION = "plans-v2";
 
     private static final Comparator<Offer> OFFER_ORDER = Comparator
             .comparing(Offer::unitItemCost)
@@ -74,9 +72,10 @@ public final class ShoppingOptimizer {
 
         Plan baseline = baseline(demands, optionsByProduct, terms, constraints, now);
         List<StoreCandidate> candidates = new ArrayList<>();
-        Plan single = singleStore(demands, optionsByProduct, terms, now, candidates);
-        long[] evaluated = {0};
-        Plan multi = multiStore(demands, optionsByProduct, terms, constraints, now, evaluated);
+        Plan single = singleStore(demands, optionsByProduct, terms, constraints, now, candidates);
+        StoreMixSearch search = new StoreMixSearch(demands, optionsByProduct, terms, calculator, now,
+                constraints.maxCombinations());
+        Plan multi = multiStore(search, constraints.maxStores());
 
         Plan best = null;
         for (Plan plan : List.of(single, baseline, multi)) {
@@ -84,10 +83,10 @@ public final class ShoppingOptimizer {
                 best = plan;
             }
         }
-        List<String> summary = summarize(best, baseline, single, multi, constraints.maxStores());
+        List<String> summary = summarize(best, baseline, single, constraints.maxStores(), search.complete());
         List<String> warnings = best == null ? List.of() : warnings(best);
         return new OptimizationOutcome(best == null ? null : best.type(), baseline, single, multi, candidates,
-                List.of(), summary, warnings, evaluated[0], considered, staleExcluded);
+                List.of(), summary, warnings, search.steps(), considered, staleExcluded);
     }
 
     // ---------------------------------------------------------------- baseline
@@ -118,26 +117,34 @@ public final class ShoppingOptimizer {
     // ------------------------------------------------------------ single store
 
     private Plan singleStore(List<Demand> demands, Map<Long, List<Offer>> options, Map<Long, StoreTerms> terms,
-                             Instant now, List<StoreCandidate> candidates) {
+                             OptimizationConstraints constraints, Instant now, List<StoreCandidate> candidates) {
         Map<Long, String> stores = new TreeMap<>();
         options.values().forEach(list -> list.forEach(o -> stores.putIfAbsent(o.storeId(), o.storeName())));
 
         OrderCost bestOrder = null;
         for (Map.Entry<Long, String> store : stores.entrySet()) {
-            List<Line> lines = new ArrayList<>();
+            Map<Long, List<Offer>> inStore = new HashMap<>();
             List<String> missing = new ArrayList<>();
             for (Demand demand : demands) {
-                options.get(demand.productId()).stream()
+                List<Offer> own = options.get(demand.productId()).stream()
                         .filter(o -> o.storeId() == store.getKey())
-                        .findFirst() // options are sorted, so this is the store's cheapest offer
-                        .ifPresentOrElse(o -> lines.add(new Line(demand, o)), () -> missing.add(demand.productName()));
+                        .toList();
+                inStore.put(demand.productId(), own);
+                if (own.isEmpty()) {
+                    missing.add(demand.productName());
+                }
             }
             if (!missing.isEmpty()) {
                 candidates.add(new StoreCandidate(store.getKey(), store.getValue(),
                         StoreCandidate.Status.MISSING_ITEMS, null, missing));
                 continue;
             }
-            OrderCost order = calculator.price(termsFor(terms, store.getKey(), store.getValue()), lines, now);
+            // A store can list a product twice, and the dearer listing can be right: it may reach a coupon.
+            List<OrderCost> cheapest = new StoreMixSearch(demands, inStore, terms, calculator, now,
+                    constraints.maxCombinations()).run(1);
+            OrderCost order = cheapest != null ? cheapest.get(0)
+                    : calculator.price(termsFor(terms, store.getKey(), store.getValue()),
+                            demands.stream().map(d -> new Line(d, inStore.get(d.productId()).get(0))).toList(), now);
             if (!order.meetsMinimum()) {
                 candidates.add(new StoreCandidate(store.getKey(), store.getValue(),
                         StoreCandidate.Status.BELOW_MINIMUM, order.total(), List.of()));
@@ -166,94 +173,25 @@ public final class ShoppingOptimizer {
 
     // ------------------------------------------------------------- multi store
 
-    private Plan multiStore(List<Demand> demands, Map<Long, List<Offer>> options, Map<Long, StoreTerms> terms,
-                            OptimizationConstraints constraints, Instant now, long[] evaluated) {
-        long space = 1;
-        for (Demand demand : demands) {
-            space = Math.multiplyExact(space, Math.min(options.get(demand.productId()).size(),
-                    constraints.maxCombinations() + 1));
-            if (space > constraints.maxCombinations()) {
-                return Plan.notFeasible(PlanType.MULTI_STORE, PlanStatus.SKIPPED, List.of(),
-                        List.of("Skipped: more than " + constraints.maxCombinations()
-                                + " store assignments to check. Only the two simpler plans are compared."));
-            }
+    private Plan multiStore(StoreMixSearch search, int maxStores) {
+        List<OrderCost> orders = search.run(maxStores);
+        if (orders == null && !search.complete()) {
+            return Plan.notFeasible(PlanType.MULTI_STORE, PlanStatus.SKIPPED, List.of(),
+                    List.of("Stopped after " + search.steps() + " steps without a result: there are too many ways to split "
+                            + "this list. Only the two simpler plans are compared."));
         }
-        Search search = new Search(demands, options, terms, constraints.maxStores(), now);
-        search.run(0);
-        evaluated[0] = search.evaluated;
-        if (search.bestOrders == null) {
+        if (orders == null) {
             return Plan.notFeasible(PlanType.MULTI_STORE, PlanStatus.INFEASIBLE, List.of(),
-                    List.of("Checked all " + search.evaluated + " assignments using at most " + constraints.maxStores()
-                            + " store(s); none meets every store's minimum order value."));
+                    List.of("No way to split the list over at most " + maxStores
+                            + " store(s) meets every store's minimum order value."));
         }
-        return new Plan(PlanType.MULTI_STORE, PlanStatus.FEASIBLE, search.bestTotal, search.bestOrders,
-                List.of("Checked all " + search.evaluated + " ways to assign items to offers using at most "
-                        + constraints.maxStores() + " store(s), including delivery thresholds, fees, minimum orders "
-                        + "and coupons. This is the cheapest of them; it uses " + search.bestOrders.size()
-                        + " store(s)."));
-    }
-
-    /** Depth-first enumeration; prunes branches that would exceed maxStores. */
-    private final class Search {
-        private final List<Demand> demands;
-        private final Map<Long, List<Offer>> options;
-        private final Map<Long, StoreTerms> terms;
-        private final int maxStores;
-        private final Instant now;
-        private final Offer[] chosen;
-        private final Map<Long, Integer> storeUse = new HashMap<>();
-        long evaluated;
-        BigDecimal bestTotal;
-        List<OrderCost> bestOrders;
-
-        Search(List<Demand> demands, Map<Long, List<Offer>> options, Map<Long, StoreTerms> terms, int maxStores,
-               Instant now) {
-            this.demands = demands;
-            this.options = options;
-            this.terms = terms;
-            this.maxStores = maxStores;
-            this.now = now;
-            this.chosen = new Offer[demands.size()];
-        }
-
-        void run(int index) {
-            if (index == demands.size()) {
-                evaluate();
-                return;
-            }
-            for (Offer offer : options.get(demands.get(index).productId())) {
-                boolean newStore = !storeUse.containsKey(offer.storeId());
-                if (newStore && storeUse.size() == maxStores) {
-                    continue;
-                }
-                chosen[index] = offer;
-                storeUse.merge(offer.storeId(), 1, Integer::sum);
-                run(index + 1);
-                if (storeUse.merge(offer.storeId(), -1, Integer::sum) == 0) {
-                    storeUse.remove(offer.storeId());
-                }
-            }
-        }
-
-        private void evaluate() {
-            evaluated++;
-            List<Line> lines = new ArrayList<>(demands.size());
-            for (int i = 0; i < chosen.length; i++) {
-                lines.add(new Line(demands.get(i), chosen[i]));
-            }
-            List<OrderCost> orders = priceByStore(lines, terms, now);
-            for (OrderCost order : orders) {
-                if (!order.meetsMinimum()) {
-                    return;
-                }
-            }
-            BigDecimal total = sum(orders);
-            if (bestOrders == null || total.compareTo(bestTotal) < 0
-                    || (total.compareTo(bestTotal) == 0 && orders.size() < bestOrders.size())) {
-                bestTotal = total;
-                bestOrders = orders;
-            }
-        }
+        String uses = " It uses " + orders.size() + " store(s).";
+        return new Plan(PlanType.MULTI_STORE, PlanStatus.FEASIBLE, sum(orders), orders, List.of(search.complete()
+                ? "The cheapest of all ways to split the list over at most " + maxStores + " store(s), with delivery "
+                        + "thresholds, fees, minimum orders and coupons counted. Ways that could not become cheaper were "
+                        + "ruled out early, so " + search.steps() + " steps were enough." + uses
+                : "The cheapest split found in " + search.steps() + " steps. The search stopped there, so a cheaper "
+                        + "one may exist." + uses));
     }
 
     // ----------------------------------------------------------------- helpers
@@ -286,11 +224,15 @@ public final class ShoppingOptimizer {
     }
 
     /** The answer first, then the reasons, in words that need no knowledge of the three plans. */
-    private static List<String> summarize(Plan best, Plan baseline, Plan single, Plan multi, int maxStores) {
+    private static List<String> summarize(Plan best, Plan baseline, Plan single, int maxStores,
+                                          boolean searchComplete) {
         List<String> summary = new ArrayList<>();
         if (best == null) {
-            summary.add("No feasible plan: every option breaks a minimum order value or the store limit. "
-                    + "Add items, raise the store limit, or remove an item.");
+            summary.add(searchComplete
+                    ? "No feasible plan: every option breaks a minimum order value or the store limit. "
+                            + "Add items, raise the store limit, or remove an item."
+                    : "No plan found yet: this list has too many possible splits to check them all, so one may still exist. "
+                            + "Try a shorter list or fewer stores.");
             return summary;
         }
         String stores = best.orders().stream().map(OrderCost::storeName).collect(Collectors.joining(", "))
@@ -303,7 +245,7 @@ public final class ShoppingOptimizer {
                     ? "This saves " + Money.format(single.total().subtract(best.total())) + " compared with buying everything from "
                             + oneStore + ", the cheapest single store, but means " + best.storeCount() + " deliveries."
                     : "Buying everything from " + oneStore + " costs the same.");
-        } else if (best.storeCount() == 1 && multi.feasible() && maxStores > 1) {
+        } else if (best.storeCount() == 1 && searchComplete && maxStores > 1) {
             summary.add("No mix of up to " + maxStores + " stores is cheaper.");
         }
         if (!baseline.feasible()) {
@@ -313,11 +255,11 @@ public final class ShoppingOptimizer {
             summary.add("Taking the lowest price for each item would cost " + Money.format(baseline.total()) + ", which is "
                     + Money.format(baseline.total().subtract(best.total()))
                     + " more, because delivery, fees and coupons count per store.");
-        } else if (multi.feasible()) {
+        } else if (searchComplete) {
             summary.add("Here the lowest price for each item is also the cheapest order, with delivery, fees and coupons counted.");
         }
-        if (multi.status() == PlanStatus.SKIPPED) {
-            summary.add("The list is too long to check every mix of stores, so that search was skipped; a cheaper split may exist.");
+        if (!searchComplete) {
+            summary.add("The list has too many possible splits to check them all, so a cheaper one may exist.");
         }
         return summary;
     }

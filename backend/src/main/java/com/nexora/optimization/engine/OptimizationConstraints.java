@@ -2,7 +2,7 @@ package com.nexora.optimization.engine;
 
 /**
  * User constraints and the search bound. maxStores limits how many separate orders a plan may use;
- * maxCombinations bounds the exhaustive multi-store search.
+ * maxCombinations is the most steps (offers tried for an item) the multi-store search may take.
  */
 public record OptimizationConstraints(int maxStores, boolean excludeStale, long maxCombinations) {
 

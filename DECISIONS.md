@@ -572,3 +572,14 @@ Format: context, decision, alternatives, consequences.
   take the same job. Redis stays, because it was added for a query measured as slow (D43).
 - **Shop prices are labelled "Sample data" on every page**; the real government prices have one page of their own.
 - **Consequences:** a queued import waits up to a second again, and the worker runs one import at a time. No table changed.
+
+## D60. The best mix of stores is found by branch and bound (2026-12-24)
+- **Context:** An audit (docs/audit) found the main fault of the project. The search tried every combination and was skipped above a limit (D15). With six stores that happened from about 10 items on.
+  Of 100 lists with 12 items, 63 got "No feasible plan" although a plan existed. The one-store plan could also miss a coupon when a store lists a product twice.
+- **Decision:** `StoreMixSearch` (`plans-v2`) first finds the sets of stores that can supply the whole list. Within a set it chooses offers item by item. After each choice it adds up the least the finished order
+  can still cost: chosen items, the cheapest offer for the others, charges that cannot be avoided, minus the largest coupons still in reach. If that is not below the best plan so far, it goes no further there.
+  The estimate is never too high, so nothing that could win is left out. The one-store plan uses the same search with one store.
+- **The limit stays.** `max-combinations` now counts steps (an offer tried for an item). At the limit the best plan found is shown with the note that a cheaper one may exist. Without any plan the page no longer claims that none exists.
+- **Alternatives:** a higher limit (time grows by a factor per item); a heuristic (no longer exact); a solver library (a large dependency, and the thresholds are harder to explain).
+- **Consequences:** no difference from an independent calculation on 18,525 small random lists, nor on 800 lists of 5 to 25 items from the live-like catalog. A list of 25 items takes about 1 ms instead of being skipped.
+  Stored runs keep their old version number and result.
