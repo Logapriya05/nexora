@@ -11,6 +11,11 @@ RUN npm run build
 
 FROM eclipse-temurin:21-jdk AS backend
 WORKDIR /src
+# Google's copy of Maven Central, for Maven itself and the libraries: downloads from Maven Central can fail on Render's shared
+# servers, and then no new version goes online (seen on 2026-12-24).
+ENV MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2
+RUN mkdir -p /root/.m2 && echo "<settings><mirrors><mirror><id>google</id><mirrorOf>central</mirrorOf><url>$MVNW_REPOURL</url></mirror></mirrors></settings>" \
+  > /root/.m2/settings.xml
 # Dependencies first: this layer is reused until pom.xml changes.
 COPY backend/.mvn/ .mvn/
 COPY backend/mvnw backend/pom.xml ./
