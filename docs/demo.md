@@ -1,6 +1,6 @@
 # Demonstration (about four minutes)
 
-Start the application ([README](../README.md#run-it)) with `NEXORA_DEMO_PASSWORD` set. All steps use the page; nothing is
+Start the application ([README](../README.md#run-it)) with the passwords of the [demo accounts](running.md#accounts) set. All steps use the page; nothing is
 edited in the database. The numbers are those of a fresh database.
 
 1. **Catalog**, as a guest. Open *Whole Wheat Atta, 5 kg*. One offer is out of stock, and old prices are marked aging or stale. The lowest price ignores the one out of stock.

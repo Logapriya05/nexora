@@ -7,7 +7,7 @@ Needs JDK 21, Node.js 20.19+ or 22.12+, and Docker Desktop (or a local PostgreSQ
 Needs only Docker Desktop. The first build downloads its dependencies and takes a few minutes.
 
 ```powershell
-copy .env.example .env          # set NEXORA_DB_PASSWORD, and NEXORA_DEMO_PASSWORD (8+ characters) for the demo accounts
+copy .env.example .env          # set NEXORA_DB_PASSWORD, and a different password (8+ characters) for each demo account
 docker compose --profile app up -d --build --wait
 ```
 
@@ -28,7 +28,11 @@ docker compose up -d db         # wait until `docker compose ps` shows "healthy"
 # 3. Backend (http://localhost:8080). Flyway creates the schema and loads the demo seed.
 cd backend
 $env:NEXORA_DB_PASSWORD="change-me-locally"   # must match .env; default is "nexora"
-$env:NEXORA_DEMO_PASSWORD="choose-a-password"  # login for the demo accounts below (at least 8 characters)
+# First passwords of the demo accounts below: at least 8 characters, all different. Leave one out and that account cannot log in.
+$env:NEXORA_DEMO_PASSWORD="choose-a-password"
+$env:NEXORA_REVIEWER_PASSWORD="choose-another"
+$env:NEXORA_PARTNER_PASSWORD="choose-a-third"
+$env:NEXORA_ADMIN_PASSWORD="choose-a-fourth"
 .\mvnw.cmd spring-boot:run
 
 # 4. Frontend (http://localhost:5173), in a second terminal
@@ -56,7 +60,10 @@ Different ports (for example when PostgreSQL or something else already uses 5432
 | `reviewer@nexora.local` | USER, REVIEWER | match review queue, creating products for listings that have none |
 | `admin@nexora.local` | USER, ADMIN | review queue, sources, imports and retries, categories, users and roles, audit trail, metrics |
 
-The four demo accounts use `NEXORA_DEMO_PASSWORD`; until it is set once they cannot log in. An administrator grants roles in the
+Each demo account has a variable for its first password: `NEXORA_DEMO_PASSWORD`, `NEXORA_PARTNER_PASSWORD`, `NEXORA_REVIEWER_PASSWORD` and
+`NEXORA_ADMIN_PASSWORD`. Until its variable is set once, an account cannot log in. Once a password is stored, a start never replaces it and the
+variable has no effect: change it on the account's own page, which also ends its other sessions. If a password is lost, set `password_hash` of that one account
+to `NULL` in the database, set its variable and restart. An administrator grants roles in the
 **Users** tab. Without the demo accounts, the first administrator is made in the database:
 `INSERT INTO user_roles (user_id, role) SELECT id, 'ADMIN' FROM users WHERE email = '...';`. Set `NEXORA_COOKIE_SECURE=true`
 wherever the site is served over HTTPS.
@@ -102,7 +109,10 @@ With the application running and the demo data loaded, this walks through the ma
 (import, import again, review, price history, shopping list, comparison):
 
 ```powershell
-$env:NEXORA_DEMO_PASSWORD="the-password-you-chose"
+# the passwords you chose
+$env:NEXORA_DEMO_PASSWORD="..."
+$env:NEXORA_REVIEWER_PASSWORD="..."
+$env:NEXORA_ADMIN_PASSWORD="..."
 node scripts/smoke-test.mjs http://localhost:8080
 ```
 

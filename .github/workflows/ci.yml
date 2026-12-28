@@ -66,7 +66,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      NEXORA_DEMO_PASSWORD: ci-only-password
+      NEXORA_DEMO_PASSWORD: ci-only-demo-password
+      NEXORA_REVIEWER_PASSWORD: ci-only-reviewer-password
+      NEXORA_PARTNER_PASSWORD: ci-only-partner-password
+      NEXORA_ADMIN_PASSWORD: ci-only-admin-password
       NEXORA_LIMIT_LOGIN: 100 # the tests below log in more often than one person does
       NEXORA_REDIS_URL: redis://redis:6379
     steps:

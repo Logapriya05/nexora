@@ -170,7 +170,8 @@ Format: context, decision, alternatives, consequences.
   only from `CurrentUser`. Another user's list is 404, not 403. Paths without a rule need a login.
 - **Roles:** `user_roles` with a check constraint (USER, REVIEWER, ADMIN) and a Java enum. No separate `roles` table as the spec
   sketches: roles only mean something when code checks them, so rows added at runtime would do nothing.
-- **Demo accounts:** seeded without a password; `NEXORA_DEMO_PASSWORD` enables them, so the repository has no working login.
+- **Demo accounts:** seeded without a password, so the repository has no working login. Each has its own variable (`NEXORA_DEMO_PASSWORD`,
+  `NEXORA_REVIEWER_PASSWORD`, `NEXORA_PARTNER_PASSWORD`, `NEXORA_ADMIN_PASSWORD`), used only while no password is stored: a restart never resets one.
 - **Alternatives:** JWT (no server state, useful with several services or mobile clients; needs expiry, refresh and a
   revocation list to match the immediate logout above, and safe token storage in the browser).
 - **Consequences:** One extra primary-key query per logged-in request. Sessions are in memory, so scaling out needs a

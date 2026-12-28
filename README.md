@@ -100,7 +100,7 @@ The cheapest one is recommended. A test compares the search with a brute-force s
 Needs only Docker Desktop.
 
 ```powershell
-copy .env.example .env          # set NEXORA_DB_PASSWORD, and NEXORA_DEMO_PASSWORD (8+ characters) for the demo accounts
+copy .env.example .env          # set NEXORA_DB_PASSWORD, and a different password (8+ characters) for each demo account
 docker compose --profile app up -d --build --wait
 ```
 

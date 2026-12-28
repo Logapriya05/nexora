@@ -34,17 +34,24 @@ The optional parts are tested in every CI run with a real Redis container, and t
 ## 2. Application
 
 1. Create an account on Render with your GitHub login and allow access to the `nexora` repository.
-2. **New > Blueprint**, choose the repository. Render reads [render.yaml](../render.yaml) and asks for five values:
+2. **New > Blueprint**, choose the repository. Render reads [render.yaml](../render.yaml) and asks for eight values:
 
 | Name | Value |
 |---|---|
 | `NEXORA_DB_URL` | `jdbc:postgresql://HOST/DATABASE?sslmode=require` with the host and database from Neon. No user or password in it |
 | `NEXORA_DB_USER` | the user from Neon |
 | `NEXORA_DB_PASSWORD` | the password from Neon |
-| `NEXORA_DEMO_PASSWORD` | a new, long password. It opens all four demo accounts, the administrator too, so do not publish it |
+| `NEXORA_DEMO_PASSWORD` | a new, long password for `demo@nexora.local` only |
+| `NEXORA_REVIEWER_PASSWORD` | another one, for `reviewer@nexora.local` |
+| `NEXORA_PARTNER_PASSWORD` | another one, for `partner@nexora.local` |
+| `NEXORA_ADMIN_PASSWORD` | another one, for `admin@nexora.local` |
 | `NEXORA_MANDI_API_KEY` | your key from [data.gov.in](https://www.data.gov.in/user/myaccount), for the real mandi prices. Without it that page stays empty |
 
-   Render asks for these only when the Blueprint is created. On a service that already runs, add a new one under **Environment** in the service.
+   Render asks for these only when it creates the service. A service that already runs ignores `sync: false` names added to `render.yaml` later:
+   add them by hand under **Environment** in the service.
+
+   The four account passwords must all be different. Each variable only gives its account a first password; without it, that account cannot log in.
+   Once a password is stored, the variable has no effect. To change a stored one, use the account's own page ([running.md](running.md#accounts)).
 
 3. The first start takes several minutes. Then `https://<name>.onrender.com/actuator/health` answers `{"status":"UP"}`.
 
@@ -53,7 +60,7 @@ Visitors can browse without an account, press **Try the demo**, or register thei
 ## Check it
 
 ```bash
-NEXORA_DEMO_PASSWORD=... node scripts/smoke-test.mjs https://<name>.onrender.com
+NEXORA_DEMO_PASSWORD=... NEXORA_REVIEWER_PASSWORD=... NEXORA_ADMIN_PASSWORD=... node scripts/smoke-test.mjs https://<name>.onrender.com
 ```
 It logs in with the demo accounts, imports the sample file and leaves it there. Do not run the load test against the free plan.
 
@@ -72,3 +79,18 @@ only encrypted connections with its password; Neon's free plan has no address fi
 
 A merge to `main` goes online when the GitHub checks have passed. To go back, open the service in Render and use **Rollback** on
 an earlier deploy. Database migrations are not undone by that.
+
+### From the shared password to separate ones
+
+Earlier versions gave all four demo accounts the one `NEXORA_DEMO_PASSWORD`, and set it again at every start. The new version keeps the
+passwords that are stored, so on a site that already runs all four stay the same until you change them. In this order:
+
+1. Merge, and wait until the new version is live. The earlier version would undo a password change at its next start.
+2. Delete `NEXORA_DEMO_PASSWORD` under **Environment**, deploy that change, and do not enter the old password again. The three new variables are
+   not needed for accounts that already have a password.
+3. Change the password of each account on its own page, `admin@nexora.local` first.
+
+After that, do not use **Rollback** to a deploy from before the separate passwords. Render also
+[brings back the variables of that deploy](https://render.com/docs/rollbacks), so the old code would give all four accounts the old shared password
+again, even though the variable was deleted. Correct a problem with a new commit instead. If it did happen,
+switch automatic deploys back on (a rollback turns them off) and start again at step 1.

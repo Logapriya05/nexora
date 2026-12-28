@@ -90,8 +90,11 @@ springdoc:
 
 nexora:
   auth:
-    # Password for the seeded demo, reviewer and admin accounts. Empty: they cannot log in.
+    # First password of each seeded account, all different. Empty: that account cannot log in. Never replaces a stored password.
     demo-password: ${NEXORA_DEMO_PASSWORD:}
+    reviewer-password: ${NEXORA_REVIEWER_PASSWORD:}
+    partner-password: ${NEXORA_PARTNER_PASSWORD:}
+    admin-password: ${NEXORA_ADMIN_PASSWORD:}
   # Requests per minute for one user, or one address when nobody is logged in; 0 = no limit (DECISIONS.md D30).
   rate-limits:
     login: ${NEXORA_LIMIT_LOGIN:10}

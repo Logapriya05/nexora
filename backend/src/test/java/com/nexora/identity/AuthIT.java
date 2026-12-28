@@ -115,8 +115,14 @@ class AuthIT {
     }
 
     private Browser demo(String account) throws Exception {
+        String password = switch (account) {
+            case "reviewer" -> PostgresIntegrationTest.REVIEWER_PASSWORD;
+            case "partner" -> PostgresIntegrationTest.PARTNER_PASSWORD;
+            case "admin" -> PostgresIntegrationTest.ADMIN_PASSWORD;
+            default -> PostgresIntegrationTest.DEMO_PASSWORD;
+        };
         Browser browser = new Browser();
-        browser.login(account + "@nexora.local", PostgresIntegrationTest.DEMO_PASSWORD).andExpect(status().isOk());
+        browser.login(account + "@nexora.local", password).andExpect(status().isOk());
         return browser;
     }
 
