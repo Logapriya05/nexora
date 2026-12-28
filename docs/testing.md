@@ -66,7 +66,7 @@ To run the browser tests, start NEXORA with the demo data (never use the live si
 
 ```bash
 npx playwright install chromium    # once, about 150 MB
-NEXORA_URL=http://localhost:8080 NEXORA_DEMO_PASSWORD=<demo password> npm run e2e
+NEXORA_URL=http://localhost:8080 NEXORA_DEMO_PASSWORD=<demo password> NEXORA_ADMIN_PASSWORD=<admin password> npm run e2e
 ```
 
 Accessibility was checked by hand with axe-core; the results are in [DAILY_LOG.md](../DAILY_LOG.md).

@@ -18,7 +18,7 @@ csrf() { awk '$6=="XSRF-TOKEN"{print $7}' cookies.txt; }
 api() { curl -s -b cookies.txt -c cookies.txt -H "X-XSRF-TOKEN: $(csrf)" "$@"; }
 
 curl -s -c cookies.txt http://localhost:8080/api/v1/auth/session          # {"user":null}
-api -H 'Content-Type: application/json' -d "{\"email\":\"admin@nexora.local\",\"password\":\"$NEXORA_DEMO_PASSWORD\"}" \
+api -H 'Content-Type: application/json' -d "{\"email\":\"admin@nexora.local\",\"password\":\"$NEXORA_ADMIN_PASSWORD\"}" \
   http://localhost:8080/api/v1/auth/login
 api -F sourceId=2 -F file=@samples/demo-prices.csv http://localhost:8080/api/v1/admin/ingestion-jobs
 ```

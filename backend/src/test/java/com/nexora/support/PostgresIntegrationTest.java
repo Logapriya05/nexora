@@ -16,6 +16,9 @@ import org.springframework.context.annotation.Import;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = {"nexora.auth.demo-password=" + PostgresIntegrationTest.DEMO_PASSWORD,
+        "nexora.auth.reviewer-password=" + PostgresIntegrationTest.REVIEWER_PASSWORD,
+        "nexora.auth.partner-password=" + PostgresIntegrationTest.PARTNER_PASSWORD,
+        "nexora.auth.admin-password=" + PostgresIntegrationTest.ADMIN_PASSWORD,
         "nexora.metrics.token=it-metrics-token", "management.prometheus.metrics.export.enabled=true",
         "nexora.ingestion.poll-interval=100ms", "nexora.ingestion.fetch-retry-delay=5ms",
         "nexora.mandi.api-key=it-key", "nexora.mandi.initial-delay=1d", "nexora.mandi.page-size=2",
@@ -26,4 +29,7 @@ import org.springframework.context.annotation.Import;
 public @interface PostgresIntegrationTest {
 
     String DEMO_PASSWORD = "it-demo-password";
+    String REVIEWER_PASSWORD = "it-reviewer-password";
+    String PARTNER_PASSWORD = "it-partner-password";
+    String ADMIN_PASSWORD = "it-admin-password";
 }

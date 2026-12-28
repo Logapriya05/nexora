@@ -39,7 +39,16 @@ services:
         sync: false
       - key: NEXORA_DB_PASSWORD
         sync: false
+      # First password of demo@, reviewer@, partner@ and admin@nexora.local, all different. Used only while that account has none.
+      # A service that already runs ignores new `sync: false` entries: add them by hand in the Render Dashboard, and only for
+      # an account without a password (docs/deployment.md).
       - key: NEXORA_DEMO_PASSWORD
+        sync: false
+      - key: NEXORA_REVIEWER_PASSWORD
+        sync: false
+      - key: NEXORA_PARTNER_PASSWORD
+        sync: false
+      - key: NEXORA_ADMIN_PASSWORD
         sync: false
       # Personal key of data.gov.in for the real mandi prices (DECISIONS.md D34). Without it that page stays empty.
       - key: NEXORA_MANDI_API_KEY

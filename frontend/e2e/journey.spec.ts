@@ -1,15 +1,19 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const password = process.env.NEXORA_DEMO_PASSWORD ?? ''
+const passwords = {
+  'demo@nexora.local': process.env.NEXORA_DEMO_PASSWORD ?? '',
+  'admin@nexora.local': process.env.NEXORA_ADMIN_PASSWORD ?? '',
+}
+type Account = keyof typeof passwords
 
-async function logIn(page: Page, email: string, secret = password) {
+async function logIn(page: Page, email: Account, secret = passwords[email]) {
   await page.goto('/#login')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(secret)
   await page.locator('main form button[type=submit]').click()
 }
 
-async function loggedIn(page: Page, email: string) {
+async function loggedIn(page: Page, email: Account) {
   await logIn(page, email)
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
 }

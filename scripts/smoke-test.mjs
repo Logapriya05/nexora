@@ -1,16 +1,20 @@
 // Walks through the main journey over HTTP against a running NEXORA with the demo data:
 // import -> import again -> review -> price history -> shopping list -> comparison.
 //
-//   NEXORA_DEMO_PASSWORD=... node scripts/smoke-test.mjs http://localhost:8080
+//   NEXORA_DEMO_PASSWORD=... NEXORA_REVIEWER_PASSWORD=... NEXORA_ADMIN_PASSWORD=... node scripts/smoke-test.mjs http://localhost:8080
 //
 // Needs Node.js 20 or newer and nothing else. It can be repeated. It leaves the sample import and one review decision
 // in the database, and deletes its shopping list.
 import { readFile } from 'node:fs/promises'
 
 const base = (process.argv[2] ?? 'http://localhost:8080').replace(/\/$/, '')
-const password = process.env.NEXORA_DEMO_PASSWORD
-if (!password) {
-  console.error('Set NEXORA_DEMO_PASSWORD to the password of the demo accounts.')
+const passwords = {
+  'demo@nexora.local': process.env.NEXORA_DEMO_PASSWORD,
+  'reviewer@nexora.local': process.env.NEXORA_REVIEWER_PASSWORD,
+  'admin@nexora.local': process.env.NEXORA_ADMIN_PASSWORD,
+}
+if (Object.values(passwords).some((password) => !password)) {
+  console.error('Set NEXORA_DEMO_PASSWORD, NEXORA_REVIEWER_PASSWORD and NEXORA_ADMIN_PASSWORD to the passwords of these accounts.')
   process.exit(2)
 }
 
@@ -45,7 +49,7 @@ function visitor() {
 async function login(email) {
   const call = visitor()
   await call('GET', '/api/v1/auth/session')
-  const answer = await call('POST', '/api/v1/auth/login', { email, password })
+  const answer = await call('POST', '/api/v1/auth/login', { email, password: passwords[email] })
   if (answer.status !== 200) throw new Error(`Login as ${email} failed: ${answer.status}`)
   return call
 }
