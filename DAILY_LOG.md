@@ -570,3 +570,12 @@ Not checked yet: reading data.gov.in from Render, which needs the key there.
 |---|---|
 | `npm run e2e` against the application on this branch, twice | 12 of 12 pass, 11 s |
 | `npm run lint`, `npm run build` (now also checks the types of the tests) | OK |
+
+## 2027-01-01
+
+### The evening's government prices no longer depend on luck
+- The job that wakes the sleeping site runs on GitHub's macOS machines. On Ubuntu, Render answered 502 without starting the site in most runs, and 26 December was lost.
+
+| Command or check | Result |
+|---|---|
+| 7 rounds with the site asleep, Ubuntu first, then macOS | Ubuntu 0 of 7, macOS 7 of 7 ([deployment.md](docs/deployment.md#waking-the-site)) |

@@ -13,6 +13,20 @@ Checked on 2026-12-22; free plans change, so read their pages again.
   visitor. GitHub pauses such schedules after 60 days without a commit; missed days are filled in at the next visit.
 - There are no automatic backups. The mandi prices cannot be fetched again later, so copy the database now and then: [backup.md](backup.md).
 
+### Waking the site
+
+While the site sleeps, Render may answer a request with its own 502 (header `x-render-routing: no-deploy`) and not start the site. Render does
+not document when. Measured with GitHub's machines on the night of 2026-12-31, always after the site had slept:
+
+| Who knocked | Result |
+|---|---|
+| One Ubuntu machine, every 20 s for 4 minutes, then every 2 s | 101 times 502 in the worst round, so knocking faster does not help |
+| One Ubuntu machine for 1 minute, then one macOS machine | Ubuntu failed in 7 rounds; macOS then woke the site in all 7, after at most 2 refusals |
+
+Most Ubuntu machines are in Microsoft's Azure; the few in Amazon's data centres (`us-west-2`) got in as well. So the sender seems to matter,
+but that is a conclusion from these runs, not something Render states. [mandi-prices.yml](../.github/workflows/mandi-prices.yml) therefore runs on macOS,
+which is free for a public repository. GitHub still starts it hours late; the application accepts that until the source drops the day.
+
 ### What runs there, and what does not
 
 | Part | Live site | How to see it |
