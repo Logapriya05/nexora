@@ -16,15 +16,17 @@ permissions: {}
 
 jobs:
   wake:
-    runs-on: ubuntu-latest
+    # Render seldom starts the sleeping site for GitHub's Ubuntu machines: it answers them 502 for as long as they ask.
+    # The macOS machines woke it every time. Measured in docs/deployment.md, "Waking the site".
+    runs-on: macos-latest
     timeout-minutes: 25
     env:
       SITE: https://nexora-h4aa.onrender.com
     steps:
       - name: Open the site and wait for the evening's prices
         run: |
-          due=$(TZ=Asia/Kolkata date -d "21:00" +%s)
-          if [ "$due" -gt "$(date +%s)" ]; then due=$((due - 86400)); fi # started late, after midnight
+          # The last 21:00 in India, which is 15:30 UTC (55800 s) all year. Plain arithmetic: macOS has no "date -d".
+          due=$((($(date +%s) - 55800) / 86400 * 86400 + 55800))
           for attempt in $(seq 1 36); do
             answer=$(curl -fsS --max-time 120 "$SITE/api/v1/mandi-prices") || answer='{}'
             if [ "$(jq -r '.enabled' <<< "$answer")" = false ]; then
@@ -32,7 +34,8 @@ jobs:
               exit 0
             fi
             read_at=$(jq -r '.lastFetch.finishedAt // empty' <<< "$answer")
-            if [ -n "$read_at" ] && [ "$(date -d "$read_at" +%s)" -ge "$due" ]; then
+            if jq -e --argjson due "$due" '(.lastFetch.finishedAt // "1970-01-01T00:00:00Z")
+                | sub("\\.[0-9]+"; "") | fromdateiso8601 >= $due' <<< "$answer" > /dev/null; then
               echo "Read at $read_at: $(jq -c '{priceDate, lastFetch}' <<< "$answer")"
               exit 0
             fi
